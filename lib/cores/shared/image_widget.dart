@@ -1,4 +1,3 @@
-import 'package:extended_image/extended_image.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:skeen/cores/cores.dart';
 
@@ -25,7 +24,7 @@ class ImageWidget extends StatelessWidget {
     final imageType = url._detectImageType();
 
     return switch (imageType) {
-      _ImageType.pngAsset => ExtendedImage.asset(
+      _ImageType.pngAsset => Image.asset(
           url,
           height: height,
           width: width,
@@ -49,14 +48,13 @@ class ImageWidget extends StatelessWidget {
           colorFilter:
               color != null ? ColorFilter.mode(color!, BlendMode.srcIn) : null,
         ),
-      _ImageType.pngNetwork => ExtendedImage.network(
+      _ImageType.pngNetwork => Image.network(
           url,
           height: height,
           width: width,
           fit: fit,
           color: color,
           scale: scale ?? 1,
-          cache: true,
         ),
       _ImageType.unknown => const SizedBox.shrink(),
     };

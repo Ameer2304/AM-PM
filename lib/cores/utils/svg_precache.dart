@@ -1,4 +1,3 @@
-import 'package:extended_image/extended_image.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:skeen/cores/cores.dart';
 
@@ -14,13 +13,6 @@ Future<void> svgPrecacheImage() async {
       );
     } catch (_) {}
   }
-}
-
-void preNetworkCacheImage(String path) {
-  precacheImage(
-    ExtendedNetworkImageProvider(path),
-    navigatorKey.currentContext!,
-  );
 }
 
 void preCacheAssetImages(BuildContext context) {
@@ -40,6 +32,6 @@ void preCacheAssetImages(BuildContext context) {
   ];
 
   for (String image in images) {
-    precacheImage(ExtendedAssetImageProvider(image), context);
+    precacheImage(AssetImage(image), context);
   }
 }

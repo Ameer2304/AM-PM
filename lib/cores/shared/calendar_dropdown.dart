@@ -1,5 +1,3 @@
-import 'package:flutter_calendar_carousel/flutter_calendar_carousel.dart'
-    show CalendarCarousel;
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:skeen/cores/cores.dart';
 
@@ -44,6 +42,7 @@ class _CalendarDropdownState extends State<CalendarDropdown> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final now = DateTime.now();
     return Column(
       children: [
         AnimatedContainer(
@@ -52,7 +51,8 @@ class _CalendarDropdownState extends State<CalendarDropdown> {
           height: _isDropDown ? 350.h + 58.h : 58.h,
           decoration: BoxDecoration(
             border: Border.all(
-                color: isDark ? Palette.darkGrey : Color(0xffF1F1F1), width: 2),
+                color: isDark ? Palette.darkGrey : const Color(0xffF1F1F1),
+                width: 2),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
@@ -71,10 +71,8 @@ class _CalendarDropdownState extends State<CalendarDropdown> {
                         TextWidget(
                           widget.text,
                           fontWeight: FontWeight.w500,
-                          // textColor: Colors.black,
                           fontSize: 12.sp,
                         ),
-                        //trailing
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -104,9 +102,12 @@ class _CalendarDropdownState extends State<CalendarDropdown> {
                 firstChild: const SizedBox(),
                 secondChild: SizedBox(
                   height: 350.h,
-                  child: CalendarCarousel(
+                  child: CalendarDatePicker(
                     key: _calendarKey,
-                    onDayPressed: (DateTime date, List events) {
+                    initialDate: _selectedDate ?? now,
+                    firstDate: DateTime(now.year - 1),
+                    lastDate: DateTime(now.year + 10),
+                    onDateChanged: (DateTime date) {
                       if (isDateInFuture(date)) {
                         setState(() {
                           _selectedDate = date;
@@ -119,32 +120,6 @@ class _CalendarDropdownState extends State<CalendarDropdown> {
                         );
                       }
                     },
-                    iconColor: Theme.of(context).primaryColor,
-                    daysTextStyle: TextStyle(
-                      color: isDark ? Palette.text1 : Colors.black,
-                    ),
-                    headerTextStyle: TextStyle(
-                        color: isDark ? Colors.white : Colors.black,
-                        fontFamily: Assets.poppins),
-                    selectedDayTextStyle: TextStyle(
-                        color: Colors.white, fontFamily: Assets.poppins),
-                    weekendTextStyle: TextStyle(
-                        color: isDark ? Colors.white : Colors.black,
-                        fontFamily: Assets.poppins),
-                    todayTextStyle: TextStyle(
-                        color: isDark ? Palette.text1 : Colors.white,
-                        fontFamily: Assets.poppins),
-                    weekdayTextStyle: TextStyle(
-                        color: Colors.grey, fontFamily: Assets.poppins),
-                    thisMonthDayBorderColor: Colors.transparent,
-                    todayButtonColor: Palette.text1,
-                    selectedDayButtonColor: Theme.of(context).primaryColor,
-                    selectedDayBorderColor: Theme.of(context).primaryColor,
-                    selectedDateTime: _selectedDate ?? DateTime.now(),
-                    todayBorderColor: Colors.transparent,
-                    weekFormat: false,
-                    height: 350.h,
-                    daysHaveCircularBorder: true,
                   ),
                 ),
                 crossFadeState: _isDropDown
@@ -155,7 +130,7 @@ class _CalendarDropdownState extends State<CalendarDropdown> {
             ],
           ),
         ),
-        if (widget.errorText != null) // Add this
+        if (widget.errorText != null)
           TextWidget(
             widget.errorText!,
             textColor: Palette.red,

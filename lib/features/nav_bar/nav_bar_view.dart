@@ -8,11 +8,8 @@ class NavBarView extends ConsumerWidget {
 
   static const String route = '/nav_bar';
   static final pages = [
-    const HomeView(),
-    DailyLogView(),
-    Container(color: Colors.yellow),
-    Container(color: Colors.blue),
-    const SettingsView(),
+    const DailyLogView(),
+    const TrackProductView(),
   ];
 
   @override
@@ -41,32 +38,20 @@ class NavBarView extends ConsumerWidget {
           ],
         ),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             Tile(
               isSelected: currentIndex == 0,
-              image: Assets.home,
-              title: 'Home',
+              image: Assets.log,
+              title: 'Today',
               onTap: () => ref.read(navNotifier.notifier).setNavBarIndex(0),
             ),
             Tile(
               isSelected: currentIndex == 1,
-              image: Assets.log,
-              title: 'Daily Log',
+              image: Assets.flower,
+              title: 'Shelf',
               onTap: () => ref.read(navNotifier.notifier).setNavBarIndex(1),
             ),
-            Tile(
-              isSelected: currentIndex == 3,
-              image: Assets.chatBot,
-              title: 'Chat',
-              onTap: () => goTo(ChatBotView.route),
-            ),
-            Tile(
-              isSelected: currentIndex == 4,
-              onTap: () => ref.read(navNotifier.notifier).setNavBarIndex(4),
-              title: 'Settings',
-              image: Assets.gear,
-            )
           ],
         ).padding(horizontal: kfsExtraLarge.w, vertical: 0),
       ),

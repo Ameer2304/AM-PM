@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:skeen/cores/cores.dart';
 import 'package:skeen/features/features.dart';
-import 'package:skeen/features/splash/splash.dart';
 
 class SkeenApp extends ConsumerWidget {
   const SkeenApp({super.key});

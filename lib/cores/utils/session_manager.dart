@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:skeen/cores/cores.dart';
 
@@ -13,8 +12,6 @@ final sessionManagerProvider = Provider<SessionManager>(
 );
 
 class SessionManager {
-  final secureStorage = const FlutterSecureStorage();
-
   late final Box _localCache;
 
   SessionManager() {
@@ -22,11 +19,11 @@ class SessionManager {
   }
 
   Future<void> storeBuiltInType(String key, String value) async {
-    await secureStorage.write(key: key, value: value);
+    await _localCache.put(key, value);
   }
 
   Future<String?> getCachedBuiltInType(String key) async {
-    return await secureStorage.read(key: key);
+    return _localCache.get(key) as String?;
   }
 
   Future<void> storeObject<T>(

@@ -27,13 +27,6 @@ class _SplashViewState extends ConsumerState<SplashView>
 
   @override
   void initState() {
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) {
-        ref.read(authStateNotifier.notifier).execute();
-        ref.read(onboardingProvider.notifier).getOnboardStatus();
-      },
-    );
-
     textLength = traqa.length;
     _index = -1;
     isForward = true;
@@ -95,13 +88,6 @@ class _SplashViewState extends ConsumerState<SplashView>
   }
 
   void _initScaleAnimation() {
-    final isLoggedIn = ref.watch(authStateNotifier).data;
-    final isOnboard = ref.watch(onboardingProvider).isOnboard;
-
-    AppLogger.logWarning(
-      'IS USER LOGGED IN: $isLoggedIn and is Onboard: $isOnboard',
-    );
-
     _expandController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 300),
@@ -122,15 +108,7 @@ class _SplashViewState extends ConsumerState<SplashView>
     _expandAnimation.addStatusListener(
       (status) {
         if (status == AnimationStatus.completed) {
-          if (isOnboard == true) {
-            if (isLoggedIn == true) {
-              clearPath(NavBarView.route);
-            } else {
-              clearPath(SignInView.route);
-            }
-          } else {
-            clearPath(OnboardingView.route);
-          }
+          clearPath(NavBarView.route);
         }
       },
     );
