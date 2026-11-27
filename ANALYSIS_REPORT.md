@@ -477,3 +477,106 @@ While the previous tool (`a978be4`) deleted the bulk of `auth/`, `chat_bot/`, `h
 - **Assets:** No SVG or PNG asset file name or embedded text contains `"skeen"` or `"Skeen"` (inspected `ic_launcher.png` and Android `mipmap-*/ic_launcher.png` — white droplet on mauve with no text; grepped all SVGs for `skeen` and `<text` — zero matches).
 - **README.md:** Does not currently exist in the repository (will be created in Step 3 with the AM/PM title and the credit line `"Started from the open-source project skeen by emeleonufavour."`).
 - **Test files:** No `test/` directory exists in the repository.
+
+---
+
+## Result
+
+### Commits Created
+1. `1bd06cc` — `snapshot before cleanup` (Step 0 safety snapshot)
+2. `a73be9e` — `remove unused code` (Step 2 cleanup + initial `ANALYSIS_REPORT.md`)
+3. `52571be` — `rename to AM/PM` (Step 3 full rename + `README.md`)
+
+### What Was Deleted (Step 2)
+- **Unused Dart files (19 files):**
+  - `lib/features/splash/splash.dart`
+  - `lib/cores/utils/providers.dart`, `app_icons_service.dart`, `notifier_helper.dart`, `state_listener.dart`, `svg_precache.dart`
+  - `lib/cores/shared/app_state.dart`, `loading_widget.dart`, `shimmer_effect.dart`
+  - `lib/cores/errors/` (`error.dart`, `failure.dart`, `base_failures.dart`, `error_text.dart`)
+  - `lib/features/track_product/application/` (`application.dart`, `services/date_service.dart`, `services/validation_service.dart`)
+  - `lib/features/track_product/presentation/presentation.dart`
+  - `lib/features/track_product/domain/repository/product_repo.dart`, `domain/models/product_state.dart`, `domain/models/validation_result.dart`
+- **Unused assets (50 files):**
+  - Entire `assets/pngs/` directory (20 unused PNG files) and removed `- assets/pngs/` from `pubspec.yaml`
+  - 21 unused SVGs in `assets/svgs/` (`onb_1–3`, `medical_history`, `google`, `camera`, `gallery`, `scan_barcode`, `chat_box`, `send_icon`, `home`, `gear`, `lotus`, `arrow_left`, `add`, `check_selected`, `check_unselected`, `eye`, `eye_close`, `cancel`, `check`) — kept `log.svg`, `flower.svg`, `bell.svg`
+  - 9 undeclared italic Poppins TTF files in `assets/fonts/Poppins/`
+- **Leftover code removed from kept files:**
+  - Medical history storage key and methods in `lib/cores/utils/session_manager.dart`
+  - Network/Cloudinary image logic in `lib/cores/shared/image_widget.dart`
+  - Auth password strength validator UI in `lib/cores/shared/text_field_widget.dart` and unused auth/name extensions in `lib/cores/utils/extensions.dart`
+  - Unused `tapped` parameter in `lib/cores/shared/dropdown_widget.dart`
+  - iOS/web `CupertinoPageRoute` branching in `lib/cores/navigator/app_router.dart` and `route_generator.dart`
+  - Duplicate import and commented-out `RecommendationService` in `lib/features/nav_bar/nav_bar_view.dart`
+  - Leftover `'scan_product'` route name in `lib/features/track_product/presentation/ui/views/track_product_view.dart` (changed to `'/track_product'`)
+  - Stale FVM path `.fvm/versions/3.24.0` from `.vscode/settings.json`
+
+### What Was Renamed (Step 3)
+- **App display name:**
+  - `android/app/src/main/AndroidManifest.xml`: `android:label="AM/PM"`
+  - `lib/app/am_pm_app.dart`: `MaterialApp.title: 'AM/PM'`
+  - `lib/features/splash/splash_view.dart`: splash animated text `'AM/PM'` (variable renamed from `traqa` to `appName`)
+- **Package, files, classes, and Android config:**
+  - `pubspec.yaml`: `name: am_pm`
+  - Renamed `lib/app/skeen_app.dart` → `lib/app/am_pm_app.dart` (`SkeenApp` → `AmPmApp`)
+  - `lib/cores/constants/theme.dart`: `SkeenTheme` → `AmPmTheme`
+  - Updated all `package:skeen/...` imports/exports across `lib/` → `package:am_pm/...`
+  - `android/app/proguard-rules.pro`: `com.skeen.hack.BuildConfig` → `com.example.am_pm.BuildConfig`
+  - Verified `android/app/build.gradle` (`namespace` & `applicationId`: `com.example.am_pm`) and `android/app/src/main/kotlin/com/example/am_pm/MainActivity.kt` (`package com.example.am_pm`)
+- **Notification channels & storage keys:**
+  - `am_pm_routine_channel` (`AM/PM Routines`), `am_pm_general_channel` (`AM/PM Notifications`), `am_pm_expiry_reminder_channel` (`AM/PM Expiry Reminders`)
+  - Hive box: `am_pm_local_cache`; keys: `am_pm_theme_mode`, `am_pm_products_list`, `am_pm_skin_goal_state`, `am_pm_skin_goals_state`, `am_pm_tab_bar_position`
+- **Documentation:**
+  - Created `README.md` titled `# AM/PM` with the attribution line `Started from the open-source project skeen by emeleonufavour.`
+- **Assets containing "Skeen":** None found.
+
+### Final Dependency List (`pubspec.yaml`)
+- **Runtime (`dependencies`):**
+  - `flutter` (SDK)
+  - `cupertino_icons: ^1.0.8`
+  - `flutter_riverpod: ^2.6.1`
+  - `flutter_svg: ^2.0.17`
+  - `hive_flutter: ^1.1.0`
+  - `permission_handler: ^11.3.1`
+  - `intl: ^0.20.2`
+  - `flutter_local_notifications: ^17.2.4`
+  - `timezone: ^0.9.4`
+- **Dev (`dev_dependencies`):**
+  - `flutter_test` (SDK)
+  - `flutter_lints: ^5.0.0`
+
+### Final Build Toolchain Versions
+- **Flutter / Dart:** Flutter `3.50.1` (stable) / Dart `3.14.0` (`sdk: ">=3.5.0 <4.0.0"`)
+- **Gradle Wrapper:** `9.5.0` (`gradle-9.5.0-all.zip`)
+- **Android Gradle Plugin (AGP):** `9.3.1`
+- **Kotlin Gradle Plugin:** `2.4.20` (with `android.builtInKotlin=false` and `android.newDsl=false`)
+- **Java / Desugaring:** Java `17` (`jvmTarget = '17'`), `com.android.tools:desugar_jdk_libs:2.1.4`
+
+### Verification Results (Step 4)
+- **`flutter clean && flutter pub get`:** Succeeded (exit code `0`).
+- **`flutter analyze`:** **0 errors, 0 warnings**, 25 `info` deprecation notices (`withOpacity`, `ColorScheme.background`, `AppBarTheme.color`, `androidAllowWhileIdle`, and Flutter 3.47+ `flutter/material.dart` / `flutter/cupertino.dart` import infos).
+- **`flutter build apk --debug`:** Succeeded (`build\app\outputs\flutter-apk\app-debug.apk`).
+- **Case-insensitive search (`skeen|firebase|gemini|google_generative_ai` excluding `build/`, `.dart_tool/`, `.git/`):** Only match in project source/docs is `README.md:5` (`Started from the open-source project skeen by emeleonufavour.`), aside from historical audit entries in `ANALYSIS_REPORT.md` itself.
+- **Emulator run (`flutter run -d emulator-5554`, Pixel 10 Pro XL / Android 17 API 37):**
+  - Installed and launched `com.example.am_pm/.MainActivity` cleanly.
+  - Verified Pixel launcher displays the app name **`AM/PM`**.
+  - Verified app opens past the splash screen into the two-tab bottom navigation (**`Today`** and **`Shelf`**).
+  - Verified adding a test product on **`Shelf`** (name, December 25, 2026 expiry, 1 week before reminder, Save) works and displays the saved product card on the Shelf list.
+
+### Anything Still Broken / Deferred
+1. **Notification bugs (intentionally NOT rewritten in this task — see Section 6):**
+   - Device timezone is never resolved (`tz.setLocalLocation(tz.local)` leaves timezone at UTC).
+   - `SetSkinGoalNotifier._scheduleNotifications()` calls `cancelAllNotifications()`, wiping all other routines and product expiry reminders.
+   - `ProductNotifier` schedules/cancels notifications by list index, causing ID drift/orphans on delete and ID collisions with routine notifications.
+   - Deprecated `androidAllowWhileIdle: true` flags in `scheduleDailyNotification`, `scheduleWeeklyNotification`, `scheduleMonthlyNotification`.
+   - Missing Android manifest notification permissions (`POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`) and `flutter_local_notifications` broadcast receivers (`ScheduledNotificationReceiver`, `ScheduledNotificationBootReceiver`).
+   - `LocalNotificationService.requestPermissions()` is never called; duplicate service initialization between `Setup.run()` and `notificationServiceProvider`; weekly weekday off-by-one bug; routine deletion doesn't cancel notifications.
+2. **Placeholder / unwired screens:**
+   - `DailyLogView` ("Today" tab) is still a placeholder (`"Hold on we are still working on this ✋"`).
+   - `SkincareGoalsView` is kept in routes (`RouteGenerator`) but has no navigation trigger from `NavBarView`.
+   - `TrackProductView` ("Shelf" tab) renders `CustomAppBar` with a back button despite being a root bottom-nav tab.
+3. **Android build/config warnings:**
+   - Flutter warns that `android/app/build.gradle` still applies the legacy `kotlin-android` plugin instead of Built-in Kotlin (`android.builtInKotlin=false` / `android.newDsl=false`).
+   - `android/gradle.properties` contains a hardcoded local JDK path (`org.gradle.java.home=C:/src/jdk-17`).
+   - `.metadata` still lists removed non-Android platforms (`ios`, `linux`, `macos`, `web`, `windows`).
+4. **Analyzer info-level deprecations:** 25 `deprecated_member_use` infos remain (mostly Flutter 3.47+ `material.dart`/`cupertino.dart` import infos, `withOpacity`, and `androidAllowWhileIdle`).
+
