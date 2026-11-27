@@ -1,4 +1,4 @@
-import 'package:skeen/cores/cores.dart';
+import 'package:am_pm/cores/cores.dart';
 
 const double kSize5 = 5.0;
 

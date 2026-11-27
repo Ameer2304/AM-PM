@@ -1,4 +1,4 @@
-import 'package:skeen/cores/cores.dart';
+import 'package:am_pm/cores/cores.dart';
 
 /// WIDGET EXTENSIONS
 extension WidgetsList on List<Widget> {

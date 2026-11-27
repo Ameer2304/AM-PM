@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:skeen/cores/cores.dart';
-import 'package:skeen/features/features.dart';
+import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/features.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest.dart' as tz;
 
@@ -50,9 +50,9 @@ class LocalNotificationService {
   NotificationDetails _routineNotificationDetails() {
     return const NotificationDetails(
       android: AndroidNotificationDetails(
-        'skincare_routine_channel',
-        'Skincare Routines',
-        channelDescription: 'Notifications for skincare routine reminders',
+        'am_pm_routine_channel',
+        'AM/PM Routines',
+        channelDescription: 'Notifications for AM/PM routine reminders',
         importance: Importance.max,
         priority: Priority.high,
         showWhen: false,
@@ -101,8 +101,8 @@ class LocalNotificationService {
       required String payload}) async {
     AppLogger.log("Show simple notification");
     const AndroidNotificationDetails androidNotificationDetails =
-        AndroidNotificationDetails('your channel id', 'your channel name',
-            channelDescription: 'your channel description',
+        AndroidNotificationDetails('am_pm_general_channel', 'AM/PM Notifications',
+            channelDescription: 'General AM/PM notifications',
             importance: Importance.max,
             priority: Priority.high,
             ticker: 'ticker');
@@ -238,8 +238,8 @@ class LocalNotificationService {
       scheduledDate,
       const NotificationDetails(
         android: AndroidNotificationDetails(
-          'reminder_notification_channel',
-          'Reminder Notifications',
+          'am_pm_expiry_reminder_channel',
+          'AM/PM Expiry Reminders',
           importance: Importance.max,
           priority: Priority.high,
         ),

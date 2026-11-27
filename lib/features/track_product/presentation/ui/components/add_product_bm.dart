@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:skeen/cores/cores.dart';
-import 'package:skeen/features/track_product/domain/models/skincare_product.dart';
-import 'package:skeen/features/track_product/track_product.dart';
+import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
+import 'package:am_pm/features/track_product/track_product.dart';
 
 import '../../../domain/entities/expiry_reminder.dart';
 

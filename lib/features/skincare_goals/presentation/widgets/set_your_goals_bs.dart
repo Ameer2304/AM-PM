@@ -1,5 +1,5 @@
-import 'package:skeen/cores/cores.dart';
-import 'package:skeen/features/features.dart';
+import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/features.dart';
 
 class SetYourGoalsBs extends StatefulWidget {
   const SetYourGoalsBs({super.key});

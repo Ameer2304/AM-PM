@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:skeen/cores/cores.dart';
-import 'package:skeen/features/features.dart';
+import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/features.dart';
 
 final routineTextProvider = StateProvider<String>((ref) => '');
 

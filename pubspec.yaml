@@ -1,5 +1,5 @@
-name: skeen
-description: "A new Flutter project."
+name: am_pm
+description: "AM/PM offline personal skincare routine app."
 
 publish_to: "none" # Remove this line if you wish to publish to pub.dev
 

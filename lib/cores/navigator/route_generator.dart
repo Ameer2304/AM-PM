@@ -1,5 +1,5 @@
-import 'package:skeen/cores/cores.dart';
-import 'package:skeen/features/features.dart';
+import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/features.dart';
 
 class RouteGenerator {
   static Route<dynamic> generateRoute(RouteSettings settings) {

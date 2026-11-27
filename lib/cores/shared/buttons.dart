@@ -1,4 +1,4 @@
-import 'package:skeen/cores/cores.dart';
+import 'package:am_pm/cores/cores.dart';
 
 class Button extends StatefulWidget {
   const Button({

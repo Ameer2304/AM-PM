@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:skeen/cores/cores.dart';
+import 'package:am_pm/cores/cores.dart';
 
 class CategoryButton extends ConsumerWidget {
   final bool isSelected;

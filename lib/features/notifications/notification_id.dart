@@ -1,4 +1,4 @@
-import 'package:skeen/features/features.dart';
+import 'package:am_pm/features/features.dart';
 
 class NotificationIds {
   static int generate({

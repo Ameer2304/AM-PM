@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:skeen/cores/cores.dart';
+import 'package:am_pm/cores/cores.dart';
 
 BuildContext? get safeContext => navigatorKey.currentContext;
 

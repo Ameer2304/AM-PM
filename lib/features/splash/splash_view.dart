@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:skeen/cores/cores.dart';
-import 'package:skeen/features/features.dart';
+import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/features.dart';
 
 class SplashView extends ConsumerStatefulWidget {
   const SplashView({super.key});
@@ -18,7 +18,7 @@ class _SplashViewState extends ConsumerState<SplashView>
   late AnimationController _expandController;
   late Animation<double> _expandAnimation;
 
-  String traqa = 'Skeen';
+  String appName = 'AM/PM';
   String text = '';
   late int textLength;
   late int _index;
@@ -27,7 +27,7 @@ class _SplashViewState extends ConsumerState<SplashView>
 
   @override
   void initState() {
-    textLength = traqa.length;
+    textLength = appName.length;
     _index = -1;
     isForward = true;
     timer = Timer.periodic(
@@ -40,7 +40,7 @@ class _SplashViewState extends ConsumerState<SplashView>
             isForward = false;
           }
         }
-        setState(() => text = traqa.substring(0, _index));
+        setState(() => text = appName.substring(0, _index));
         if (_index == textLength) {
           timer.cancel();
           _initScaleAnimation();
@@ -71,7 +71,7 @@ class _SplashViewState extends ConsumerState<SplashView>
             AnimatedSwitcher(
               duration: duration300,
               switchInCurve: Curves.fastEaseInToSlowEaseOut,
-              child: text.length == 5
+              child: text.length == textLength
                   ? ScaleTransition(
                       scale: _expandAnimation,
                       child: const CircleAvatar(

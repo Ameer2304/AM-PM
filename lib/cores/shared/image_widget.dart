@@ -1,5 +1,5 @@
 import 'package:flutter_svg/svg.dart';
-import 'package:skeen/cores/cores.dart';
+import 'package:am_pm/cores/cores.dart';
 
 class ImageWidget extends StatelessWidget {
   const ImageWidget({

@@ -1,6 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:skeen/cores/utils/sizer.dart';
+import 'package:am_pm/cores/utils/sizer.dart';
 
 import '../constants/assets.dart';
 

@@ -1,6 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
-import 'package:skeen/cores/cores.dart';
+import 'package:am_pm/cores/cores.dart';
 
 class DailyLogView extends StatelessWidget {
   const DailyLogView({super.key});

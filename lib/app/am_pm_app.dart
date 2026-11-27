@@ -1,22 +1,22 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:skeen/cores/cores.dart';
-import 'package:skeen/features/features.dart';
+import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/features.dart';
 
-class SkeenApp extends ConsumerWidget {
-  const SkeenApp({super.key});
+class AmPmApp extends ConsumerWidget {
+  const AmPmApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
 
     return MaterialApp(
-      title: 'Skeen',
+      title: 'AM/PM',
       debugShowCheckedModeBanner: false,
       onGenerateRoute: RouteGenerator.generateRoute,
       navigatorKey: navigatorKey,
       themeMode: themeMode,
-      theme: SkeenTheme.lightTheme,
-      darkTheme: SkeenTheme.darkTheme,
+      theme: AmPmTheme.lightTheme,
+      darkTheme: AmPmTheme.darkTheme,
       initialRoute: SplashView.route,
       builder: (context, child) {
         final mediaQueryData = MediaQuery.of(context);

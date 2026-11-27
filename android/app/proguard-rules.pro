@@ -1,5 +1,5 @@
 # Keep your BuildConfig
--keep class com.skeen.hack.BuildConfig { *; }
--keepclassmembers class com.skeen.hack.BuildConfig {
+-keep class com.example.am_pm.BuildConfig { *; }
+-keepclassmembers class com.example.am_pm.BuildConfig {
     public static <fields>;
 }

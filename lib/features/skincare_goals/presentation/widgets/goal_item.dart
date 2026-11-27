@@ -1,4 +1,4 @@
-import 'package:skeen/cores/cores.dart';
+import 'package:am_pm/cores/cores.dart';
 
 class GoalItem extends StatelessWidget {
   final String goal;

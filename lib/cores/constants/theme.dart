@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:skeen/cores/cores.dart';
+import 'package:am_pm/cores/cores.dart';
 
-const String themeStorageKey = 'app_theme_mode';
+const String themeStorageKey = 'am_pm_theme_mode';
 
 final themeModeProvider =
     StateNotifierProvider<ThemeModeNotifier, ThemeMode>((ref) {
@@ -38,7 +38,7 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode> {
   }
 }
 
-class SkeenTheme {
+class AmPmTheme {
   static ThemeData lightTheme = ThemeData(
     brightness: Brightness.light,
     primaryColor: Palette.primaryColor,

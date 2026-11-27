@@ -1,8 +1,8 @@
 import 'dart:developer';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:skeen/cores/cores.dart';
-import 'package:skeen/features/features.dart';
+import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/features.dart';
 
 part 'set_skin_goal_state.dart';
 
@@ -57,7 +57,7 @@ class SetSkinGoalNotifier extends StateNotifier<SkinGoalState> {
     _loadSavedState();
   }
 
-  final String _key = "skin_goal_state";
+  final String _key = "am_pm_skin_goal_state";
 
   Future<void> _loadSavedState() async {
     final savedState = _sessionManager.getCachedObject<SkinGoalState>(

@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:skeen/cores/cores.dart';
+import 'package:am_pm/cores/cores.dart';
 
 void main() async {
   await Setup.run();
-  runApp(ProviderScope(child: const SkeenApp()));
+  runApp(const ProviderScope(child: AmPmApp()));
 }

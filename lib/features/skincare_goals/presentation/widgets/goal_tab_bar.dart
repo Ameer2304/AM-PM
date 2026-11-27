@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:skeen/cores/cores.dart';
+import 'package:am_pm/cores/cores.dart';
 
 import '../notifier/set_goal_tab_bar_position.dart';
 import '../notifier/skin_goals_notifier.dart';

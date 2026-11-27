@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:skeen/cores/cores.dart';
+import 'package:am_pm/cores/cores.dart';
 
 final tabBarWidth = 335.w;
 
@@ -9,7 +9,7 @@ class PositionNotifier extends StateNotifier<double> {
     _initializeState();
   }
 
-  final key = "tab_bar_position";
+  final key = "am_pm_tab_bar_position";
 
   Future<void> _initializeState() async {
     final cachedPosition = await _sessionManager.getCachedBuiltInType(key);

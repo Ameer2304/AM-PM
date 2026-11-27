@@ -1,9 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:skeen/cores/cores.dart';
-import 'package:skeen/features/track_product/presentation/notifiers/skin_product_notifier.dart';
-import 'package:skeen/features/track_product/presentation/ui/components/add_product_bm.dart';
+import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
+import 'package:am_pm/features/track_product/presentation/ui/components/add_product_bm.dart';
 
 final FocusNode productItemFocusNode =
     FocusNode(debugLabel: 'Product Item Delete Button');

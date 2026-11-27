@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:skeen/cores/cores.dart';
+import 'package:am_pm/cores/cores.dart';
 
-const localCacheBox = "local_cache";
+const localCacheBox = "am_pm_local_cache";
 
 final sessionManagerProvider = Provider<SessionManager>(
   (ref) => SessionManager(),

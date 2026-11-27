@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:skeen/cores/cores.dart';
-import 'package:skeen/features/features.dart';
+import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/features.dart';
 
 part '../../data/model/skin_goals_state.dart';
 
@@ -20,7 +20,7 @@ class SkinGoalsNotifier extends StateNotifier<SkinGoalsState> {
     loadSavedState();
   }
 
-  final String _key = 'skin_goals_state';
+  final String _key = 'am_pm_skin_goals_state';
 
   Future<void> loadSavedState() async {
     final savedState = _sessionManager.getCachedObject<SkinGoalsState>(
