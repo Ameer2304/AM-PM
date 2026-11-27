@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:skeen/cores/cores.dart';
-import 'package:skeen/cores/shared/app_bar.dart';
 import 'package:skeen/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 import 'package:skeen/features/track_product/presentation/ui/components/add_product_bm.dart';
 
@@ -12,7 +11,7 @@ final FocusNode productItemFocusNode =
 class TrackProductView extends ConsumerWidget {
   const TrackProductView({super.key});
 
-  static const String route = 'scan_product';
+  static const String route = '/track_product';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

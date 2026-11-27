@@ -40,63 +40,21 @@ class ImageWidget extends StatelessWidget {
           colorFilter:
               color != null ? ColorFilter.mode(color!, BlendMode.srcIn) : null,
         ),
-      _ImageType.svgNetwork => SvgPicture.network(
-          url,
-          height: height,
-          width: width,
-          fit: fit,
-          colorFilter:
-              color != null ? ColorFilter.mode(color!, BlendMode.srcIn) : null,
-        ),
-      _ImageType.pngNetwork => Image.network(
-          url,
-          height: height,
-          width: width,
-          fit: fit,
-          color: color,
-          scale: scale ?? 1,
-        ),
       _ImageType.unknown => const SizedBox.shrink(),
     };
   }
 }
 
-enum _ImageType { svgNetwork, svgAsset, pngNetwork, pngAsset, unknown }
+enum _ImageType { svgAsset, pngAsset, unknown }
 
 extension _ImageTypeDetector on String {
   _ImageType _detectImageType() {
-    final urlPattern = RegExp(
-      r'^(https?:\/\/)?'
-      r'((([a-z\d]([a-z\d-]*[a-z\d])*)\.)+[a-z]{2,}|'
-      r'((\d{1,3}\.){3}\d{1,3})|'
-      r'res\.cloudinary\.com)'
-      r'(:\d+)?'
-      r'(\/[-a-z\d%_.~+]*)*'
-      r'(\?[;&a-z\d%_.~+=-]*)?'
-      r'(\#[-a-z\d_]*)?$',
-      caseSensitive: false,
-    );
-
-    final assetPattern = RegExp(r'^assets\/.*\.(svg|png|jpg)$');
-
-    if (urlPattern.hasMatch(this)) {
-      if (toLowerCase().endsWith('.svg')) {
-        return _ImageType.svgNetwork;
-      } else if (toLowerCase().endsWith('.png') ||
-          contains('res.cloudinary.com') ||
-          (!toLowerCase().endsWith('.svg') && urlPattern.hasMatch(this))) {
-        return _ImageType.pngNetwork;
-      }
-    } else if (assetPattern.hasMatch(this) ||
-        toLowerCase().endsWith('.svg') ||
-        toLowerCase().endsWith('.png')) {
-      if (toLowerCase().endsWith('.svg')) {
-        return _ImageType.svgAsset;
-      } else if (toLowerCase().endsWith('.png')) {
-        return _ImageType.pngAsset;
-      }
+    final lower = toLowerCase();
+    if (lower.endsWith('.svg')) {
+      return _ImageType.svgAsset;
+    } else if (lower.endsWith('.png')) {
+      return _ImageType.pngAsset;
     }
-
     return _ImageType.unknown;
   }
 }

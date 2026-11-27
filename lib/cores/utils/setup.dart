@@ -11,8 +11,6 @@ class Setup {
 
     await LocalNotificationService().initializeNotifications();
 
-    await svgPrecacheImage();
-
     SystemChrome.setPreferredOrientations(
       [
         DeviceOrientation.portraitUp,

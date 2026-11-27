@@ -55,7 +55,6 @@ class _CustomDropdown extends StatefulWidget {
   final List<String> dropDownList;
   final Function(String) onChanged;
   final Function(bool?) onTapped;
-  final bool? tapped;
   final String? initialValue;
 
   const _CustomDropdown({
@@ -63,7 +62,6 @@ class _CustomDropdown extends StatefulWidget {
     required this.dropDownList,
     required this.onChanged,
     required this.onTapped,
-    this.tapped,
     this.initialValue,
   });
 

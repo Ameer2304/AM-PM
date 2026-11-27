@@ -1,9 +1,4 @@
-import 'dart:io';
-
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart';
 import 'package:skeen/cores/cores.dart';
-
 import 'package:skeen/features/features.dart';
 
 class RouteGenerator {
@@ -27,10 +22,6 @@ class RouteGenerator {
   }
 
   static PageRoute pageRoute(Widget page) {
-    if (!kIsWeb && Platform.isIOS) {
-      return CupertinoPageRoute(builder: (_) => page);
-    }
-
     return MaterialPageRoute(builder: (_) => page);
   }
 }
