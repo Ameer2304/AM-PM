@@ -6,6 +6,8 @@ class CalendarDropdown extends StatefulWidget {
   final DateTime? date;
   final String? errorText;
   final Function(DateTime) onDateSelected;
+  final bool futureOnly;
+  final VoidCallback? onClear;
 
   const CalendarDropdown({
     super.key,
@@ -13,6 +15,8 @@ class CalendarDropdown extends StatefulWidget {
     required this.onDateSelected,
     this.errorText,
     this.date,
+    this.futureOnly = true,
+    this.onClear,
   });
 
   @override
@@ -40,9 +44,26 @@ class _CalendarDropdownState extends State<CalendarDropdown> {
   }
 
   @override
+  void didUpdateWidget(covariant CalendarDropdown oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.date != oldWidget.date) {
+      _selectedDate = widget.date;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final now = DateTime.now();
+    final firstDate = DateTime(now.year - 5);
+    final lastDate = DateTime(now.year + 10);
+    DateTime initialDate = _selectedDate ?? now;
+    if (initialDate.isBefore(firstDate)) {
+      initialDate = firstDate;
+    } else if (initialDate.isAfter(lastDate)) {
+      initialDate = lastDate;
+    }
+
     return Column(
       children: [
         AnimatedContainer(
@@ -78,11 +99,30 @@ class _CalendarDropdownState extends State<CalendarDropdown> {
                           children: [
                             if (_selectedDate != null)
                               TextWidget(
-                                DateFormat('MMM d').format(_selectedDate!),
+                                DateFormat('MMM d, yyyy')
+                                    .format(_selectedDate!),
                                 textColor: const Color(0xff999999),
                                 fontWeight: FontWeight.w500,
                                 fontSize: 12.sp,
                               ).padding(right: 5.w),
+                            if (_selectedDate != null && widget.onClear != null)
+                              GestureDetector(
+                                onTap: () {
+                                  setState(() {
+                                    _selectedDate = null;
+                                    _isDropDown = false;
+                                  });
+                                  widget.onClear!();
+                                },
+                                child: const Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 4),
+                                  child: Icon(
+                                    Icons.close,
+                                    size: 16,
+                                    color: Color(0xff999999),
+                                  ),
+                                ),
+                              ),
                             AnimatedRotation(
                               turns: _isDropDown ? 0.5 : 0,
                               duration: const Duration(milliseconds: 300),
@@ -104,11 +144,11 @@ class _CalendarDropdownState extends State<CalendarDropdown> {
                   height: 350.h,
                   child: CalendarDatePicker(
                     key: _calendarKey,
-                    initialDate: _selectedDate ?? now,
-                    firstDate: DateTime(now.year - 1),
-                    lastDate: DateTime(now.year + 10),
+                    initialDate: initialDate,
+                    firstDate: firstDate,
+                    lastDate: lastDate,
                     onDateChanged: (DateTime date) {
-                      if (isDateInFuture(date)) {
+                      if (!widget.futureOnly || isDateInFuture(date)) {
                         setState(() {
                           _selectedDate = date;
                           _isDropDown = false;

@@ -1,28 +1,192 @@
 import '../entities/expiry_reminder.dart';
 
-class SkinCareProduct {
-  String name;
-  DateTime expiryDate;
-  ExpiryReminder expiryReminder;
+enum ProductType {
+  cleanser('Cleanser'),
+  toner('Toner'),
+  serum('Serum'),
+  treatment('Treatment'),
+  moisturizer('Moisturizer'),
+  sunscreen('Sunscreen'),
+  mask('Mask');
 
-  SkinCareProduct(
-      {required this.name,
-      required this.expiryDate,
-      required this.expiryReminder});
+  final String label;
+  const ProductType(this.label);
+
+  String toJson() => name;
+
+  static ProductType fromJson(dynamic jsonValue) {
+    if (jsonValue is String) {
+      for (final type in ProductType.values) {
+        if (type.name == jsonValue) {
+          return type;
+        }
+      }
+    }
+    return ProductType.serum;
+  }
+}
+
+enum UseTime {
+  am('AM', 'AM'),
+  pm('PM', 'PM'),
+  both('Both', 'AM+PM');
+
+  final String label;
+  final String chipLabel;
+  const UseTime(this.label, this.chipLabel);
+
+  String toJson() => name;
+
+  static UseTime fromJson(dynamic jsonValue) {
+    if (jsonValue is String) {
+      for (final time in UseTime.values) {
+        if (time.name == jsonValue) {
+          return time;
+        }
+      }
+    }
+    return UseTime.both;
+  }
+}
+
+enum ActiveIngredient {
+  retinol('Retinol'),
+  niacinamide('Niacinamide'),
+  alphaArbutin('Alpha arbutin'),
+  centella('Centella'),
+  aha('AHA');
+
+  final String label;
+  const ActiveIngredient(this.label);
+
+  String toJson() => name;
+
+  static ActiveIngredient? tryFromJson(dynamic jsonValue) {
+    if (jsonValue is String) {
+      for (final ingredient in ActiveIngredient.values) {
+        if (ingredient.name == jsonValue) {
+          return ingredient;
+        }
+      }
+    }
+    return null;
+  }
+}
+
+class SkinCareProduct {
+  static int _lastGeneratedId = 0;
+
+  static int generateId() {
+    var candidate = DateTime.now().microsecondsSinceEpoch & 0x7FFFFFFF;
+    if (candidate == 0) {
+      candidate = 1;
+    }
+    if (candidate <= _lastGeneratedId) {
+      candidate = (_lastGeneratedId + 1) & 0x7FFFFFFF;
+      if (candidate == 0) {
+        candidate = 1;
+      }
+    }
+    _lastGeneratedId = candidate;
+    return candidate;
+  }
+
+  final int id;
+  final String name;
+  final ProductType type;
+  final UseTime useTime;
+  final Set<ActiveIngredient> actives;
+  final DateTime? openedDate;
+  final DateTime? expiryDate;
+  final ExpiryReminder? expiryReminder;
+
+  SkinCareProduct({
+    int? id,
+    required this.name,
+    this.type = ProductType.serum,
+    this.useTime = UseTime.both,
+    Set<ActiveIngredient>? actives,
+    this.openedDate,
+    this.expiryDate,
+    ExpiryReminder? expiryReminder,
+  })  : id = id ?? generateId(),
+        actives = Set<ActiveIngredient>.unmodifiable(actives ?? const {}),
+        expiryReminder = expiryDate != null ? expiryReminder : null;
+
+  SkinCareProduct copyWith({
+    int? id,
+    String? name,
+    ProductType? type,
+    UseTime? useTime,
+    Set<ActiveIngredient>? actives,
+    DateTime? openedDate,
+    bool clearOpenedDate = false,
+    DateTime? expiryDate,
+    bool clearExpiryDate = false,
+    ExpiryReminder? expiryReminder,
+    bool clearExpiryReminder = false,
+  }) {
+    final nextExpiryDate =
+        clearExpiryDate ? null : (expiryDate ?? this.expiryDate);
+    final nextExpiryReminder = nextExpiryDate == null || clearExpiryReminder
+        ? null
+        : (expiryReminder ?? this.expiryReminder);
+    return SkinCareProduct(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      type: type ?? this.type,
+      useTime: useTime ?? this.useTime,
+      actives: actives ?? this.actives,
+      openedDate: clearOpenedDate ? null : (openedDate ?? this.openedDate),
+      expiryDate: nextExpiryDate,
+      expiryReminder: nextExpiryReminder,
+    );
+  }
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
+      'id': id,
       'name': name,
-      'expiryDate': expiryDate.millisecondsSinceEpoch,
-      'expiryReminder': expiryReminder.toJson()
+      'type': type.toJson(),
+      'useTime': useTime.toJson(),
+      'actives': actives.map((e) => e.toJson()).toList(),
+      if (openedDate != null) 'openedDate': openedDate!.millisecondsSinceEpoch,
+      if (expiryDate != null) 'expiryDate': expiryDate!.millisecondsSinceEpoch,
+      if (expiryDate != null && expiryReminder != null)
+        'expiryReminder': expiryReminder!.toJson(),
     };
   }
 
   factory SkinCareProduct.fromJson(Map<String, dynamic> json) {
+    final parsedExpiryDate = json['expiryDate'] is int
+        ? DateTime.fromMillisecondsSinceEpoch(json['expiryDate'] as int)
+        : null;
+    final parsedOpenedDate = json['openedDate'] is int
+        ? DateTime.fromMillisecondsSinceEpoch(json['openedDate'] as int)
+        : null;
+
+    final Set<ActiveIngredient> parsedActives = {};
+    final rawActives = json['actives'];
+    if (rawActives is List) {
+      for (final item in rawActives) {
+        final ingredient = ActiveIngredient.tryFromJson(item);
+        if (ingredient != null) {
+          parsedActives.add(ingredient);
+        }
+      }
+    }
+
     return SkinCareProduct(
-        name: json['name'] as String,
-        expiryDate:
-            DateTime.fromMillisecondsSinceEpoch(json['expiryDate'] as int),
-        expiryReminder: ExpiryReminder.fromJson(json['expiryReminder']));
+      id: json['id'] is int ? json['id'] as int : generateId(),
+      name: (json['name'] as String?) ?? '',
+      type: ProductType.fromJson(json['type']),
+      useTime: UseTime.fromJson(json['useTime']),
+      actives: parsedActives,
+      openedDate: parsedOpenedDate,
+      expiryDate: parsedExpiryDate,
+      expiryReminder: parsedExpiryDate != null
+          ? ExpiryReminder.tryFromJson(json['expiryReminder'])
+          : null,
+    );
   }
 }

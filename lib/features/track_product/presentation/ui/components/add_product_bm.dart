@@ -5,70 +5,46 @@ import 'package:am_pm/features/track_product/track_product.dart';
 
 import '../../../domain/entities/expiry_reminder.dart';
 
-bool isDateInFuture(DateTime date) {
-  DateTime currentDate = DateTime.now();
-
-  return date.isAfter(currentDate);
-}
+const String _noReminderOption = 'No reminder';
 
 bool isReminderValid(
   ExpiryReminder? expiryReminder,
-  DateTime? targetExpiryDate,
-  BuildContext context,
-) {
-  bool res = false;
-  if (expiryReminder != null && targetExpiryDate != null) {
-    AppLogger.log("Expiry reminder and Target expiry are not null");
-    Map<String, bool> checkResult = {};
-
-    switch (expiryReminder) {
-      case ExpiryReminder.oneWeekBefore:
-        checkResult = checkDateDifference(targetExpiryDate, 7);
-        if (checkResult['isValid']!) {
-          res = true;
-        } else {
-          Toast.showErrorToast(
-              message: 'Reminder is less than 1 week before the expiry date.');
-        }
-        break;
-
-      case ExpiryReminder.twoWeeksBefore:
-        checkResult = checkDateDifference(targetExpiryDate, 14);
-        if (checkResult['isValid']!) {
-          res = true;
-        } else {
-          Toast.showErrorToast(
-            message: 'Reminder is less than 2 weeks before the expiry date.',
-          );
-        }
-        break;
-
-      case ExpiryReminder.oneMonthBefore:
-        checkResult = checkDateDifference(targetExpiryDate, 30);
-        if (checkResult['isValid']!) {
-          res = true;
-        } else {
-          Toast.showErrorToast(
-            message: 'Reminder is less than 1 month before the expiry date.',
-          );
-        }
-        break;
-    }
+  DateTime? targetExpiryDate, {
+  bool showToast = true,
+}) {
+  if (expiryReminder == null || targetExpiryDate == null) {
+    return false;
   }
-  return res;
-}
 
-Map<String, bool> checkDateDifference(DateTime targetDate, int daysDifference) {
-  DateTime currentDate = DateTime.now();
-  int differenceInDays = targetDate.difference(currentDate).inDays;
-
-  return {
-    "isValid": differenceInDays > daysDifference,
+  final int requiredDays = switch (expiryReminder) {
+    ExpiryReminder.oneWeekBefore => 7,
+    ExpiryReminder.twoWeeksBefore => 14,
+    ExpiryReminder.oneMonthBefore => 30,
   };
+
+  final int differenceInDays =
+      targetExpiryDate.difference(DateTime.now()).inDays;
+  if (differenceInDays > requiredDays) {
+    return true;
+  }
+
+  if (showToast) {
+    final String label = switch (expiryReminder) {
+      ExpiryReminder.oneWeekBefore => '1 week',
+      ExpiryReminder.twoWeeksBefore => '2 weeks',
+      ExpiryReminder.oneMonthBefore => '1 month',
+    };
+    Toast.showErrorToast(
+      message: 'Reminder is less than $label before the expiry date.',
+    );
+  }
+  return false;
 }
 
 class AddProductBottomSheet extends ConsumerStatefulWidget {
-  const AddProductBottomSheet({super.key});
+  final SkinCareProduct? product;
+
+  const AddProductBottomSheet({super.key, this.product});
 
   @override
   ConsumerState<AddProductBottomSheet> createState() =>
@@ -76,18 +52,30 @@ class AddProductBottomSheet extends ConsumerStatefulWidget {
 }
 
 class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
-  DateTime? expiryDate;
-  ExpiryReminder? expiryReminder;
-  late TextEditingController _controller;
+  late final TextEditingController _controller;
+  late ProductType _selectedType;
+  late UseTime _selectedUseTime;
+  late Set<ActiveIngredient> _selectedActives;
+  DateTime? _openedDate;
+  DateTime? _expiryDate;
+  ExpiryReminder? _expiryReminder;
 
-  // Add error state variables
-  String? productNameError;
-  String? expiryDateError;
+  String? _productNameError;
+
+  bool get _isEditing => widget.product != null;
 
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: ref.read(textProvider));
+    final existing = widget.product;
+    _controller = TextEditingController(text: existing?.name ?? '');
+    _selectedType = existing?.type ?? ProductType.serum;
+    _selectedUseTime = existing?.useTime ?? UseTime.both;
+    _selectedActives = Set<ActiveIngredient>.from(existing?.actives ?? const {});
+    _openedDate = existing?.openedDate;
+    _expiryDate = existing?.expiryDate;
+    _expiryReminder =
+        existing?.expiryDate != null ? existing?.expiryReminder : null;
   }
 
   @override
@@ -96,160 +84,326 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
     super.dispose();
   }
 
-  void validateProductName(String value) {
-    if (value.trim().isEmpty) {
-      setState(() {
-        productNameError = 'Product name is required';
-      });
-    } else {
-      setState(() {
-        productNameError = null;
-      });
-    }
+  bool _validateProductName(String value) {
+    final isValid = value.trim().isNotEmpty;
+    setState(() {
+      _productNameError = isValid ? null : 'Product name is required';
+    });
+    return isValid;
   }
 
-  void validateExpiryDate(DateTime? date) {
-    if (date == null) {
-      setState(() {
-        expiryDateError = 'Expiry date is required';
-      });
-    } else if (!isDateInFuture(date)) {
-      setState(() {
-        expiryDateError = 'Expiry date must be in the future';
-      });
-    } else {
-      setState(() {
-        expiryDateError = null;
-      });
+  void _onSave() {
+    if (!_validateProductName(_controller.text)) {
+      return;
     }
-  }
 
-  bool validateAllFields() {
-    validateProductName(_controller.text);
-    validateExpiryDate(expiryDate);
+    final notifier = ref.read(skinCareProductProvider.notifier);
+    final trimmedName = _controller.text.trim();
+    final reminder = _expiryDate != null ? _expiryReminder : null;
 
-    return productNameError == null && expiryDateError == null;
+    if (_isEditing) {
+      final updated = SkinCareProduct(
+        id: widget.product!.id,
+        name: trimmedName,
+        type: _selectedType,
+        useTime: _selectedUseTime,
+        actives: _selectedActives,
+        openedDate: _openedDate,
+        expiryDate: _expiryDate,
+        expiryReminder: reminder,
+      );
+      notifier.updateProduct(updated);
+    } else {
+      final created = SkinCareProduct(
+        name: trimmedName,
+        type: _selectedType,
+        useTime: _selectedUseTime,
+        actives: _selectedActives,
+        openedDate: _openedDate,
+        expiryDate: _expiryDate,
+        expiryReminder: reminder,
+      );
+      notifier.addProduct(created);
+    }
+
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<String>(textProvider, (_, newValue) {
-      _controller.value = _controller.value.copyWith(
-        text: newValue,
-        selection: TextSelection.collapsed(offset: newValue.length),
-      );
-      validateProductName(newValue);
-    });
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final chipBg =
+        isDark ? Palette.darkGrey.withValues(alpha: 0.25) : Palette.borderColor;
+    final selectedBg = Palette.primaryColor.withValues(alpha: 0.18);
 
     return GestureDetector(
-      onTap: () {
-        AppLogger.log("Tapped Add product bm");
-        FocusScope.of(context).unfocus();
-      },
+      onTap: () => FocusScope.of(context).unfocus(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TextWidget(
-            "Add product",
-            fontWeight: w500,
+            _isEditing ? "Edit product" : "Add product",
+            fontWeight: w600,
             fontSize: kfsMedium.sp,
-          ).padding(vertical: 20.h),
+          ).padding(vertical: 16.h),
           Expanded(
-            child: Stack(
-              children: [
-                SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      TextWidget(
-                        "Product name",
-                        fontWeight: w500,
-                        fontSize: kfsTiny.sp,
-                      ).padding(bottom: 5.h),
-                      TextFieldWidget(
-                        textController: _controller,
-                        hintText: "Product name",
-                        maxLines: 1,
-                        onChanged: (value) {
-                          ref.read(textProvider.notifier).state = value;
-                          validateProductName(value);
-                        },
-                        errorText: productNameError,
-                      ).padding(bottom: 14.h),
-                      TextWidget(
-                        "When does this product expire?",
-                        fontWeight: w500,
-                        fontSize: kfsTiny.sp,
-                      ).padding(bottom: 5.h),
-                      CalendarDropdown(
-                        text: "Expiration date",
-                        onDateSelected: (v) {
-                          setState(() {
-                            expiryDate = v;
-                          });
-                          validateExpiryDate(v);
-                        },
-                        errorText: expiryDateError,
-                      ).padding(bottom: 14.h),
-                      TextWidget(
-                        "When should we remind you before it expires?",
-                        fontWeight: w500,
-                        fontSize: kfsTiny.sp,
-                      ).padding(bottom: 5.h),
-                      DropDownWidget(
-                        text: "a",
-                        dropDownList: [
-                          ExpiryReminder.oneWeekBefore.value,
-                          ExpiryReminder.twoWeeksBefore.value,
-                          ExpiryReminder.oneMonthBefore.value
-                        ],
-                        hintText: "Set reminder",
-                        initialValue: expiryReminder?.value,
-                        onChanged: (v) {
-                          if (v != null) {
-                            bool validReminder = isReminderValid(
-                                ExpiryReminder.fromJson(v),
-                                expiryDate,
-                                context);
-                            if (validReminder) {
-                              setState(() {
-                                expiryReminder = ExpiryReminder.fromJson(v);
-                              });
-                            }
-                          }
-                        },
-                        onTapped: (v) {},
-                      ),
-                      60.h.verticalSpace,
-                    ],
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Button(
-                    text: "Save",
-                    onTap: () {
-                      if (validateAllFields() && expiryReminder != null) {
-                        ref.read(skinCareProductProvider.notifier).addProduct(
-                              SkinCareProduct(
-                                name: _controller.text,
-                                expiryDate: expiryDate!,
-                                expiryReminder: expiryReminder!,
-                              ),
-                            );
-                        ref.read(textProvider.notifier).state = '';
-                        goBack();
-                      } else {
-                        if (expiryReminder == null) {
-                          Toast.showErrorToast(
-                            message: 'Please set a reminder',
-                          );
-                        }
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextWidget(
+                    "Product name",
+                    fontWeight: w500,
+                    fontSize: kfsTiny.sp,
+                  ).padding(bottom: 6.h),
+                  TextFieldWidget(
+                    textController: _controller,
+                    hintText: "Product name",
+                    maxLines: 1,
+                    onChanged: (value) {
+                      if (_productNameError != null) {
+                        _validateProductName(value);
                       }
                     },
+                    errorText: _productNameError,
+                  ).padding(bottom: 14.h),
+                  TextWidget(
+                    "Type",
+                    fontWeight: w500,
+                    fontSize: kfsTiny.sp,
+                  ).padding(bottom: 6.h),
+                  Wrap(
+                    spacing: 8.w,
+                    runSpacing: 6.h,
+                    children: ProductType.values.map((type) {
+                      final isSelected = _selectedType == type;
+                      return ChoiceChip(
+                        label: TextWidget(
+                          type.label,
+                          fontSize: kfsVeryTiny,
+                          fontWeight: isSelected ? w600 : w400,
+                          textColor: isSelected
+                              ? Palette.primaryColor
+                              : (isDark ? Colors.white : Palette.text2),
+                        ),
+                        selected: isSelected,
+                        showCheckmark: false,
+                        backgroundColor: chipBg,
+                        selectedColor: selectedBg,
+                        side: BorderSide(
+                          color: isSelected
+                              ? Palette.primaryColor
+                              : Colors.transparent,
+                        ),
+                        onSelected: (_) {
+                          setState(() {
+                            _selectedType = type;
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ).padding(bottom: 14.h),
+                  TextWidget(
+                    "Use time",
+                    fontWeight: w500,
+                    fontSize: kfsTiny.sp,
+                  ).padding(bottom: 6.h),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<UseTime>(
+                      showSelectedIcon: false,
+                      segments: UseTime.values
+                          .map(
+                            (time) => ButtonSegment<UseTime>(
+                              value: time,
+                              label: Text(
+                                time.label,
+                                style: TextStyle(
+                                  fontFamily: Assets.poppins,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      selected: {_selectedUseTime},
+                      onSelectionChanged: (selection) {
+                        if (selection.isNotEmpty) {
+                          setState(() {
+                            _selectedUseTime = selection.first;
+                          });
+                        }
+                      },
+                      style: ButtonStyle(
+                        backgroundColor:
+                            WidgetStateProperty.resolveWith((states) {
+                          if (states.contains(WidgetState.selected)) {
+                            return Palette.primaryColor;
+                          }
+                          return Colors.transparent;
+                        }),
+                        foregroundColor:
+                            WidgetStateProperty.resolveWith((states) {
+                          if (states.contains(WidgetState.selected)) {
+                            return Colors.white;
+                          }
+                          return isDark ? Colors.white : Palette.text2;
+                        }),
+                        side: WidgetStateProperty.all(
+                          BorderSide(
+                            color: isDark
+                                ? Palette.darkGrey
+                                : const Color(0xffE0E0E0),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ).padding(bottom: 14.h),
+                  TextWidget(
+                    "Active ingredients",
+                    fontWeight: w500,
+                    fontSize: kfsTiny.sp,
+                  ).padding(bottom: 6.h),
+                  Wrap(
+                    spacing: 8.w,
+                    runSpacing: 6.h,
+                    children: ActiveIngredient.values.map((active) {
+                      final isSelected = _selectedActives.contains(active);
+                      return FilterChip(
+                        label: TextWidget(
+                          active.label,
+                          fontSize: kfsVeryTiny,
+                          fontWeight: isSelected ? w600 : w400,
+                          textColor: isSelected
+                              ? Palette.primaryColor
+                              : (isDark ? Colors.white : Palette.text2),
+                        ),
+                        selected: isSelected,
+                        checkmarkColor: Palette.primaryColor,
+                        backgroundColor: chipBg,
+                        selectedColor: selectedBg,
+                        side: BorderSide(
+                          color: isSelected
+                              ? Palette.primaryColor
+                              : Colors.transparent,
+                        ),
+                        onSelected: (selected) {
+                          setState(() {
+                            if (selected) {
+                              _selectedActives.add(active);
+                            } else {
+                              _selectedActives.remove(active);
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ).padding(bottom: 14.h),
+                  TextWidget(
+                    "Opened date (optional)",
+                    fontWeight: w500,
+                    fontSize: kfsTiny.sp,
+                  ).padding(bottom: 6.h),
+                  CalendarDropdown(
+                    text: "Opened date",
+                    date: _openedDate,
+                    futureOnly: false,
+                    onDateSelected: (date) {
+                      setState(() {
+                        _openedDate = date;
+                      });
+                    },
+                    onClear: () {
+                      setState(() {
+                        _openedDate = null;
+                      });
+                    },
+                  ).padding(bottom: 14.h),
+                  TextWidget(
+                    "Expiry date (optional)",
+                    fontWeight: w500,
+                    fontSize: kfsTiny.sp,
+                  ).padding(bottom: 6.h),
+                  CalendarDropdown(
+                    text: "Expiration date",
+                    date: _expiryDate,
+                    futureOnly: true,
+                    onDateSelected: (date) {
+                      setState(() {
+                        _expiryDate = date;
+                        if (_expiryReminder != null &&
+                            !isReminderValid(
+                              _expiryReminder,
+                              date,
+                              showToast: false,
+                            )) {
+                          _expiryReminder = null;
+                        }
+                      });
+                    },
+                    onClear: () {
+                      setState(() {
+                        _expiryDate = null;
+                        _expiryReminder = null;
+                      });
+                    },
+                  ).padding(bottom: 14.h),
+                  if (_expiryDate != null) ...[
+                    TextWidget(
+                      "Expiry reminder (optional)",
+                      fontWeight: w500,
+                      fontSize: kfsTiny.sp,
+                    ).padding(bottom: 6.h),
+                    DropDownWidget(
+                      dropDownList: [
+                        _noReminderOption,
+                        ExpiryReminder.oneWeekBefore.value,
+                        ExpiryReminder.twoWeeksBefore.value,
+                        ExpiryReminder.oneMonthBefore.value,
+                      ],
+                      hintText: "Set reminder",
+                      initialValue: _expiryReminder?.value ?? _noReminderOption,
+                      onChanged: (v) {
+                        if (v == null || v == _noReminderOption) {
+                          setState(() {
+                            _expiryReminder = null;
+                          });
+                          return;
+                        }
+                        final parsed = ExpiryReminder.tryFromJson(v);
+                        if (parsed != null &&
+                            isReminderValid(parsed, _expiryDate)) {
+                          setState(() {
+                            _expiryReminder = parsed;
+                          });
+                        }
+                      },
+                      onTapped: (_) {},
+                    ).padding(bottom: 14.h),
+                  ],
+                  8.h.verticalSpace,
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 12.h),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Button.withBorderLine(
+                    text: "Cancel",
+                    onTap: () => Navigator.of(context).pop(),
                   ),
-                ).padding(bottom: 15.h)
+                ),
+                12.w.horizontalSpace,
+                Expanded(
+                  child: Button(
+                    text: "Save",
+                    onTap: _onSave,
+                  ),
+                ),
               ],
             ),
           ),
@@ -259,22 +413,26 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   }
 }
 
-void showAddProductBottomSheet(BuildContext context) {
+void showAddProductBottomSheet(
+  BuildContext context, {
+  SkinCareProduct? product,
+}) {
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(kfsMedium)),
     ),
-    builder: (BuildContext context) {
-      return LayoutBuilder(
-          builder: (context, constraints) => Container(
-              constraints: BoxConstraints(
-                maxHeight: screenHeight * 0.8,
-              ),
-              child: SizedBox(
-                  height: constraints.maxHeight,
-                  child: const AddProductBottomSheet())));
+    builder: (BuildContext sheetContext) {
+      final viewInsets = MediaQuery.of(sheetContext).viewInsets;
+      final maxSheetHeight = MediaQuery.of(sheetContext).size.height * 0.88;
+      return Padding(
+        padding: EdgeInsets.only(bottom: viewInsets.bottom),
+        child: SizedBox(
+          height: maxSheetHeight,
+          child: AddProductBottomSheet(product: product),
+        ),
+      );
     },
   );
 }

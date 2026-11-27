@@ -81,6 +81,14 @@ class _CustomDropdownState extends State<_CustomDropdown> {
   }
 
   @override
+  void didUpdateWidget(covariant _CustomDropdown oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialValue != oldWidget.initialValue) {
+      _selectedText = widget.initialValue;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return AnimatedContainer(

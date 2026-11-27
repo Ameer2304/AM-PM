@@ -15,4 +15,14 @@ enum ExpiryReminder {
         orElse: () => throw ArgumentError(
             "Invalid string for ExpiryReminder: $jsonValue"));
   }
+
+  static ExpiryReminder? tryFromJson(dynamic jsonValue) {
+    if (jsonValue is! String) return null;
+    for (final reminder in ExpiryReminder.values) {
+      if (reminder.value == jsonValue || reminder.name == jsonValue) {
+        return reminder;
+      }
+    }
+    return null;
+  }
 }
