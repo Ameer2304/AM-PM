@@ -8,6 +8,7 @@ class NavBarView extends ConsumerWidget {
   static const String route = '/nav_bar';
   static final pages = [
     const DailyLogView(),
+    const RoutineView(),
     const TrackProductView(),
   ];
 
@@ -30,7 +31,7 @@ class NavBarView extends ConsumerWidget {
               : Palette.white,
           boxShadow: [
             BoxShadow(
-              color: Palette.primaryColor.withOpacity(.02),
+              color: Palette.primaryColor.withValues(alpha: .02),
               offset: const Offset(0, -8),
               blurRadius: 8,
             ),
@@ -47,9 +48,15 @@ class NavBarView extends ConsumerWidget {
             ),
             Tile(
               isSelected: currentIndex == 1,
+              icon: Icons.event_note_outlined,
+              title: 'Routine',
+              onTap: () => ref.read(navNotifier.notifier).setNavBarIndex(1),
+            ),
+            Tile(
+              isSelected: currentIndex == 2,
               image: Assets.flower,
               title: 'Shelf',
-              onTap: () => ref.read(navNotifier.notifier).setNavBarIndex(1),
+              onTap: () => ref.read(navNotifier.notifier).setNavBarIndex(2),
             ),
           ],
         ).padding(horizontal: kfsExtraLarge.w, vertical: 0),
@@ -62,32 +69,42 @@ class Tile extends StatelessWidget {
   const Tile({
     super.key,
     required this.isSelected,
-    required this.image,
+    this.image,
+    this.icon,
     required this.title,
     required this.onTap,
-  });
+  }) : assert(image != null || icon != null);
 
   final bool isSelected;
-  final String image;
+  final String? image;
+  final IconData? icon;
   final String title;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final color = isSelected ? Palette.primaryColor : Palette.text1;
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          ImageWidget(
-            url: image,
-            color: isSelected ? Palette.primaryColor : Palette.text1,
-          ),
+          if (image != null)
+            ImageWidget(
+              url: image!,
+              color: color,
+            )
+          else
+            Icon(
+              icon,
+              size: 24,
+              color: color,
+            ),
           4.verticalSpace,
           TextWidget(
             title,
-            textColor: isSelected ? Palette.primaryColor : Palette.text1,
+            textColor: color,
             fontWeight: w500,
             fontSize: kfsVeryTiny,
           ),

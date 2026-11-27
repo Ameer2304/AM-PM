@@ -328,7 +328,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                   CalendarDropdown(
                     text: "Expiration date",
                     date: _expiryDate,
-                    futureOnly: true,
+                    futureOnly: false,
                     onDateSelected: (date) {
                       setState(() {
                         _expiryDate = date;
