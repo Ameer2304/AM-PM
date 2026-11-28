@@ -10,9 +10,6 @@ class RouteGenerator {
       case NavBarView.route:
         return pageRoute(const NavBarView());
 
-      case SkincareGoalsView.route:
-        return pageRoute(const SkincareGoalsView());
-
       case TrackProductView.route:
         return pageRoute(const TrackProductView());
 
