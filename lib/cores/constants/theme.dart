@@ -12,29 +12,28 @@ final themeModeProvider =
 class ThemeModeNotifier extends StateNotifier<ThemeMode> {
   final SessionManager _sessionManager;
 
-  ThemeModeNotifier(this._sessionManager) : super(_initialThemeMode()) {
-    _loadSavedThemeMode();
-  }
+  ThemeModeNotifier(this._sessionManager)
+      : super(_loadInitialThemeMode(_sessionManager));
 
-  static ThemeMode _initialThemeMode() {
+  static ThemeMode _loadInitialThemeMode(SessionManager sessionManager) {
+    try {
+      final raw = sessionManager.getRaw(themeStorageKey);
+      if (raw is String) {
+        for (final mode in ThemeMode.values) {
+          if (mode.name == raw) return mode;
+        }
+      } else if (raw is bool) {
+        return raw ? ThemeMode.dark : ThemeMode.light;
+      }
+    } catch (_) {
+      return ThemeMode.system;
+    }
     return ThemeMode.system;
   }
 
-  void _loadSavedThemeMode() async {
-    try {
-      final savedThemeIndex = _sessionManager.getBool(themeStorageKey);
-      if (savedThemeIndex != null) {
-        state = savedThemeIndex ? ThemeMode.dark : ThemeMode.light;
-      }
-    } catch (e) {
-      state = ThemeMode.system;
-    }
-  }
-
-  void toggleTheme(ThemeMode mode) {
+  Future<void> toggleTheme(ThemeMode mode) async {
     state = mode;
-
-    _sessionManager.storeBool(themeStorageKey, mode == ThemeMode.dark);
+    await _sessionManager.storeBuiltInType(themeStorageKey, mode.name);
   }
 }
 

@@ -7,7 +7,7 @@ import 'package:am_pm/features/reminders/presentation/notifiers/reminder_setting
 class RemindersView extends ConsumerWidget {
   const RemindersView({super.key});
 
-  static const String route = '/reminders';
+  static const String route = '/settings';
 
   Future<void> _pickTime({
     required BuildContext context,
@@ -37,6 +37,8 @@ class RemindersView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(reminderSettingsProvider);
     final notifier = ref.read(reminderSettingsProvider.notifier);
+    final themeMode = ref.watch(themeModeProvider);
+    final themeNotifier = ref.read(themeModeProvider.notifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final morningFormatted = TimeOfDay(
@@ -58,7 +60,7 @@ class RemindersView extends ConsumerWidget {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: TextWidget(
-          'Reminders',
+          'Settings',
           fontSize: kfsExtraLarge,
           fontWeight: w600,
           textColor: isDark ? Colors.white : Palette.text2,
@@ -66,7 +68,7 @@ class RemindersView extends ConsumerWidget {
         centerTitle: false,
         elevation: 0,
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           kGlobalPadding,
           12.h,
@@ -76,6 +78,13 @@ class RemindersView extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            TextWidget(
+              'Reminders',
+              fontSize: kfsMedium,
+              fontWeight: w600,
+              textColor: isDark ? Colors.white : Palette.text2,
+            ),
+            10.h.verticalSpace,
             _ReminderSlotCard(
               title: 'Morning',
               icon: Icons.wb_sunny_outlined,
@@ -113,7 +122,7 @@ class RemindersView extends ConsumerWidget {
                 onPicked: notifier.setNightTime,
               ),
             ),
-            const Spacer(),
+            14.h.verticalSpace,
             Container(
               width: double.infinity,
               padding: EdgeInsets.all(14.h),
@@ -150,7 +159,128 @@ class RemindersView extends ConsumerWidget {
                 ],
               ),
             ),
+            24.h.verticalSpace,
+            TextWidget(
+              'Appearance',
+              fontSize: kfsMedium,
+              fontWeight: w600,
+              textColor: isDark ? Colors.white : Palette.text2,
+            ),
+            10.h.verticalSpace,
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(14.h),
+              decoration: BoxDecoration(
+                color: isDark ? Palette.text2 : Palette.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isDark ? Palette.darkGrey : Palette.borderColor,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextWidget(
+                    'Theme',
+                    fontSize: kfsTiny,
+                    fontWeight: w500,
+                    textColor: isDark ? Colors.white70 : Palette.text1,
+                  ),
+                  10.h.verticalSpace,
+                  _ThemeModeSelector(
+                    selected: themeMode,
+                    isDark: isDark,
+                    onSelected: themeNotifier.toggleTheme,
+                  ),
+                ],
+              ),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeModeSelector extends StatelessWidget {
+  final ThemeMode selected;
+  final bool isDark;
+  final ValueChanged<ThemeMode> onSelected;
+
+  const _ThemeModeSelector({
+    required this.selected,
+    required this.isDark,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const options = [
+      (ThemeMode.system, 'System'),
+      (ThemeMode.light, 'Light'),
+      (ThemeMode.dark, 'Dark'),
+    ];
+
+    return Row(
+      children: [
+        for (int i = 0; i < options.length; i++) ...[
+          if (i > 0) 8.w.horizontalSpace,
+          Expanded(
+            child: _ThemeOptionButton(
+              label: options[i].$2,
+              selected: selected == options[i].$1,
+              isDark: isDark,
+              onTap: () => onSelected(options[i].$1),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ThemeOptionButton extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _ThemeOptionButton({
+    required this.label,
+    required this.selected,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected
+          ? Palette.primaryColor
+          : (isDark ? Palette.grey : Palette.backgroundColor),
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: EdgeInsets.symmetric(vertical: 10.h),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: selected
+                  ? Palette.primaryColor
+                  : (isDark ? Palette.darkGrey : Palette.borderColor),
+            ),
+          ),
+          alignment: Alignment.center,
+          child: TextWidget(
+            label,
+            fontSize: kfsTiny,
+            fontWeight: selected ? w600 : w500,
+            textColor: selected
+                ? Colors.white
+                : (isDark ? Colors.white70 : Palette.text2),
+          ),
         ),
       ),
     );

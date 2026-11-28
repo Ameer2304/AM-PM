@@ -95,4 +95,8 @@ class SessionManager {
   bool? getBool(String key) {
     return _localCache.get(key) as bool?;
   }
+
+  dynamic getRaw(String key) {
+    return _localCache.get(key);
+  }
 }

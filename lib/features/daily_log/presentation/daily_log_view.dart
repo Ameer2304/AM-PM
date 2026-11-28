@@ -129,9 +129,9 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
         elevation: 0,
         actions: [
           IconButton(
-            tooltip: 'Reminders',
+            tooltip: 'Settings',
             icon: Icon(
-              Icons.notifications_outlined,
+              Icons.settings_outlined,
               color: isDark ? Colors.white : Palette.text2,
             ),
             onPressed: () {
