@@ -1,12 +1,41 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/features.dart';
 
-class AmPmApp extends ConsumerWidget {
+class AmPmApp extends ConsumerStatefulWidget {
   const AmPmApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AmPmApp> createState() => _AmPmAppState();
+}
+
+class _AmPmAppState extends ConsumerState<AmPmApp> {
+  StreamSubscription<String>? _notificationSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _notificationSub = Setup.notificationService.notificationPayloadStream
+        .listen(_handleNotificationPayload);
+  }
+
+  void _handleNotificationPayload(String payload) {
+    final targetTab = LocalNotificationService.targetTabForPayload(payload);
+    if (targetTab == null) return;
+    ref.read(navNotifier.notifier).setNavBarIndex(targetTab);
+    navigatorKey.currentState?.popUntil((route) => route.isFirst);
+  }
+
+  @override
+  void dispose() {
+    _notificationSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
     ref.watch(reminderSchedulerProvider);
 

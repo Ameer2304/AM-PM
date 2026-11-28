@@ -103,6 +103,7 @@ class RoutineReminderService {
               body: message.body,
               scheduledDate: scheduledDate,
               scheduleMode: scheduleMode,
+              payload: LocalNotificationService.payloadRoutineMorning,
             );
           }
         }
@@ -128,6 +129,7 @@ class RoutineReminderService {
               body: message.body,
               scheduledDate: scheduledDate,
               scheduleMode: scheduleMode,
+              payload: LocalNotificationService.payloadRoutineNight,
             );
           }
         }

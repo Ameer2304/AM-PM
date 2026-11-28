@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -14,15 +15,50 @@ final notificationServiceProvider = Provider<LocalNotificationService>(
 class LocalNotificationService {
   static const String _fallbackTimezone = 'Asia/Kuala_Lumpur';
 
+  static const String payloadRoutineMorning = 'routine:morning';
+  static const String payloadRoutineNight = 'routine:night';
+  static const String payloadProductExpiry = 'product:expiry';
+
+  /// Maps a notification payload to a bottom-nav tab index:
+  /// 0 = Today, 2 = Shelf.
+  static int? targetTabForPayload(String? payload) {
+    if (payload == null || payload.isEmpty) return null;
+    if (payload.startsWith('routine:')) return 0;
+    if (payload.startsWith('product:')) return 2;
+    return null;
+  }
+
   final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
       FlutterLocalNotificationsPlugin();
 
+  final StreamController<String> _payloadController =
+      StreamController<String>.broadcast();
+
   bool _initialized = false;
   String? _resolvedTimezoneName;
+  String? _pendingLaunchPayload;
 
   String get resolvedTimezoneName => _resolvedTimezoneName ?? tz.local.name;
 
+  Stream<String> get notificationPayloadStream => _payloadController.stream;
+
+  String? consumePendingPayload() {
+    final payload = _pendingLaunchPayload;
+    _pendingLaunchPayload = null;
+    return payload;
+  }
+
   LocalNotificationService();
+
+  void _onNotificationResponse(NotificationResponse response) {
+    final payload = response.payload;
+    if (payload == null || payload.isEmpty) return;
+    if (_payloadController.hasListener) {
+      _payloadController.add(payload);
+    } else {
+      _pendingLaunchPayload = payload;
+    }
+  }
 
   Future<void> initializeNotifications() async {
     if (_initialized) return;
@@ -59,7 +95,27 @@ class LocalNotificationService {
       android: initializationSettingsAndroid,
       iOS: initializationSettingsIOS,
     );
-    await flutterLocalNotificationsPlugin.initialize(initializationSettings);
+    await flutterLocalNotificationsPlugin.initialize(
+      initializationSettings,
+      onDidReceiveNotificationResponse: _onNotificationResponse,
+    );
+
+    try {
+      final launchDetails = await flutterLocalNotificationsPlugin
+          .getNotificationAppLaunchDetails();
+      if (launchDetails != null && launchDetails.didNotificationLaunchApp) {
+        final payload = launchDetails.notificationResponse?.payload;
+        if (payload != null && payload.isNotEmpty) {
+          _pendingLaunchPayload = payload;
+        }
+      }
+    } catch (e) {
+      AppLogger.logWarning(
+        'Error reading notification launch details: $e',
+        tag: 'NotificationService',
+      );
+    }
+
     _initialized = true;
   }
 
@@ -107,6 +163,7 @@ class LocalNotificationService {
     required String body,
     required tz.TZDateTime scheduledDate,
     required AndroidScheduleMode scheduleMode,
+    String payload = payloadRoutineMorning,
   }) async {
     try {
       await flutterLocalNotificationsPlugin.zonedSchedule(
@@ -123,6 +180,7 @@ class LocalNotificationService {
             priority: Priority.high,
           ),
         ),
+        payload: payload,
         androidScheduleMode: scheduleMode,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
@@ -142,6 +200,7 @@ class LocalNotificationService {
     required String body,
     required DateTime targetDate,
     required Duration reminderPeriod,
+    String payload = payloadProductExpiry,
   }) async {
     final notificationDate = targetDate.subtract(reminderPeriod);
 
@@ -171,6 +230,7 @@ class LocalNotificationService {
           priority: Priority.high,
         ),
       ),
+      payload: payload,
       androidScheduleMode: scheduleMode,
       uiLocalNotificationDateInterpretation:
           UILocalNotificationDateInterpretation.absoluteTime,
