@@ -1,0 +1,142 @@
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:timezone/timezone.dart' as tz;
+import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/reminders/domain/reminder_message_builder.dart';
+import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
+import 'package:am_pm/features/routine/domain/routine_models.dart';
+
+final routineReminderServiceProvider = Provider<RoutineReminderService>((ref) {
+  final notificationService = ref.read(notificationServiceProvider);
+  return RoutineReminderService(notificationService);
+});
+
+class RoutineReminderService {
+  final LocalNotificationService _notificationService;
+
+  Future<void> _pendingOp = Future<void>.value();
+
+  RoutineReminderService(this._notificationService);
+
+  /// Computes the next future [tz.TZDateTime] matching [weekday] (1=Mon..7=Sun)
+  /// at [hour]:[minute] in [now.location].
+  static tz.TZDateTime nextInstanceOfWeekdayAndTime({
+    required int weekday,
+    required int hour,
+    required int minute,
+    required tz.TZDateTime now,
+  }) {
+    var scheduled = tz.TZDateTime(
+      now.location,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    );
+    while (scheduled.weekday != weekday || !scheduled.isAfter(now)) {
+      scheduled = tz.TZDateTime(
+        now.location,
+        scheduled.year,
+        scheduled.month,
+        scheduled.day + 1,
+        hour,
+        minute,
+      );
+    }
+    return scheduled;
+  }
+
+  /// Cancels only this feature's reminder IDs and schedules weekly alarms for
+  /// every enabled slot whose weekday has steps. Serialized and never throws.
+  Future<void> reschedule({
+    required ReminderSettings settings,
+    required RoutinePlan plan,
+  }) {
+    _pendingOp = _pendingOp.then(
+      (_) => _rescheduleInternal(settings: settings, plan: plan),
+    );
+    return _pendingOp;
+  }
+
+  Future<void> _rescheduleInternal({
+    required ReminderSettings settings,
+    required RoutinePlan plan,
+  }) async {
+    try {
+      for (final id in ReminderMessageBuilder.allReminderIds()) {
+        await _notificationService.cancelNotificationById(id);
+      }
+
+      if (!settings.morningEnabled && !settings.nightEnabled) {
+        return;
+      }
+
+      final canExact = await _notificationService.canScheduleExactAlarms();
+      final scheduleMode = canExact
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle;
+      final now = tz.TZDateTime.now(tz.local);
+
+      for (var weekday = 1; weekday <= 7; weekday++) {
+        final dayRoutine = plan.days[weekday];
+        if (dayRoutine == null) continue;
+
+        if (settings.morningEnabled) {
+          final message = ReminderMessageBuilder.build(
+            dayRoutine: dayRoutine,
+            isMorning: true,
+          );
+          if (message != null) {
+            final scheduledDate = nextInstanceOfWeekdayAndTime(
+              weekday: weekday,
+              hour: settings.morningTime.hour,
+              minute: settings.morningTime.minute,
+              now: now,
+            );
+            await _notificationService.scheduleWeeklyRoutineReminder(
+              id: ReminderMessageBuilder.notificationId(
+                weekday: weekday,
+                slot: ReminderMessageBuilder.morningSlot,
+              ),
+              title: message.title,
+              body: message.body,
+              scheduledDate: scheduledDate,
+              scheduleMode: scheduleMode,
+            );
+          }
+        }
+
+        if (settings.nightEnabled) {
+          final message = ReminderMessageBuilder.build(
+            dayRoutine: dayRoutine,
+            isMorning: false,
+          );
+          if (message != null) {
+            final scheduledDate = nextInstanceOfWeekdayAndTime(
+              weekday: weekday,
+              hour: settings.nightTime.hour,
+              minute: settings.nightTime.minute,
+              now: now,
+            );
+            await _notificationService.scheduleWeeklyRoutineReminder(
+              id: ReminderMessageBuilder.notificationId(
+                weekday: weekday,
+                slot: ReminderMessageBuilder.nightSlot,
+              ),
+              title: message.title,
+              body: message.body,
+              scheduledDate: scheduledDate,
+              scheduleMode: scheduleMode,
+            );
+          }
+        }
+      }
+    } catch (e) {
+      AppLogger.logWarning(
+        'Error rescheduling routine reminders: $e',
+        tag: 'RoutineReminderService',
+      );
+    }
+  }
+}

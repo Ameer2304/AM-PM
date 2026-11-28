@@ -7,6 +7,7 @@ import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/nav_bar/nav_bar_notifier.dart';
+import 'package:am_pm/features/reminders/presentation/views/reminders_view.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
@@ -126,6 +127,22 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
         ),
         centerTitle: false,
         elevation: 0,
+        actions: [
+          IconButton(
+            tooltip: 'Reminders',
+            icon: Icon(
+              Icons.notifications_outlined,
+              color: isDark ? Colors.white : Palette.text2,
+            ),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const RemindersView(),
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: products.isEmpty
           ? const Center(

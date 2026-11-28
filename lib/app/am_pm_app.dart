@@ -8,6 +8,7 @@ class AmPmApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    ref.watch(reminderSchedulerProvider);
 
     return MaterialApp(
       title: 'AM/PM',
