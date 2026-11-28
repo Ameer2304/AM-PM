@@ -1,6 +1,8 @@
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 
+/// Pure Dart planner that turns a product shelf into a 7-day AM/PM skincare
+/// routine while avoiding strong-active clashes and enforcing layering order.
 class RoutineEngine {
   static const List<ProductType> _amLayerOrder = [
     ProductType.cleanser,
@@ -20,6 +22,11 @@ class RoutineEngine {
     ProductType.moisturizer,
   ];
 
+  /// Generates a deterministic Monday–Sunday [RoutinePlan] for [products].
+  ///
+  /// Excludes products expired before [today] (defaults to [DateTime.now]),
+  /// schedules strong actives (retinol, AHA) and masks using [config], and
+  /// collects non-fatal [RoutineWarning]s.
   static RoutinePlan generate(
     List<SkinCareProduct> products, {
     DateTime? today,

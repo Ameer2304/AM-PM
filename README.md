@@ -1,5 +1,46 @@
 # AM/PM
 
-An offline, Android-only personal skincare routine app with a product shelf, routine reminders, and daily checklist.
+AM/PM is an offline, Android-only personal skincare routine app. Add the products on your shelf once, and AM/PM automatically generates a weekly morning and night routine that respects layering order and separates strong actives (retinol and AHA), gives you a daily checklist with a streak counter, and sends local Morning/Night and product-expiry reminders—with no account, server, or internet connection required.
 
+## Features
 
+- **Product Shelf:** Track products with category (`Cleanser`, `Toner`, `Serum`, `Treatment`, `Moisturizer`, `Sunscreen`, `Mask`), preferred use time (`AM`, `PM`, `Both`), active ingredients (`Retinol`, `Niacinamide`, `Alpha arbutin`, `Centella`, `AHA`), optional opened/expiry dates, search, sort (`Newest`, `Name A-Z`, `Type`, `Expiry soonest`), and **Expires soon** / **Expired** badges.
+- **Automatic Weekly Routine:** Deterministic Monday–Sunday AM/PM plan that enforces layering order, keeps sunscreen AM-only, separates retinol and AHA onto different nights, schedules mask nights on rest days, and flags shelf issues (such as missing sunscreen or expired products).
+- **Today Checklist & Streak:** Daily morning and night checklists with per-card progress counters (`2/5`), automatic midnight refresh, and a consecutive-day streak counter.
+- **Daily Morning & Night Reminders:** Local weekday notifications showing that day's exact product order and night label; tapping a notification opens Today (or Shelf for expiry reminders), even from a cold start.
+- **Pause Reminders:** Pause routine notifications for 1, 3, 7, or 14 days (with instant Resume) without breaking your streak.
+- **Themes:** Persisted `System`, `Light`, and `Dark` theme selection in Settings, matching the adaptive launcher icon and light/dark native splash screen.
+
+## Screenshots
+
+| Today | Routine | Shelf | Settings |
+| :---: | :---: | :---: | :---: |
+| ![Today](docs/screenshots/today.png) | ![Routine](docs/screenshots/routine.png) | ![Shelf](docs/screenshots/shelf.png) | ![Settings](docs/screenshots/settings.png) |
+
+## Quick Start
+
+```powershell
+flutter pub get
+flutter test
+flutter run
+```
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md) — `lib/` layout, Riverpod graph, Hive keys, data models, notification IDs, and startup/tap routing.
+- [Routine Rules](docs/ROUTINE_RULES.md) — plain-language specification of `RoutineEngine`, warnings, and sample 7-day plan.
+- [Development Guide](docs/DEVELOPMENT.md) — tool versions, emulator setup, commands, common Windows/Gradle issues, and commit style.
+- [Release Guide](docs/RELEASE.md) — local keystore signing, split-per-ABI builds, signature verification, and `adb install -r`.
+- [Changelog](docs/CHANGELOG.md) — version history built from git log.
+- [Cleanup Report](docs/reports/CLEANUP_REPORT.md) & [Initial Analysis Report](docs/reports/ANALYSIS_REPORT.md) — historical project audits.
+
+## Known Limitations
+
+- **No backup or export yet:** There is currently no cloud sync, file export, or import feature.
+- **On-device storage only:** All shelf items, daily logs, reminder settings, and theme preferences are stored locally in Hive and are lost if the app is uninstalled.
+- **Android only:** iOS, web, and desktop targets have been removed.
+- **Analyzer notice:** `flutter analyze` reports one remaining `info` in `lib/cores/cores.dart:3:1` recommending `package:material_ui/material_ui.dart` (skipped because `material_ui` is not bundled in the Flutter SDK).
+
+> **Disclaimer:** AM/PM provides general skincare routine organization and layering guidance only. It is not medical or dermatological advice. Consult a qualified dermatologist for skin conditions or prescription treatments.
+
+Started from the open-source project skeen by emeleonufavour.

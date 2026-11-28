@@ -11,6 +11,8 @@ final routineReminderServiceProvider = Provider<RoutineReminderService>((ref) {
   return RoutineReminderService(notificationService);
 });
 
+/// Schedules and cancels the 14 weekday Morning/Night routine reminders
+/// without disturbing product expiry notifications.
 class RoutineReminderService {
   final LocalNotificationService _notificationService;
 

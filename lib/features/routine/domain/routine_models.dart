@@ -1,5 +1,6 @@
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 
+/// Weekly frequency settings used by [RoutineEngine.generate].
 class RoutineConfig {
   final int retinolNightsPerWeek;
   final int ahaNightsPerWeek;
@@ -28,6 +29,7 @@ class RoutineConfig {
       );
 }
 
+/// Machine-readable categories for warnings emitted by [RoutineEngine].
 enum RoutineWarningCode {
   expiredProduct,
   multipleSunscreens,
@@ -39,6 +41,7 @@ enum RoutineWarningCode {
   missingMoisturizer,
 }
 
+/// A non-fatal warning produced while building a [RoutinePlan].
 class RoutineWarning {
   final RoutineWarningCode code;
   final String message;
@@ -63,6 +66,7 @@ class RoutineWarning {
   String toString() => 'RoutineWarning($code: $message)';
 }
 
+/// A single product application step within an AM or PM routine.
 class RoutineStep {
   final SkinCareProduct product;
   final ProductType type;
@@ -88,6 +92,7 @@ class RoutineStep {
   String toString() => 'RoutineStep(${product.name}, ${type.name})';
 }
 
+/// Scheduled morning steps, night steps, and night label for one weekday.
 class DayRoutine {
   final List<RoutineStep> am;
   final List<RoutineStep> pm;
@@ -116,6 +121,7 @@ class DayRoutine {
       );
 }
 
+/// Full Monday (1) through Sunday (7) routine plan and any generated warnings.
 class RoutinePlan {
   final Map<int, DayRoutine> days;
   final List<RoutineWarning> warnings;
@@ -125,6 +131,7 @@ class RoutinePlan {
     required this.warnings,
   });
 
+  /// Returns the [DayRoutine] scheduled for [date]'s weekday (1 = Mon .. 7 = Sun).
   DayRoutine forDate(DateTime date) => days[date.weekday]!;
 
   @override

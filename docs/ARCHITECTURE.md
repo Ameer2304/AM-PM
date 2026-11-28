@@ -1,0 +1,145 @@
+# Architecture
+
+AM/PM is a single-module, offline-only Flutter application structured by feature under `lib/features/` with shared infrastructure under `lib/cores/` and root app wiring under `lib/app/`.
+
+## 1. `lib/` Folder Map
+
+```text
+lib/
+├── main.dart                          # Entry point: awaits Setup.run(), launches ProviderScope(AmPmApp)
+├── app/
+│   ├── app.dart                       # Barrel export
+│   └── am_pm_app.dart                 # Root ConsumerStatefulWidget (MaterialApp, theme, reminder sync, tap listener)
+├── cores/
+│   ├── cores.dart                     # Central barrel exporting Flutter Material + constants/navigator/shared/utils/app
+│   ├── constants/                     # Palette, typography sizes/weights, asset paths, ThemeModeNotifier & AmPmTheme
+│   ├── navigator/                     # Global navigatorKey, helper functions, RouteGenerator ('/', '/nav_bar', 'scan_product')
+│   ├── shared/                        # Reusable UI widgets (BaseScaffold, TextWidget, Button, HintTipCard, dropdowns, etc.)
+│   └── utils/                         # Setup, SessionManager (Hive), LocalNotificationService, AppLogger, Sizer, Toast
+└── features/
+    ├── features.dart                  # Feature barrel
+    ├── nav_bar/                       # 3-tab bottom navigation shell: Today (0), Routine (1), Shelf (2)
+    ├── daily_log/                     # Today checklist UI, DailyLogNotifier, DailyLogRecord, StreakCalculator
+    ├── routine/                       # Pure-Dart RoutineEngine, routine models, routinePlanProvider, Routine tab UI
+    ├── track_product/                 # Shelf UI, Add/Edit bottom sheet, ProductNotifier, SkinCareProduct & ExpiryReminder
+    └── reminders/                     # Settings UI, ReminderSettingsNotifier, RoutineReminderService, message builder
+```
+
+## 2. State Management (Riverpod)
+
+All state is managed with `flutter_riverpod` (`^2.6.1`). The dependency graph is acyclic:
+
+| Provider | Type | Watches / Reads | Purpose |
+|---|---|---|---|
+| `sessionManagerProvider` | `Provider<SessionManager>` | — | Wraps the open Hive box `am_pm_local_cache`. |
+| `notificationServiceProvider` | `Provider<LocalNotificationService>` | `Setup.notificationService` | Exposes the single initialized notification service instance. |
+| `themeModeProvider` | `StateNotifierProvider<ThemeModeNotifier, ThemeMode>` | watches `sessionManagerProvider` | Holds and persists `ThemeMode` (`system`, `light`, `dark`). |
+| `navNotifier` | `NotifierProvider<NavBarNotifier, int>` | reads `Setup.notificationService` on build | Active bottom-nav tab index (`0` Today, `1` Routine, `2` Shelf). |
+| `skinCareProductProvider` | `StateNotifierProvider<ProductNotifier, List<SkinCareProduct>>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Product shelf CRUD, Hive persistence, and expiry notification scheduling. |
+| `routinePlanProvider` | `Provider<RoutinePlan>` | watches `skinCareProductProvider` | Recomputes the 7-day `RoutinePlan` via `RoutineEngine.generate` whenever the shelf changes (and when invalidated at midnight). |
+| `dailyLogProvider` | `StateNotifierProvider<DailyLogNotifier, Map<String, DailyLogRecord>>` | reads `sessionManagerProvider` | Stores daily checked product IDs and completion flags keyed by `"yyyy-MM-dd"`. |
+| `routineReminderServiceProvider` | `Provider<RoutineReminderService>` | reads `notificationServiceProvider` | Serializes canceling and scheduling the 14 weekday routine alarms. |
+| `reminderSettingsProvider` | `StateNotifierProvider<ReminderSettingsNotifier, ReminderSettings>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Morning/Night enable flags, times, and pause windows (`pausedUntil`, `pausedDates`). |
+| `reminderSchedulerProvider` | `Provider<void>` | watches `reminderSettingsProvider`, `skinCareProductProvider`, `routinePlanProvider`; reads `routineReminderServiceProvider` | Side-effect provider watched in `AmPmApp.build` that calls `RoutineReminderService.reschedule(...)`. |
+
+UI bindings:
+- `AmPmApp` watches `themeModeProvider` and `reminderSchedulerProvider`.
+- `NavBarView` watches `navNotifier`.
+- `DailyLogView` watches `skinCareProductProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, and listens to `navNotifier`.
+- `RoutineView` watches `skinCareProductProvider` and `routinePlanProvider`.
+- `TrackProductView` watches `skinCareProductProvider`.
+- `RemindersView` (Settings) watches `reminderSettingsProvider` and `themeModeProvider`.
+
+## 3. Local Storage (Hive)
+
+All persisted data lives in a single Hive box named **`am_pm_local_cache`** (opened in `Setup.run()` and accessed through `SessionManager`). Every key is prefixed with `am_pm_`:
+
+| Hive Key | Dart Type Stored | Owner | JSON / Value Shape |
+|---|---|---|---|
+| `am_pm_products_list` | `String` (JSON array) | `ProductNotifier` | `[{"id": 123456, "name": "Gentle Cleanser", "type": "cleanser", "useTime": "both", "actives": ["niacinamide"], "openedDate": 1764288000000, "expiryDate": 1795824000000, "expiryReminder": "1 week before"}]` (`openedDate`, `expiryDate`, `expiryReminder` omitted when null) |
+| `am_pm_daily_logs` | `String` (JSON object) | `DailyLogNotifier` | `{"2026-11-28": {"am": [1, 4, 5, 6], "pm": [1, 3, 4, 5], "done": true}}` |
+| `am_pm_reminder_settings` | `String` (JSON object) | `ReminderSettingsNotifier` | `{"morningEnabled": true, "morningTime": {"hour": 7, "minute": 30}, "nightEnabled": true, "nightTime": {"hour": 21, "minute": 30}, "pausedUntil": "2026-11-29", "pausedDates": ["2026-11-28"]}` (`pausedUntil` and `pausedDates` omitted when empty/null) |
+| `am_pm_theme_mode` | `String` | `ThemeModeNotifier` | `"system"`, `"light"`, or `"dark"` (legacy `bool` values are also tolerated on read) |
+| `am_pm_hint_today_dismissed` | `bool` | `DailyLogView` | `true` once the Today first-run tip card has been dismissed |
+| `am_pm_hint_shelf_dismissed` | `bool` | `TrackProductView` | `true` once the Shelf first-run tip card has been dismissed |
+
+## 4. Data Models
+
+### `SkinCareProduct` (`lib/features/track_product/domain/models/skincare_product.dart`)
+- `id` (`int`): positive 31-bit integer generated once via `SkinCareProduct.generateId()`.
+- `name` (`String`): display name (required).
+- `type` (`ProductType`): `cleanser`, `toner`, `serum`, `treatment`, `moisturizer`, `sunscreen`, `mask` (JSON default on missing/unknown: `serum`).
+- `useTime` (`UseTime`): `am`, `pm`, `both` (JSON default: `both`).
+- `actives` (`Set<ActiveIngredient>`): `retinol`, `niacinamide`, `alphaArbutin`, `centella`, `aha`.
+- `openedDate` (`DateTime?`), `expiryDate` (`DateTime?`): stored as Unix epoch milliseconds.
+- `expiryReminder` (`ExpiryReminder?`): `oneWeekBefore` (`"1 week before"`), `twoWeeksBefore` (`"2 weeks before"`), `oneMonthBefore` (`"1 month before"`). Automatically cleared whenever `expiryDate == null`.
+
+### `DailyLogRecord` (`lib/features/daily_log/domain/daily_log_record.dart`)
+- `amCheckedIds` (`Set<int>`): product IDs checked off in the morning.
+- `pmCheckedIds` (`Set<int>`): product IDs checked off at night.
+- `done` (`bool`): `true` when at least one section has scheduled steps and every non-empty section has all of its planned product IDs checked (`DailyLogRecord.computeDone`).
+
+### `ReminderSettings` & `ReminderTime` (`lib/features/reminders/domain/reminder_settings.dart`)
+- `morningEnabled` (`bool`, default `false`), `morningTime` (`ReminderTime`, default `07:30`).
+- `nightEnabled` (`bool`, default `false`), `nightTime` (`ReminderTime`, default `21:30`).
+- `pausedUntil` (`DateTime?`): first local midnight when reminders resume (`yyyy-MM-dd` in JSON).
+- `pausedDates` (`Set<String>`): `"yyyy-MM-dd"` keys covered by pauses; passed as `skippedDates` to `StreakCalculator.current` so paused days neither increment nor break a streak.
+
+## 5. Notification ID Scheme & Collision Safety
+
+AM/PM schedules two independent families of Android local notifications and **never** calls `cancelAllNotifications()`:
+
+1. **Product expiry reminders** (channel `am_pm_expiry_reminder_channel`):
+   - ID = `product.id`, generated via `DateTime.now().microsecondsSinceEpoch & 0x7FFFFFFF` (monotonic per session via `_lastGeneratedId`).
+   - Managed solely by `ProductNotifier`, which cancels and reschedules only `product.id` on product update or deletion.
+2. **Daily routine reminders** (channel `am_pm_reminders`):
+   - ID = `2147483000 + weekday * 2 + slot`, where `weekday` is `1` (Mon) to `7` (Sun) and `slot` is `0` (Morning) or `1` (Night), occupying the 14 fixed IDs **`2147483002`..`2147483015`** near the top of signed 32-bit `int` space (`2,147,483,647`).
+   - Managed solely by `RoutineReminderService`, which cancels only `ReminderMessageBuilder.allReminderIds()` (those 14 IDs) before rescheduling.
+
+Because the 14 routine IDs sit in a tiny dedicated band at the top of 31-bit integer space (less than 1 in 150 million overlap with a random timestamp mask) and neither feature cancels outside its own ID set, routine reschedules cannot wipe expiry alarms and deleting a product cannot cancel routine reminders.
+
+## 6. Reminder Rescheduling & Triggers
+
+`RoutineReminderService.reschedule(settings, plan)` serializes calls through a future chain (`_pendingOp`) so concurrent updates never race:
+
+1. Cancels all 14 routine reminder IDs (`2147483002`..`2147483015`).
+2. Returns early if both Morning and Night are disabled.
+3. Checks `canScheduleExactAlarms()` to choose `exactAllowWhileIdle` vs `inexactAllowWhileIdle`.
+4. Computes `notBeforeDate = settings.isPausedOn(now) ? settings.pausedUntil : null`.
+5. For each weekday `1..7` and each enabled slot with non-empty steps:
+   - Computes both `normalDate` (unpaused next fire) and `scheduledDate` (respecting `notBeforeDate`).
+   - Passes `repeatWeekly: scheduledDate == normalDate` to `zonedSchedule`. This works around `flutter_local_notifications` 17.2.4 anchoring `DateTimeComponents.dayOfWeekAndTime` to `now` (which would otherwise ignore a future pause date). Once the pause ends, `clearExpiredPauseIfNeeded()` clears `pausedUntil` and restores weekly repetition for all 7 days.
+
+**What triggers a reschedule:**
+- App startup (`AmPmApp` watches `reminderSchedulerProvider`).
+- Any Shelf change (`ProductNotifier` add/edit/delete updates `skinCareProductProvider` and `routinePlanProvider`).
+- Any Settings reminder change (toggling Morning/Night, changing times, pausing, or resuming).
+- App resume, midnight timer, or returning to Today once a pause has expired (`DailyLogView._refreshTodayIfNeeded()` -> `clearExpiredPauseIfNeeded()`).
+- Device reboot: `AndroidManifest.xml` registers `ScheduledNotificationReceiver` and `ScheduledNotificationBootReceiver` with `RECEIVE_BOOT_COMPLETED` and `USE_EXACT_ALARM` so Android restores pending alarms automatically.
+
+## 7. App Start Flow & Notification-Tap Routing
+
+```text
+main()
+ └─► Setup.run()
+      ├─ WidgetsFlutterBinding.ensureInitialized()
+      ├─ Hive.initFlutter() + Hive.openBox('am_pm_local_cache')
+      ├─ Setup.notificationService.initializeNotifications()
+      │   ├─ tz.initializeTimeZones() + FlutterTimezone.getLocalTimezone()
+      │   │   (fallback: 'Asia/Kuala_Lumpur')
+      │   ├─ FlutterLocalNotificationsPlugin.initialize(
+      │   │     onDidReceiveNotificationResponse: _onNotificationResponse)
+      │   └─ getNotificationAppLaunchDetails() -> stores _pendingLaunchPayload
+      └─ SystemChrome.setPreferredOrientations([portraitUp, portraitDown])
+ └─► runApp(ProviderScope(child: AmPmApp()))
+      ├─ AmPmApp.initState(): subscribes to notificationPayloadStream
+      ├─ AmPmApp.build(): watches themeModeProvider & reminderSchedulerProvider;
+      │                   sets home: const NavBarView()
+      └─ NavBarNotifier.build(): consumes _pendingLaunchPayload for cold start
+```
+
+**Notification payloads & tap routing (`LocalNotificationService.targetTabForPayload`):**
+- `routine:morning` / `routine:night` -> tab `0` (**Today**).
+- `product:expiry` -> tab `2` (**Shelf**).
+- **Cold start (app was killed):** `initializeNotifications()` captures `getNotificationAppLaunchDetails().notificationResponse?.payload` into `_pendingLaunchPayload`, and `NavBarNotifier.build()` consumes it on first build to open directly on the target tab.
+- **Warm start (app already running):** `_onNotificationResponse` emits on `notificationPayloadStream`; `_AmPmAppState._handleNotificationPayload` sets `navNotifier` to the target tab and calls `navigatorKey.currentState?.popUntil((route) => route.isFirst)` to dismiss any open secondary screen (such as Settings) and return to `NavBarView`.

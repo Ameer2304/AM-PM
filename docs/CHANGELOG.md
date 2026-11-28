@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to AM/PM are documented below, derived from the repository git history.
+
+## Unreleased
+
+- Reorganized project directory: moved `ANALYSIS_REPORT.md` to `docs/reports/`, mirrored `test/` structure to `lib/features/<feature>/domain/`, updated `.gitignore`, and wrote `docs/reports/CLEANUP_REPORT.md` (`afbe3d3`).
+- Added full project documentation (`README.md`, `docs/ARCHITECTURE.md`, `docs/ROUTINE_RULES.md`, `docs/DEVELOPMENT.md`, `docs/CHANGELOG.md`), light-mode emulator screenshots, and Dart `///` doc comments.
+
+## 1.0.1 (`1.0.1+2`) — 2026-11-28
+
+- Removed dead `skincare_goals` feature, legacy notification helpers, unused routes, and unused SVG assets (`0a52ff3`).
+- Fixed Flutter/Dart deprecations (`withValues`, `ColorScheme.surface`, `AppBarTheme.backgroundColor`, redundant imports) (`bc27b42`).
+- Cleaned up Gradle configuration for AGP 9 built-in Kotlin and new DSL; removed hardcoded `org.gradle.java.home`; trimmed `.metadata` to Android-only (`14c8ead`).
+- Added Shelf search bar, sort chips (`Newest`, `Name A-Z`, `Type`, `Expiry soonest`), and **Expires soon** / **Expired** badges (`ac1474a`).
+- Renamed Reminders screen to Settings and added persisted `System` / `Light` / `Dark` theme switching (`d52450d`).
+- Routed notification taps to Today (routine reminders) and Shelf (expiry reminders) for both warm and cold starts (`d5f3b44`) and fixed root `/` route handling (`0c59044`).
+- Added **Pause reminders** (`1`, `3`, `7`, `14` days + `Resume`) with streak protection and unit tests (`04d907e`).
+- Added dismissible first-run hint cards on Today and Shelf plus an actives helper label in the Add/Edit sheet (`e3a8269`).
+- Replaced launcher icons with a vector AM/PM adaptive icon and light/dark Android 12+ native splash; removed the typing splash screen and unused `Orelega` font (`e11309d`).
+- Bumped version to `1.0.1+2` and updated `docs/RELEASE.md` for `--split-per-abi` builds (`d1eb060`).
+
+## 1.0.0 (`1.0.0+1`) — 2026-11-28
+
+- Forked from `skeen` (`eb0994a`) and stripped to an offline Android-only base (`a978be4`).
+- Audited the repository (`1bd06cc`, `6d86b0e`), removed unused legacy code/assets (`a73be9e`), and renamed the app and package to **AM/PM** (`52571be`).
+- Upgraded Shelf (`SkinCareProduct` and Add/Edit bottom sheet) with stable product IDs, `ProductType`, `UseTime`, `ActiveIngredient`s, and optional opened/expiry dates (`e8c52ac`).
+- Built the pure-Dart `RoutineEngine` with layering order, strong-active night separation, mask nights, warnings, and unit tests (`caba347`).
+- Added 3-tab bottom navigation (`Today`, `Routine`, `Shelf`) and the weekly Routine screen (`baeed25`).
+- Implemented the Today checklist screen, Hive persistence (`am_pm_daily_logs`), and consecutive-day `StreakCalculator` (`adfe4cf`).
+- Added Morning/Night daily routine reminders with `flutter_timezone`, Android exact-alarm & boot receivers, and Reminders settings (`5c41f54`).
+- Configured local release keystore signing, R8/ProGuard keep rules, and initial release documentation (`45efcf7`).

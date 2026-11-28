@@ -1,5 +1,7 @@
 # AM/PM Release Build Guide
 
+Current version in `pubspec.yaml`: **`1.0.1+2`** (personal Android sideload, no Play Store).
+
 ## Keystore Location
 
 The personal release signing keystore is stored outside the repository at:
@@ -12,11 +14,11 @@ C:\Users\ameer\keystores\am_pm.jks
 - Validity: 10,000 days
 - Key alias: `am_pm`
 
-Keep a secure backup of this `.jks` file and its passwords. Future updates installed over an existing release build must be signed with the same key.
+Keep a secure backup of this `.jks` file and its passwords. Future updates installed over an existing release build must be signed with the same key. Never commit the keystore or `android/key.properties` to git.
 
 ## Local Signing Configuration (`android/key.properties`)
 
-Create `android/key.properties` (git-ignored, never committed) with the following fields:
+Create `android/key.properties` (git-ignored) with the following fields:
 
 ```properties
 storePassword=<your-keystore-password>
@@ -60,7 +62,7 @@ Confirm the SHA-256 certificate digest matches `0e8ae4ccdbbe40ad7f6d67eeb8923c0b
 
 ## Install on an Android Phone or Emulator
 
-Install or upgrade over an existing release build signed with the same key:
+Install or upgrade over an existing release build signed with the same key (preserves Hive data):
 
 ```powershell
 # Arm64 phone

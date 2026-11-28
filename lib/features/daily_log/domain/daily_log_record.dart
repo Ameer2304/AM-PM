@@ -1,3 +1,4 @@
+/// Persisted checklist state for a single calendar date (`yyyy-MM-dd`).
 class DailyLogRecord {
   final Set<int> amCheckedIds;
   final Set<int> pmCheckedIds;
@@ -9,6 +10,7 @@ class DailyLogRecord {
     this.done = false,
   });
 
+  /// Returns a copy of this record with the specified fields replaced.
   DailyLogRecord copyWith({
     Set<int>? amCheckedIds,
     Set<int>? pmCheckedIds,
@@ -38,6 +40,7 @@ class DailyLogRecord {
     return amDone && pmDone;
   }
 
+  /// Serializes this daily record to a JSON map for Hive storage.
   Map<String, dynamic> toJson() {
     final amList = amCheckedIds.toList()..sort();
     final pmList = pmCheckedIds.toList()..sort();
@@ -48,6 +51,7 @@ class DailyLogRecord {
     };
   }
 
+  /// Deserializes a daily record from stored JSON.
   factory DailyLogRecord.fromJson(Map<String, dynamic> json) {
     Set<int> parseIds(dynamic raw) {
       if (raw is! List) return const {};

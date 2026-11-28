@@ -1,5 +1,6 @@
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 
+/// Title and body text for a scheduled routine reminder notification.
 class ReminderMessage {
   final String title;
   final String body;
@@ -24,6 +25,7 @@ class ReminderMessage {
   String toString() => 'ReminderMessage(title: $title, body: $body)';
 }
 
+/// Pure Dart helper for routine reminder notification IDs and message text.
 class ReminderMessageBuilder {
   const ReminderMessageBuilder._();
 

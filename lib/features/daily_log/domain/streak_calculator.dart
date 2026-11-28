@@ -1,3 +1,4 @@
+/// Pure Dart helper for formatting calendar date keys and computing streaks.
 class StreakCalculator {
   const StreakCalculator._();
 

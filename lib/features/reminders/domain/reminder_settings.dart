@@ -1,3 +1,4 @@
+/// Local clock time (24-hour [hour] and [minute]) for a daily reminder.
 class ReminderTime {
   final int hour;
   final int minute;
@@ -42,6 +43,7 @@ class ReminderTime {
       '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 }
 
+/// User preferences for Morning/Night routine reminders and pause windows.
 class ReminderSettings {
   static const ReminderTime defaultMorningTime =
       ReminderTime(hour: 7, minute: 30);
@@ -70,6 +72,7 @@ class ReminderSettings {
     this.pausedDates = const {},
   });
 
+  /// Returns true when [now] falls on a calendar day before [pausedUntil].
   bool isPausedOn(DateTime now) {
     final until = pausedUntil;
     if (until == null) return false;
@@ -78,6 +81,7 @@ class ReminderSettings {
     return today.isBefore(resumeDay);
   }
 
+  /// Returns a copy of these settings with the given fields updated.
   ReminderSettings copyWith({
     bool? morningEnabled,
     ReminderTime? morningTime,
@@ -117,6 +121,7 @@ class ReminderSettings {
     return DateTime(y, m, d);
   }
 
+  /// Serializes these settings to a JSON map for Hive storage.
   Map<String, dynamic> toJson() => {
         'morningEnabled': morningEnabled,
         'morningTime': morningTime.toJson(),
@@ -127,6 +132,7 @@ class ReminderSettings {
           'pausedDates': (pausedDates.toList()..sort()),
       };
 
+  /// Deserializes reminder settings from stored JSON with safe fallbacks.
   factory ReminderSettings.fromJson(Map<String, dynamic> json) {
     final rawDates = json['pausedDates'];
     final parsedDates = <String>{};

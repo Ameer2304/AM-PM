@@ -1,3 +1,4 @@
+/// Lead-time options for scheduling a product expiry notification.
 enum ExpiryReminder {
   oneWeekBefore("1 week before"),
   twoWeeksBefore("2 weeks before"),

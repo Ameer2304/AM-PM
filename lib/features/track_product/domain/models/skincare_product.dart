@@ -1,5 +1,6 @@
 import '../entities/expiry_reminder.dart';
 
+/// Product category that determines layering order in AM/PM routines.
 enum ProductType {
   cleanser('Cleanser'),
   toner('Toner'),
@@ -26,6 +27,7 @@ enum ProductType {
   }
 }
 
+/// Preferred time of day for applying a product.
 enum UseTime {
   am('AM', 'AM'),
   pm('PM', 'PM'),
@@ -49,6 +51,7 @@ enum UseTime {
   }
 }
 
+/// Active ingredients tracked for routine scheduling and clash avoidance.
 enum ActiveIngredient {
   retinol('Retinol'),
   niacinamide('Niacinamide'),
@@ -73,9 +76,12 @@ enum ActiveIngredient {
   }
 }
 
+/// A skincare product stored on the user's shelf.
 class SkinCareProduct {
   static int _lastGeneratedId = 0;
 
+  /// Generates a stable positive 31-bit integer ID used for both persistence
+  /// and expiry notification scheduling.
   static int generateId() {
     var candidate = DateTime.now().microsecondsSinceEpoch & 0x7FFFFFFF;
     if (candidate == 0) {
@@ -113,6 +119,7 @@ class SkinCareProduct {
         actives = Set<ActiveIngredient>.unmodifiable(actives ?? const {}),
         expiryReminder = expiryDate != null ? expiryReminder : null;
 
+  /// Returns a copy of this product with the provided fields replaced.
   SkinCareProduct copyWith({
     int? id,
     String? name,
@@ -143,6 +150,7 @@ class SkinCareProduct {
     );
   }
 
+  /// Serializes this product to a JSON map for Hive storage.
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
       'id': id,
@@ -157,6 +165,8 @@ class SkinCareProduct {
     };
   }
 
+  /// Deserializes a product from stored JSON, applying safe defaults for
+  /// legacy records missing newer fields.
   factory SkinCareProduct.fromJson(Map<String, dynamic> json) {
     final parsedExpiryDate = json['expiryDate'] is int
         ? DateTime.fromMillisecondsSinceEpoch(json['expiryDate'] as int)
