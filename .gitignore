@@ -44,3 +44,10 @@ app.*.map.json
 
 # FVM Version Cache
 .fvm/
+
+# Release signing and build output
+key.properties
+android/key.properties
+*.jks
+**/*.jks
+dist/
