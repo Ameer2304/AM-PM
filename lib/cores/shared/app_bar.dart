@@ -1,5 +1,3 @@
-import 'package:flutter/cupertino.dart';
-
 import '../cores.dart';
 
 class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -35,7 +33,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
             child: IconButton(
               onPressed: goBack,
               icon: Icon(
-                CupertinoIcons.back,
+                Icons.arrow_back_ios_new,
                 color: Theme.of(context).brightness == Brightness.dark
                     ? Palette.text1
                     : Colors.black,

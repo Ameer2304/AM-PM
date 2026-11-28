@@ -1,8 +1,5 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
-import 'package:am_pm/cores/utils/sizer.dart';
-
-import '../constants/assets.dart';
+import 'package:am_pm/cores/cores.dart';
 
 class TextWidget extends StatelessWidget {
   const TextWidget(

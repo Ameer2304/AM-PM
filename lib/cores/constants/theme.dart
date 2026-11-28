@@ -46,11 +46,10 @@ class AmPmTheme {
     colorScheme: const ColorScheme.light(
       primary: Palette.primaryColor,
       secondary: Palette.bg3,
-      background: Palette.backgroundColor,
       surface: Palette.white,
     ),
     appBarTheme: const AppBarTheme(
-      color: Palette.backgroundColor,
+      backgroundColor: Palette.backgroundColor,
       elevation: 0,
       titleTextStyle: TextStyle(
         color: Palette.white,
@@ -99,11 +98,10 @@ class AmPmTheme {
     colorScheme: ColorScheme.dark(
       primary: Palette.primaryColor,
       secondary: Palette.bg3,
-      background: Palette.grey,
       surface: Palette.text2,
     ),
     appBarTheme: AppBarTheme(
-      color: Palette.grey,
+      backgroundColor: Palette.grey,
       elevation: 0,
       titleTextStyle: TextStyle(
         color: Palette.white,

@@ -153,7 +153,7 @@ class _CustomDropdownState extends State<_CustomDropdown> {
             ),
           ),
           if (_isDropDown)
-            Divider(height: .1.h, color: Colors.grey.withOpacity(0.5))
+            Divider(height: .1.h, color: Colors.grey.withValues(alpha: 0.5))
                 .padding(horizontal: kfsTiny.w),
           AnimatedCrossFade(
             firstChild: const SizedBox(),
@@ -169,7 +169,7 @@ class _CustomDropdownState extends State<_CustomDropdown> {
                         return Padding(
                           padding: EdgeInsets.symmetric(horizontal: kfsTiny.w),
                           child: Divider(
-                            color: Colors.grey.withOpacity(0.2),
+                            color: Colors.grey.withValues(alpha: 0.2),
                             thickness: 1,
                             height: 1,
                           ),
