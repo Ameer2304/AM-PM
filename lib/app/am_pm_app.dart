@@ -47,7 +47,7 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
       themeMode: themeMode,
       theme: AmPmTheme.lightTheme,
       darkTheme: AmPmTheme.darkTheme,
-      initialRoute: NavBarView.route,
+      home: const NavBarView(),
       builder: (context, child) {
         final mediaQueryData = MediaQuery.of(context);
         final scale = mediaQueryData.textScaler.clamp(
