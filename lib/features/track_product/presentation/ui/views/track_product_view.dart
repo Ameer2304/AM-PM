@@ -24,10 +24,31 @@ class TrackProductView extends ConsumerStatefulWidget {
   ConsumerState<TrackProductView> createState() => _TrackProductViewState();
 }
 
+const String _shelfHintDismissedKey = 'am_pm_hint_shelf_dismissed';
+
 class _TrackProductViewState extends ConsumerState<TrackProductView> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   ShelfSortOption _sortOption = ShelfSortOption.newest;
+  bool _showHint = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final dismissed =
+        ref.read(sessionManagerProvider).getBool(_shelfHintDismissedKey) ??
+            false;
+    _showHint = !dismissed;
+  }
+
+  Future<void> _dismissHint() async {
+    setState(() {
+      _showHint = false;
+    });
+    await ref
+        .read(sessionManagerProvider)
+        .storeBool(_shelfHintDismissedKey, true);
+  }
 
   @override
   void dispose() {
@@ -139,20 +160,48 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
         elevation: 0,
       ),
       body: products.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: kGlobalPadding),
-                child: TextWidget(
-                  'Your shelf is empty.\nTap + to add your first product.',
-                  fontSize: kfsTiny,
-                  fontWeight: w500,
-                  textAlign: TextAlign.center,
-                  textColor: Color(0xff999999),
+          ? Column(
+              children: [
+                if (_showHint)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: kGlobalPadding,
+                    ).copyWith(top: 8.h),
+                    child: HintTipCard(
+                      message:
+                          'Add your products and tick the active ingredients on each one so your routine can avoid clashes',
+                      onDismiss: _dismissHint,
+                    ),
+                  ),
+                const Expanded(
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: kGlobalPadding),
+                      child: TextWidget(
+                        'Your shelf is empty.\nTap + to add your first product.',
+                        fontSize: kfsTiny,
+                        fontWeight: w500,
+                        textAlign: TextAlign.center,
+                        textColor: Color(0xff999999),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             )
           : Column(
               children: [
+                if (_showHint)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: kGlobalPadding,
+                    ).copyWith(top: 8.h),
+                    child: HintTipCard(
+                      message:
+                          'Add your products and tick the active ingredients on each one so your routine can avoid clashes',
+                      onDismiss: _dismissHint,
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: kGlobalPadding,

@@ -299,6 +299,12 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                         },
                       );
                     }).toList(),
+                  ).padding(bottom: 6.h),
+                  const TextWidget(
+                    'Tick every active listed on the label.',
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w400,
+                    textColor: Palette.text1,
                   ).padding(bottom: 14.h),
                   TextWidget(
                     "Opened date (optional)",

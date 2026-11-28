@@ -20,10 +20,13 @@ class DailyLogView extends ConsumerStatefulWidget {
   ConsumerState<DailyLogView> createState() => _DailyLogViewState();
 }
 
+const String _todayHintDismissedKey = 'am_pm_hint_today_dismissed';
+
 class _DailyLogViewState extends ConsumerState<DailyLogView>
     with WidgetsBindingObserver {
   late DateTime _today;
   Timer? _midnightTimer;
+  bool _showHint = false;
 
   static DateTime _calendarDate(DateTime dt) =>
       DateTime(dt.year, dt.month, dt.day);
@@ -33,7 +36,20 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _today = _calendarDate(DateTime.now());
+    final dismissed =
+        ref.read(sessionManagerProvider).getBool(_todayHintDismissedKey) ??
+            false;
+    _showHint = !dismissed;
     _scheduleMidnightRefresh();
+  }
+
+  Future<void> _dismissHint() async {
+    setState(() {
+      _showHint = false;
+    });
+    await ref
+        .read(sessionManagerProvider)
+        .storeBool(_todayHintDismissedKey, true);
   }
 
   @override
@@ -152,17 +168,34 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
         ],
       ),
       body: products.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: kGlobalPadding),
-                child: TextWidget(
-                  'Add products on the Shelf tab to build your routine.',
-                  fontSize: kfsTiny,
-                  fontWeight: w500,
-                  textAlign: TextAlign.center,
-                  textColor: Palette.text1,
+          ? Column(
+              children: [
+                if (_showHint)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: kGlobalPadding,
+                    ).copyWith(top: 8.h),
+                    child: HintTipCard(
+                      message:
+                          'Check off each step as you do it to build your streak',
+                      onDismiss: _dismissHint,
+                    ),
+                  ),
+                const Expanded(
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: kGlobalPadding),
+                      child: TextWidget(
+                        'Add products on the Shelf tab to build your routine.',
+                        fontSize: kfsTiny,
+                        fontWeight: w500,
+                        textAlign: TextAlign.center,
+                        textColor: Palette.text1,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             )
           : SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
@@ -174,6 +207,14 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (_showHint) ...[
+                    HintTipCard(
+                      message:
+                          'Check off each step as you do it to build your streak',
+                      onDismiss: _dismissHint,
+                    ),
+                    12.h.verticalSpace,
+                  ],
                   _StreakLine(
                     streak: streak,
                     label: streakText,
