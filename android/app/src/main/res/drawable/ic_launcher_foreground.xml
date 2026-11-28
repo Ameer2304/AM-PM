@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Top-left AM semicircle (Palette.backgroundColor #FAFAFF) -->
+    <path
+        android:fillColor="#FAFAFF"
+        android:pathData="M33.49,74.51 A29,29 0 0,1 74.51,33.49 Z" />
+
+    <!-- Bottom-right PM semicircle (Palette.text2 #1E1E1E) -->
+    <path
+        android:fillColor="#1E1E1E"
+        android:pathData="M74.51,33.49 A29,29 0 0,1 33.49,74.51 Z" />
+
+    <!-- Framing ring (Palette.primaryColor #B36370) so both halves stay crisp on light and dark splashes -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#B36370"
+        android:strokeWidth="2.4"
+        android:pathData="M54,25 A29,29 0 1,0 54,83 A29,29 0 1,0 54,25 Z" />
+
+    <!-- Sun disc in AM half (Palette.bg4 #E67400) -->
+    <path
+        android:fillColor="#E67400"
+        android:pathData="M43.5,38.5 A5,5 0 1,0 43.5,48.5 A5,5 0 1,0 43.5,38.5 Z" />
+
+    <!-- Sun rays (Palette.bg4 #E67400) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#E67400"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:pathData="M43.5,36.3 L43.5,33.7 M43.5,50.7 L43.5,53.3 M36.3,43.5 L33.7,43.5 M50.7,43.5 L53.3,43.5 M38.41,38.41 L36.57,36.57 M48.59,38.41 L50.43,36.57 M38.41,48.59 L36.57,50.43 M48.59,48.59 L50.43,50.43" />
+
+    <!-- Crescent moon in PM half (Palette.backgroundColor #FAFAFF) -->
+    <path
+        android:fillColor="#FAFAFF"
+        android:pathData="M62.48,56.55 A8.2,8.2 0 1,0 72.45,66.52 A7.2,7.2 0 0,1 62.48,56.55 Z" />
+</vector>

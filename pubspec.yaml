@@ -55,7 +55,3 @@ flutter:
           weight: 800
         - asset: assets/fonts/Poppins/Poppins-Black.ttf
           weight: 900
-
-    - family: Orelega
-      fonts:
-        - asset: assets/fonts/orelega_one/orelega_one_regular.ttf

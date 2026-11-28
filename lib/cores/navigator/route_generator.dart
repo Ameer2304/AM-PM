@@ -4,9 +4,6 @@ import 'package:am_pm/features/features.dart';
 class RouteGenerator {
   static Route<dynamic> generateRoute(RouteSettings settings) {
     switch (settings.name) {
-      case SplashView.route:
-        return pageRoute(const SplashView());
-
       case NavBarView.route:
         return pageRoute(const NavBarView());
 
