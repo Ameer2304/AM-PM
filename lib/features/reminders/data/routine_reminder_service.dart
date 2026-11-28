@@ -20,21 +20,42 @@ class RoutineReminderService {
 
   /// Computes the next future [tz.TZDateTime] matching [weekday] (1=Mon..7=Sun)
   /// at [hour]:[minute] in [now.location].
+  ///
+  /// When [notBeforeDate] is provided, the returned timestamp is guaranteed to
+  /// be strictly after [now] AND on or after midnight of [notBeforeDate].
   static tz.TZDateTime nextInstanceOfWeekdayAndTime({
     required int weekday,
     required int hour,
     required int minute,
     required tz.TZDateTime now,
+    DateTime? notBeforeDate,
   }) {
+    final pauseFloor = notBeforeDate != null
+        ? tz.TZDateTime(
+            now.location,
+            notBeforeDate.year,
+            notBeforeDate.month,
+            notBeforeDate.day,
+          )
+        : null;
+
+    var startDay = tz.TZDateTime(now.location, now.year, now.month, now.day);
+    if (pauseFloor != null && pauseFloor.isAfter(startDay)) {
+      startDay = pauseFloor;
+    }
+
     var scheduled = tz.TZDateTime(
       now.location,
-      now.year,
-      now.month,
-      now.day,
+      startDay.year,
+      startDay.month,
+      startDay.day,
       hour,
       minute,
     );
-    while (scheduled.weekday != weekday || !scheduled.isAfter(now)) {
+
+    while (scheduled.weekday != weekday ||
+        !scheduled.isAfter(now) ||
+        (pauseFloor != null && scheduled.isBefore(pauseFloor))) {
       scheduled = tz.TZDateTime(
         now.location,
         scheduled.year,
@@ -77,6 +98,8 @@ class RoutineReminderService {
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle;
       final now = tz.TZDateTime.now(tz.local);
+      final notBeforeDate =
+          settings.isPausedOn(now) ? settings.pausedUntil : null;
 
       for (var weekday = 1; weekday <= 7; weekday++) {
         final dayRoutine = plan.days[weekday];
@@ -88,12 +111,24 @@ class RoutineReminderService {
             isMorning: true,
           );
           if (message != null) {
-            final scheduledDate = nextInstanceOfWeekdayAndTime(
+            final normalDate = nextInstanceOfWeekdayAndTime(
               weekday: weekday,
               hour: settings.morningTime.hour,
               minute: settings.morningTime.minute,
               now: now,
             );
+            final scheduledDate = nextInstanceOfWeekdayAndTime(
+              weekday: weekday,
+              hour: settings.morningTime.hour,
+              minute: settings.morningTime.minute,
+              now: now,
+              notBeforeDate: notBeforeDate,
+            );
+            // flutter_local_notifications anchors matchDateTimeComponents to
+            // "now", ignoring future dates pushed past the current week.
+            // Use repeating weekly when the date matches the normal next fire,
+            // and exact scheduledDate when delayed by a pause.
+            final canRepeatWeekly = scheduledDate == normalDate;
             await _notificationService.scheduleWeeklyRoutineReminder(
               id: ReminderMessageBuilder.notificationId(
                 weekday: weekday,
@@ -104,6 +139,7 @@ class RoutineReminderService {
               scheduledDate: scheduledDate,
               scheduleMode: scheduleMode,
               payload: LocalNotificationService.payloadRoutineMorning,
+              repeatWeekly: canRepeatWeekly,
             );
           }
         }
@@ -114,12 +150,20 @@ class RoutineReminderService {
             isMorning: false,
           );
           if (message != null) {
-            final scheduledDate = nextInstanceOfWeekdayAndTime(
+            final normalDate = nextInstanceOfWeekdayAndTime(
               weekday: weekday,
               hour: settings.nightTime.hour,
               minute: settings.nightTime.minute,
               now: now,
             );
+            final scheduledDate = nextInstanceOfWeekdayAndTime(
+              weekday: weekday,
+              hour: settings.nightTime.hour,
+              minute: settings.nightTime.minute,
+              now: now,
+              notBeforeDate: notBeforeDate,
+            );
+            final canRepeatWeekly = scheduledDate == normalDate;
             await _notificationService.scheduleWeeklyRoutineReminder(
               id: ReminderMessageBuilder.notificationId(
                 weekday: weekday,
@@ -130,6 +174,7 @@ class RoutineReminderService {
               scheduledDate: scheduledDate,
               scheduleMode: scheduleMode,
               payload: LocalNotificationService.payloadRoutineNight,
+              repeatWeekly: canRepeatWeekly,
             );
           }
         }

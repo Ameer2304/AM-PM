@@ -86,6 +86,91 @@ void main() {
       };
       expect(StreakCalculator.current(doneDates, today), 40);
     });
+
+    test('skipped dates neither count toward nor break the streak', () {
+      final today = DateTime(2026, 11, 28);
+      final doneDates = {
+        '2026-11-28',
+        // 27 and 26 skipped (paused)
+        '2026-11-25',
+        '2026-11-24',
+      };
+      final skippedDates = {
+        '2026-11-27',
+        '2026-11-26',
+      };
+      expect(
+        StreakCalculator.current(
+          doneDates,
+          today,
+          skippedDates: skippedDates,
+        ),
+        3,
+      );
+    });
+
+    test('today skipped preserves streak from before the pause', () {
+      final today = DateTime(2026, 11, 28);
+      final doneDates = {
+        '2026-11-25',
+        '2026-11-24',
+      };
+      final skippedDates = {
+        '2026-11-28',
+        '2026-11-27',
+        '2026-11-26',
+      };
+      expect(
+        StreakCalculator.current(
+          doneDates,
+          today,
+          skippedDates: skippedDates,
+        ),
+        2,
+      );
+    });
+
+    test('a day that is both done and skipped still counts as done', () {
+      final today = DateTime(2026, 11, 28);
+      expect(
+        StreakCalculator.current(
+          {'2026-11-28', '2026-11-27'},
+          today,
+          skippedDates: {'2026-11-28'},
+        ),
+        2,
+      );
+    });
+
+    test('only skipped dates with no done days returns 0', () {
+      final today = DateTime(2026, 11, 28);
+      expect(
+        StreakCalculator.current(
+          <String>{},
+          today,
+          skippedDates: {'2026-11-28', '2026-11-27'},
+        ),
+        0,
+      );
+    });
+
+    test('unskipped gap still breaks the streak even with other skipped days', () {
+      final today = DateTime(2026, 11, 28);
+      final doneDates = {
+        '2026-11-28',
+        // 27 skipped
+        // 26 missing (not skipped -> breaks streak)
+        '2026-11-25',
+      };
+      expect(
+        StreakCalculator.current(
+          doneDates,
+          today,
+          skippedDates: {'2026-11-27'},
+        ),
+        1,
+      );
+    });
   });
 
   group('DailyLogRecord', () {

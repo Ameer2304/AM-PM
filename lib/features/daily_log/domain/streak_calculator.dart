@@ -11,20 +11,31 @@ class StreakCalculator {
 
   /// Returns the number of consecutive done days ending on [today].
   ///
-  /// If [today] is not yet in [doneDates], counts backward starting from
+  /// If [today] is neither done nor skipped, counts backward starting from
   /// yesterday so an active streak does not show as broken mid-day.
-  /// Any missing calendar day breaks the streak.
-  static int current(Set<String> doneDates, DateTime today) {
+  /// Days in [skippedDates] neither increment nor break the streak.
+  /// Any other missing calendar day breaks the streak.
+  static int current(
+    Set<String> doneDates,
+    DateTime today, {
+    Set<String> skippedDates = const {},
+  }) {
     if (doneDates.isEmpty) return 0;
 
     var cursor = DateTime(today.year, today.month, today.day);
-    if (!doneDates.contains(dateKey(cursor))) {
+    final todayKey = dateKey(cursor);
+    if (!doneDates.contains(todayKey) && !skippedDates.contains(todayKey)) {
       cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
     }
 
     var streak = 0;
-    while (doneDates.contains(dateKey(cursor))) {
-      streak++;
+    while (true) {
+      final key = dateKey(cursor);
+      if (doneDates.contains(key)) {
+        streak++;
+      } else if (!skippedDates.contains(key)) {
+        break;
+      }
       cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
     }
     return streak;

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
@@ -121,6 +122,14 @@ class RemindersView extends ConsumerWidget {
                 initial: settings.nightTime,
                 onPicked: notifier.setNightTime,
               ),
+            ),
+            14.h.verticalSpace,
+            _PauseRemindersCard(
+              pausedUntil:
+                  settings.isPausedOn(DateTime.now()) ? settings.pausedUntil : null,
+              isDark: isDark,
+              onPauseDays: notifier.pauseForDays,
+              onResume: notifier.resumeReminders,
             ),
             14.h.verticalSpace,
             Container(
@@ -370,6 +379,119 @@ class _ReminderSlotCard extends StatelessWidget {
             activeTrackColor: Palette.primaryColor,
             activeThumbColor: Colors.white,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PauseRemindersCard extends StatelessWidget {
+  final DateTime? pausedUntil;
+  final bool isDark;
+  final ValueChanged<int> onPauseDays;
+  final VoidCallback onResume;
+
+  static const List<int> _dayChoices = [1, 3, 7, 14];
+
+  const _PauseRemindersCard({
+    required this.pausedUntil,
+    required this.isDark,
+    required this.onPauseDays,
+    required this.onResume,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isPaused = pausedUntil != null;
+    final pausedUntilLabel = isPaused
+        ? 'Paused until ${DateFormat('d MMM yyyy').format(pausedUntil!)}'
+        : null;
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(14.h),
+      decoration: BoxDecoration(
+        color: isDark ? Palette.text2 : Palette.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isPaused
+              ? Palette.primaryColor.withValues(alpha: isDark ? 0.6 : 0.45)
+              : (isDark ? Palette.darkGrey : Palette.borderColor),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.pause_circle_outline,
+                size: 20,
+                color: Palette.primaryColor,
+              ),
+              8.w.horizontalSpace,
+              TextWidget(
+                'Pause reminders',
+                fontSize: kfsMedium,
+                fontWeight: w600,
+                textColor: isDark ? Colors.white : Palette.text2,
+              ),
+            ],
+          ),
+          8.h.verticalSpace,
+          if (isPaused) ...[
+            TextWidget(
+              pausedUntilLabel!,
+              fontSize: kfsTiny,
+              fontWeight: w500,
+              textColor: isDark ? Colors.white70 : Palette.text2,
+            ),
+            10.h.verticalSpace,
+            OutlinedButton(
+              onPressed: onResume,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Palette.primaryColor,
+                side: const BorderSide(color: Palette.primaryColor),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              child: const Text('Resume'),
+            ),
+          ] else ...[
+            TextWidget(
+              'Skip reminders for a few days without breaking your streak.',
+              fontSize: kfsVeryTiny,
+              fontWeight: w400,
+              textColor: isDark ? Colors.white70 : Palette.text1,
+            ),
+            10.h.verticalSpace,
+            Wrap(
+              spacing: 8.w,
+              runSpacing: 8.h,
+              children: [
+                for (final days in _dayChoices)
+                  OutlinedButton(
+                    onPressed: () => onPauseDays(days),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor:
+                          isDark ? Colors.white : Palette.text2,
+                      side: BorderSide(
+                        color: isDark ? Palette.darkGrey : Palette.borderColor,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12.w,
+                        vertical: 8.h,
+                      ),
+                    ),
+                    child: Text('$days ${days == 1 ? 'day' : 'days'}'),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );

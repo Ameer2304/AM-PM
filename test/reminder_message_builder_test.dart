@@ -1,8 +1,11 @@
+import 'package:am_pm/features/reminders/data/routine_reminder_service.dart';
 import 'package:am_pm/features/reminders/domain/reminder_message_builder.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:timezone/data/latest_all.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 
 RoutineStep _step(int id, String name, ProductType type) {
   return RoutineStep(
@@ -16,6 +19,10 @@ RoutineStep _step(int id, String name, ProductType type) {
 }
 
 void main() {
+  setUpAll(() {
+    tz_data.initializeTimeZones();
+  });
+
   group('ReminderMessageBuilder', () {
     test('builds morning title and steps joined with " > "', () {
       final day = DayRoutine(
@@ -113,20 +120,75 @@ void main() {
   });
 
   group('ReminderSettings', () {
-    test('has expected defaults and round-trips JSON', () {
+    test('has expected defaults and round-trips JSON including pause state', () {
       const defaults = ReminderSettings();
       expect(defaults.morningEnabled, isFalse);
       expect(defaults.morningTime, const ReminderTime(hour: 7, minute: 30));
       expect(defaults.nightEnabled, isFalse);
       expect(defaults.nightTime, const ReminderTime(hour: 21, minute: 30));
+      expect(defaults.pausedUntil, isNull);
+      expect(defaults.pausedDates, isEmpty);
 
-      const custom = ReminderSettings(
+      final custom = ReminderSettings(
         morningEnabled: true,
-        morningTime: ReminderTime(hour: 8, minute: 15),
+        morningTime: const ReminderTime(hour: 8, minute: 15),
         nightEnabled: true,
-        nightTime: ReminderTime(hour: 22, minute: 5),
+        nightTime: const ReminderTime(hour: 22, minute: 5),
+        pausedUntil: DateTime(2026, 12, 1),
+        pausedDates: const {'2026-11-28', '2026-11-29', '2026-11-30'},
       );
       expect(ReminderSettings.fromJson(custom.toJson()), custom);
+      expect(custom.isPausedOn(DateTime(2026, 11, 28, 23, 59)), isTrue);
+      expect(custom.isPausedOn(DateTime(2026, 11, 30, 12, 0)), isTrue);
+      expect(custom.isPausedOn(DateTime(2026, 12, 1, 0, 0)), isFalse);
+    });
+  });
+
+  group('RoutineReminderService.nextInstanceOfWeekdayAndTime', () {
+    test('pushes first fire on or after notBeforeDate for 1-day and 7-day pauses', () {
+      final location = tz.getLocation('Asia/Kuala_Lumpur');
+      // Saturday 2026-11-28 07:00
+      final now = tz.TZDateTime(location, 2026, 11, 28, 7, 0);
+
+      // Pause 1 day -> resume Sunday 2026-11-29
+      final resume1 = DateTime(2026, 11, 29);
+      final satAfter1Day = RoutineReminderService.nextInstanceOfWeekdayAndTime(
+        weekday: DateTime.saturday,
+        hour: 7,
+        minute: 30,
+        now: now,
+        notBeforeDate: resume1,
+      );
+      expect(satAfter1Day, tz.TZDateTime(location, 2026, 12, 5, 7, 30));
+
+      final sunAfter1Day = RoutineReminderService.nextInstanceOfWeekdayAndTime(
+        weekday: DateTime.sunday,
+        hour: 7,
+        minute: 30,
+        now: now,
+        notBeforeDate: resume1,
+      );
+      expect(sunAfter1Day, tz.TZDateTime(location, 2026, 11, 29, 7, 30));
+
+      // Pause 7 days -> resume Saturday 2026-12-05
+      final resume7 = DateTime(2026, 12, 5);
+      final satAfter7Days = RoutineReminderService.nextInstanceOfWeekdayAndTime(
+        weekday: DateTime.saturday,
+        hour: 7,
+        minute: 30,
+        now: now,
+        notBeforeDate: resume7,
+      );
+      expect(satAfter7Days, tz.TZDateTime(location, 2026, 12, 5, 7, 30));
+
+      final monAfter7Days = RoutineReminderService.nextInstanceOfWeekdayAndTime(
+        weekday: DateTime.monday,
+        hour: 7,
+        minute: 30,
+        now: now,
+        notBeforeDate: resume7,
+      );
+      expect(monAfter7Days, tz.TZDateTime(location, 2026, 12, 7, 7, 30));
     });
   });
 }

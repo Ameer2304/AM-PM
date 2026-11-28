@@ -164,6 +164,7 @@ class LocalNotificationService {
     required tz.TZDateTime scheduledDate,
     required AndroidScheduleMode scheduleMode,
     String payload = payloadRoutineMorning,
+    bool repeatWeekly = true,
   }) async {
     try {
       await flutterLocalNotificationsPlugin.zonedSchedule(
@@ -184,7 +185,8 @@ class LocalNotificationService {
         androidScheduleMode: scheduleMode,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
-        matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+        matchDateTimeComponents:
+            repeatWeekly ? DateTimeComponents.dayOfWeekAndTime : null,
       );
     } catch (e) {
       AppLogger.logError(

@@ -7,6 +7,7 @@ import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/nav_bar/nav_bar_notifier.dart';
+import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
 import 'package:am_pm/features/reminders/presentation/views/reminders_view.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
@@ -63,6 +64,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
   }
 
   void _refreshTodayIfNeeded() {
+    ref.read(reminderSettingsProvider.notifier).clearExpiredPauseIfNeeded();
     final nowDate = _calendarDate(DateTime.now());
     if (nowDate != _today) {
       setState(() {
@@ -83,6 +85,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
     final products = ref.watch(skinCareProductProvider);
     final plan = ref.watch(routinePlanProvider);
     final logs = ref.watch(dailyLogProvider);
+    final reminderSettings = ref.watch(reminderSettingsProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final formattedDate = DateFormat('EEEE, d MMM yyyy').format(_today);
@@ -99,7 +102,11 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
       for (final entry in logs.entries)
         if (entry.value.done) entry.key,
     };
-    final streak = StreakCalculator.current(doneDates, _today);
+    final streak = StreakCalculator.current(
+      doneDates,
+      _today,
+      skippedDates: reminderSettings.pausedDates,
+    );
     final streakText = 'Streak: $streak ${streak == 1 ? 'day' : 'days'}';
 
     return Scaffold(

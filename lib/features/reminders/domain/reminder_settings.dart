@@ -53,25 +53,68 @@ class ReminderSettings {
   final bool nightEnabled;
   final ReminderTime nightTime;
 
+  /// First local calendar date on which reminders resume (midnight).
+  /// Null when reminders are not paused.
+  final DateTime? pausedUntil;
+
+  /// Calendar date keys ("yyyy-MM-dd") covered by pauses, used so paused days
+  /// do not break streaks.
+  final Set<String> pausedDates;
+
   const ReminderSettings({
     this.morningEnabled = false,
     this.morningTime = defaultMorningTime,
     this.nightEnabled = false,
     this.nightTime = defaultNightTime,
+    this.pausedUntil,
+    this.pausedDates = const {},
   });
+
+  bool isPausedOn(DateTime now) {
+    final until = pausedUntil;
+    if (until == null) return false;
+    final today = DateTime(now.year, now.month, now.day);
+    final resumeDay = DateTime(until.year, until.month, until.day);
+    return today.isBefore(resumeDay);
+  }
 
   ReminderSettings copyWith({
     bool? morningEnabled,
     ReminderTime? morningTime,
     bool? nightEnabled,
     ReminderTime? nightTime,
+    DateTime? pausedUntil,
+    bool clearPausedUntil = false,
+    Set<String>? pausedDates,
   }) {
     return ReminderSettings(
       morningEnabled: morningEnabled ?? this.morningEnabled,
       morningTime: morningTime ?? this.morningTime,
       nightEnabled: nightEnabled ?? this.nightEnabled,
       nightTime: nightTime ?? this.nightTime,
+      pausedUntil: clearPausedUntil ? null : (pausedUntil ?? this.pausedUntil),
+      pausedDates: pausedDates != null
+          ? Set<String>.unmodifiable(pausedDates)
+          : this.pausedDates,
     );
+  }
+
+  static String _formatDate(DateTime date) {
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  static DateTime? _parseDate(dynamic raw) {
+    if (raw is! String) return null;
+    final parts = raw.split('-');
+    if (parts.length != 3) return null;
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final d = int.tryParse(parts[2]);
+    if (y == null || m == null || d == null) return null;
+    return DateTime(y, m, d);
   }
 
   Map<String, dynamic> toJson() => {
@@ -79,9 +122,22 @@ class ReminderSettings {
         'morningTime': morningTime.toJson(),
         'nightEnabled': nightEnabled,
         'nightTime': nightTime.toJson(),
+        if (pausedUntil != null) 'pausedUntil': _formatDate(pausedUntil!),
+        if (pausedDates.isNotEmpty)
+          'pausedDates': (pausedDates.toList()..sort()),
       };
 
   factory ReminderSettings.fromJson(Map<String, dynamic> json) {
+    final rawDates = json['pausedDates'];
+    final parsedDates = <String>{};
+    if (rawDates is List) {
+      for (final item in rawDates) {
+        if (item is String && item.isNotEmpty) {
+          parsedDates.add(item);
+        }
+      }
+    }
+
     return ReminderSettings(
       morningEnabled: json['morningEnabled'] == true,
       morningTime: ReminderTime.fromJson(
@@ -93,7 +149,17 @@ class ReminderSettings {
         json['nightTime'],
         fallback: defaultNightTime,
       ),
+      pausedUntil: _parseDate(json['pausedUntil']),
+      pausedDates: Set<String>.unmodifiable(parsedDates),
     );
+  }
+
+  static bool _setsEqual(Set<String> a, Set<String> b) {
+    if (a.length != b.length) return false;
+    for (final v in a) {
+      if (!b.contains(v)) return false;
+    }
+    return true;
   }
 
   @override
@@ -103,7 +169,9 @@ class ReminderSettings {
         other.morningEnabled == morningEnabled &&
         other.morningTime == morningTime &&
         other.nightEnabled == nightEnabled &&
-        other.nightTime == nightTime;
+        other.nightTime == nightTime &&
+        other.pausedUntil == pausedUntil &&
+        _setsEqual(other.pausedDates, pausedDates);
   }
 
   @override
@@ -112,5 +180,7 @@ class ReminderSettings {
         morningTime,
         nightEnabled,
         nightTime,
+        pausedUntil,
+        Object.hashAllUnordered(pausedDates),
       );
 }
