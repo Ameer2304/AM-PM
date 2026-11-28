@@ -51,3 +51,9 @@ android/key.properties
 *.jks
 **/*.jks
 dist/
+
+# Local tooling and review staging
+android/.kotlin/
+.gemini/
+.antigravity/
+_to_review/
