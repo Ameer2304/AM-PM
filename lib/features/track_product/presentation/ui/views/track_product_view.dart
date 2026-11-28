@@ -5,10 +5,75 @@ import 'package:am_pm/features/track_product/domain/models/skincare_product.dart
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/ui/components/add_product_bm.dart';
 
-class TrackProductView extends ConsumerWidget {
+enum ShelfSortOption {
+  newest('Newest'),
+  nameAZ('Name A-Z'),
+  type('Type'),
+  expirySoonest('Expiry soonest');
+
+  final String label;
+  const ShelfSortOption(this.label);
+}
+
+class TrackProductView extends ConsumerStatefulWidget {
   const TrackProductView({super.key});
 
   static const String route = '/track_product';
+
+  @override
+  ConsumerState<TrackProductView> createState() => _TrackProductViewState();
+}
+
+class _TrackProductViewState extends ConsumerState<TrackProductView> {
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  ShelfSortOption _sortOption = ShelfSortOption.newest;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<SkinCareProduct> _filteredAndSorted(List<SkinCareProduct> products) {
+    final query = _searchQuery.trim().toLowerCase();
+    final filtered = query.isEmpty
+        ? List<SkinCareProduct>.from(products)
+        : products
+            .where((p) => p.name.toLowerCase().contains(query))
+            .toList();
+
+    switch (_sortOption) {
+      case ShelfSortOption.newest:
+        return filtered.reversed.toList();
+      case ShelfSortOption.nameAZ:
+        filtered.sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
+        return filtered;
+      case ShelfSortOption.type:
+        filtered.sort((a, b) {
+          final byType = a.type.index.compareTo(b.type.index);
+          if (byType != 0) return byType;
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        });
+        return filtered;
+      case ShelfSortOption.expirySoonest:
+        filtered.sort((a, b) {
+          final aExp = a.expiryDate;
+          final bExp = b.expiryDate;
+          if (aExp == null && bExp == null) {
+            return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+          }
+          if (aExp == null) return 1;
+          if (bExp == null) return -1;
+          final byDate = aExp.compareTo(bExp);
+          if (byDate != 0) return byDate;
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        });
+        return filtered;
+    }
+  }
 
   Future<void> _confirmDelete(
     BuildContext context,
@@ -53,10 +118,13 @@ class TrackProductView extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final products = ref.watch(skinCareProductProvider);
     final productsNotifier = ref.read(skinCareProductProvider.notifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final visibleProducts = _filteredAndSorted(products);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
 
     return Scaffold(
       appBar: AppBar(
@@ -83,22 +151,155 @@ class TrackProductView extends ConsumerWidget {
                 ),
               ),
             )
-          : ListView.builder(
-              padding: EdgeInsets.only(top: 8.h, bottom: 88.h),
-              itemCount: products.length,
-              itemBuilder: (context, index) {
-                final product = products[index];
-                return _ProductCard(
-                  product: product,
-                  isDark: isDark,
-                  onTap: () => showAddProductBottomSheet(
-                    context,
-                    product: product,
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: kGlobalPadding,
+                  ).copyWith(top: 8.h),
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (value) {
+                      setState(() {
+                        _searchQuery = value;
+                      });
+                    },
+                    style: TextStyle(
+                      fontFamily: Assets.poppins,
+                      fontSize: kfsTiny.sp,
+                      color: isDark ? Colors.white : Palette.text2,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'Search products',
+                      hintStyle: TextStyle(
+                        fontFamily: Assets.poppins,
+                        fontSize: kfsTiny.sp,
+                        color: Palette.text1,
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.search,
+                        color: Palette.text1,
+                      ),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(
+                                Icons.clear,
+                                color: Palette.text1,
+                              ),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() {
+                                  _searchQuery = '';
+                                });
+                              },
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: isDark ? Palette.text2 : Palette.white,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12.w,
+                        vertical: 10.h,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color:
+                              isDark ? Palette.darkGrey : Palette.borderColor,
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color:
+                              isDark ? Palette.darkGrey : Palette.borderColor,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(
+                          color: Palette.primaryColor,
+                        ),
+                      ),
+                    ),
                   ),
-                  onDelete: () =>
-                      _confirmDelete(context, productsNotifier, product),
-                );
-              },
+                ),
+                8.h.verticalSpace,
+                SizedBox(
+                  height: 38.h,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: kGlobalPadding,
+                    ),
+                    itemCount: ShelfSortOption.values.length,
+                    separatorBuilder: (_, __) => 8.w.horizontalSpace,
+                    itemBuilder: (context, index) {
+                      final option = ShelfSortOption.values[index];
+                      final selected = _sortOption == option;
+                      return ChoiceChip(
+                        label: TextWidget(
+                          option.label,
+                          fontSize: kfsVeryTiny,
+                          fontWeight: selected ? w600 : w500,
+                          textColor: selected
+                              ? Colors.white
+                              : (isDark ? Colors.white70 : Palette.text2),
+                        ),
+                        selected: selected,
+                        selectedColor: Palette.primaryColor,
+                        backgroundColor:
+                            isDark ? Palette.text2 : Palette.white,
+                        side: BorderSide(
+                          color: selected
+                              ? Palette.primaryColor
+                              : (isDark
+                                  ? Palette.darkGrey
+                                  : Palette.borderColor),
+                        ),
+                        showCheckmark: false,
+                        onSelected: (_) {
+                          setState(() {
+                            _sortOption = option;
+                          });
+                        },
+                      );
+                    },
+                  ),
+                ),
+                4.h.verticalSpace,
+                Expanded(
+                  child: visibleProducts.isEmpty
+                      ? const Center(
+                          child: TextWidget(
+                            'No matching products.',
+                            fontSize: kfsTiny,
+                            fontWeight: w500,
+                            textColor: Palette.text1,
+                          ),
+                        )
+                      : ListView.builder(
+                          padding: EdgeInsets.only(top: 4.h, bottom: 88.h),
+                          itemCount: visibleProducts.length,
+                          itemBuilder: (context, index) {
+                            final product = visibleProducts[index];
+                            return _ProductCard(
+                              product: product,
+                              today: today,
+                              isDark: isDark,
+                              onTap: () => showAddProductBottomSheet(
+                                context,
+                                product: product,
+                              ),
+                              onDelete: () => _confirmDelete(
+                                context,
+                                productsNotifier,
+                                product,
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => showAddProductBottomSheet(context),
@@ -110,16 +311,43 @@ class TrackProductView extends ConsumerWidget {
 
 class _ProductCard extends StatelessWidget {
   final SkinCareProduct product;
+  final DateTime today;
   final bool isDark;
   final VoidCallback onTap;
   final VoidCallback onDelete;
 
   const _ProductCard({
     required this.product,
+    required this.today,
     required this.isDark,
     required this.onTap,
     required this.onDelete,
   });
+
+  Widget? _buildExpiryBadge() {
+    final expiry = product.expiryDate;
+    if (expiry == null) return null;
+    final expiryDay = DateTime(expiry.year, expiry.month, expiry.day);
+    final daysRemaining = expiryDay.difference(today).inDays;
+
+    if (daysRemaining < 0) {
+      return _TagChip(
+        label: 'Expired',
+        backgroundColor: Palette.red.withValues(alpha: 0.14),
+        textColor: Palette.red,
+        fontWeight: w600,
+      );
+    }
+    if (daysRemaining <= 30) {
+      return _TagChip(
+        label: 'Expires soon',
+        backgroundColor: Palette.bg4.withValues(alpha: 0.16),
+        textColor: Palette.bg4,
+        fontWeight: w600,
+      );
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +357,7 @@ class _ProductCard extends StatelessWidget {
     final formattedOpened = product.openedDate != null
         ? DateFormat('d, MMM yyyy').format(product.openedDate!)
         : null;
+    final expiryBadge = _buildExpiryBadge();
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: kGlobalPadding)
@@ -237,23 +466,25 @@ class _ProductCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (product.actives.isNotEmpty) ...[
+                if (product.actives.isNotEmpty || expiryBadge != null) ...[
                   8.h.verticalSpace,
                   Wrap(
                     spacing: 6.w,
                     runSpacing: 6.h,
-                    children: ActiveIngredient.values
-                        .where(product.actives.contains)
-                        .map(
-                          (active) => _TagChip(
-                            label: active.label,
-                            backgroundColor: isDark
-                                ? Palette.darkGrey.withValues(alpha: 0.35)
-                                : Palette.bg2.withValues(alpha: 0.65),
-                            textColor: isDark ? Colors.white : Palette.text2,
+                    children: [
+                      if (expiryBadge != null) expiryBadge,
+                      ...ActiveIngredient.values
+                          .where(product.actives.contains)
+                          .map(
+                            (active) => _TagChip(
+                              label: active.label,
+                              backgroundColor: isDark
+                                  ? Palette.darkGrey.withValues(alpha: 0.35)
+                                  : Palette.bg2.withValues(alpha: 0.65),
+                              textColor: isDark ? Colors.white : Palette.text2,
+                            ),
                           ),
-                        )
-                        .toList(),
+                    ],
                   ),
                 ],
                 if (formattedOpened != null || formattedExpiry != null) ...[
