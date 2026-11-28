@@ -25,38 +25,54 @@ keyAlias=am_pm
 storeFile=C:/Users/ameer/keystores/am_pm.jks
 ```
 
-## Build the Signed Release APK
+## Build Signed Split-ABI Release APKs
 
 From the project root:
 
 ```powershell
 flutter clean
 flutter pub get
-flutter build apk --release
+flutter build apk --release --split-per-abi
 ```
 
-Output APK:
+Output APKs:
 
 ```text
-build\app\outputs\flutter-apk\app-release.apk
+build\app\outputs\flutter-apk\app-arm64-v8a-release.apk   # For arm64 phones (e.g. Galaxy S26 Ultra)
+build\app\outputs\flutter-apk\app-x86_64-release.apk      # For x86_64 Android emulators
 ```
 
-Copy to `dist/` (git-ignored) if desired:
+Copy to `dist/` (git-ignored):
 
 ```powershell
 New-Item -ItemType Directory -Force -Path dist | Out-Null
-Copy-Item build\app\outputs\flutter-apk\app-release.apk dist\AM-PM-1.0.0.apk
+Copy-Item build\app\outputs\flutter-apk\app-arm64-v8a-release.apk dist\AM-PM-1.0.1-arm64.apk
+Copy-Item build\app\outputs\flutter-apk\app-x86_64-release.apk dist\AM-PM-1.0.1-x86_64.apk
 ```
 
-## Install on an Android Device or Emulator
+## Verify Signature
 
 ```powershell
-adb install dist\AM-PM-1.0.0.apk
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.1.0\apksigner.bat" verify --print-certs dist\AM-PM-1.0.1-arm64.apk
+```
+
+Confirm the SHA-256 certificate digest matches `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`.
+
+## Install on an Android Phone or Emulator
+
+Install or upgrade over an existing release build signed with the same key:
+
+```powershell
+# Arm64 phone
+adb install -r dist\AM-PM-1.0.1-arm64.apk
+
+# x86_64 emulator
+adb install -r dist\AM-PM-1.0.1-x86_64.apk
 ```
 
 If switching from a debug build to a release build (different signing key), uninstall the debug app first:
 
 ```powershell
 adb uninstall com.example.am_pm
-adb install dist\AM-PM-1.0.0.apk
+adb install dist\AM-PM-1.0.1-arm64.apk
 ```
