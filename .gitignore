@@ -9,6 +9,8 @@
 .history
 .svn/
 migrate_working_dir/
+.agents
+AGENTS.md
 
 # IntelliJ related
 *.iml
@@ -57,3 +59,5 @@ android/.kotlin/
 .gemini/
 .antigravity/
 _to_review/
+# Widget Preview related
+.widget_preview/
