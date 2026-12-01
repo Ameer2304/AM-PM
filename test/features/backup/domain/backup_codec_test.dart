@@ -1,0 +1,443 @@
+import 'dart:convert';
+
+import 'package:am_pm/features/backup/domain/backup_codec.dart';
+import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
+import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
+import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
+import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+BackupData _sampleBackup() {
+  return BackupData(
+    exportedAt: DateTime(2026, 11, 28, 20, 30, 15),
+    appVersion: '1.1.0+3',
+    products: [
+      SkinCareProduct(
+        id: 101,
+        name: 'Gentle Cleanser',
+        type: ProductType.cleanser,
+        useTime: UseTime.both,
+        actives: const {ActiveIngredient.centella},
+        openedDate: DateTime(2026, 10, 1),
+        expiryDate: DateTime(2027, 4, 1),
+        expiryReminder: ExpiryReminder.oneWeekBefore,
+      ),
+      SkinCareProduct(
+        id: 102,
+        name: 'Hydrating Toner',
+        type: ProductType.toner,
+        useTime: UseTime.am,
+        actives: const {
+          ActiveIngredient.niacinamide,
+          ActiveIngredient.alphaArbutin,
+        },
+        openedDate: null,
+        expiryDate: DateTime(2027, 6, 15),
+        expiryReminder: ExpiryReminder.twoWeeksBefore,
+      ),
+      SkinCareProduct(
+        id: 103,
+        name: 'Multi Active Serum',
+        type: ProductType.serum,
+        useTime: UseTime.pm,
+        actives: const {
+          ActiveIngredient.niacinamide,
+          ActiveIngredient.alphaArbutin,
+          ActiveIngredient.centella,
+        },
+        openedDate: DateTime(2026, 11, 1),
+        expiryDate: null,
+        expiryReminder: null,
+      ),
+      SkinCareProduct(
+        id: 104,
+        name: 'Retinol Night Treatment',
+        type: ProductType.treatment,
+        useTime: UseTime.pm,
+        actives: const {ActiveIngredient.retinol},
+        expiryDate: DateTime(2027, 1, 20),
+        expiryReminder: ExpiryReminder.oneMonthBefore,
+      ),
+      SkinCareProduct(
+        id: 105,
+        name: 'AHA Exfoliant',
+        type: ProductType.treatment,
+        useTime: UseTime.pm,
+        actives: const {ActiveIngredient.aha},
+      ),
+      SkinCareProduct(
+        id: 106,
+        name: 'Barrier Moisturizer',
+        type: ProductType.moisturizer,
+        useTime: UseTime.both,
+        actives: const {},
+      ),
+      SkinCareProduct(
+        id: 107,
+        name: 'Daily Sunscreen SPF 50',
+        type: ProductType.sunscreen,
+        useTime: UseTime.am,
+        actives: const {},
+        expiryDate: DateTime(2027, 8, 1),
+        expiryReminder: null,
+      ),
+      SkinCareProduct(
+        id: 108,
+        name: 'Soothing Mask',
+        type: ProductType.mask,
+        useTime: UseTime.pm,
+        actives: const {ActiveIngredient.centella},
+      ),
+    ],
+    dailyLogs: const {
+      '2026-11-27': DailyLogRecord(
+        amCheckedIds: {101, 102, 106, 107},
+        pmCheckedIds: {101, 104, 106},
+        done: true,
+      ),
+      '2026-11-28': DailyLogRecord(
+        amCheckedIds: {101, 107},
+        pmCheckedIds: {},
+        done: false,
+      ),
+    },
+    reminderSettings: ReminderSettings(
+      morningEnabled: true,
+      morningTime: const ReminderTime(hour: 7, minute: 15),
+      nightEnabled: false,
+      nightTime: const ReminderTime(hour: 22, minute: 0),
+      pausedUntil: DateTime(2026, 12, 2),
+      pausedDates: const {'2026-11-29', '2026-11-30', '2026-12-01'},
+    ),
+    themeMode: 'dark',
+  );
+}
+
+Map<String, dynamic> _sampleJsonMap() {
+  return jsonDecode(BackupCodec.encode(_sampleBackup()))
+      as Map<String, dynamic>;
+}
+
+void main() {
+  group('BackupCodec round trip', () {
+    test(
+      'preserves all product fields, optional nulls, all enums, actives, logs, reminders, pausedDates, and themeMode',
+      () {
+        final original = _sampleBackup();
+        final encoded = BackupCodec.encode(original);
+
+        // Verify top-level JSON shape and absence of excluded keys.
+        final parsed = jsonDecode(encoded) as Map<String, dynamic>;
+        expect(parsed['app'], 'am_pm');
+        expect(parsed['schemaVersion'], 1);
+        expect(parsed['appVersion'], '1.1.0+3');
+        final data = parsed['data'] as Map<String, dynamic>;
+        expect(
+          data.keys.toSet(),
+          {
+            'products',
+            'dailyLogs',
+            'reminderSettings',
+            'pausedDates',
+            'themeMode',
+          },
+        );
+        expect(
+          (data['reminderSettings'] as Map<String, dynamic>)
+              .containsKey('pausedDates'),
+          isFalse,
+        );
+
+        final result = BackupCodec.decode(encoded);
+        expect(result, isA<BackupDecodeSuccess>());
+        final decoded = (result as BackupDecodeSuccess).data;
+        expect(decoded, equals(original));
+
+        // Verify all enum variants were exercised.
+        expect(
+          decoded.products.map((p) => p.type).toSet(),
+          ProductType.values.toSet(),
+        );
+        expect(
+          decoded.products.map((p) => p.useTime).toSet(),
+          UseTime.values.toSet(),
+        );
+        expect(
+          decoded.products.expand((p) => p.actives).toSet(),
+          ActiveIngredient.values.toSet(),
+        );
+        expect(
+          decoded.products
+              .map((p) => p.expiryReminder)
+              .whereType<ExpiryReminder>()
+              .toSet(),
+          ExpiryReminder.values.toSet(),
+        );
+      },
+    );
+
+    test('round-trips all valid theme modes and empty collections', () {
+      for (final mode in ['system', 'light', 'dark']) {
+        final original = BackupData(
+          exportedAt: DateTime(2026, 11, 28, 9, 0),
+          products: const [],
+          dailyLogs: const {},
+          reminderSettings: const ReminderSettings(),
+          themeMode: mode,
+        );
+        final decoded = BackupCodec.decode(BackupCodec.encode(original));
+        expect(decoded, isA<BackupDecodeSuccess>());
+        expect((decoded as BackupDecodeSuccess).data, equals(original));
+      }
+    });
+
+    test('round-trips a 400-day daily log history accurately', () {
+      final start = DateTime(2025, 10, 1);
+      final logs = <String, DailyLogRecord>{};
+      for (var i = 0; i < 400; i++) {
+        final d = DateTime(start.year, start.month, start.day + i);
+        final key =
+            '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+        logs[key] = DailyLogRecord(
+          amCheckedIds: i.isEven ? const {101, 107} : const {101},
+          pmCheckedIds: i % 3 == 0 ? const {101, 104, 106} : const {},
+          done: i.isEven && i % 3 == 0,
+        );
+      }
+
+      final original = BackupData(
+        exportedAt: DateTime(2026, 11, 28, 12, 0),
+        products: _sampleBackup().products,
+        dailyLogs: logs,
+        reminderSettings: const ReminderSettings(morningEnabled: true),
+        themeMode: 'system',
+      );
+
+      final result = BackupCodec.decode(BackupCodec.encode(original));
+      expect(result, isA<BackupDecodeSuccess>());
+      final decoded = (result as BackupDecodeSuccess).data;
+      expect(decoded.dailyLogs.length, 400);
+      expect(decoded, equals(original));
+    });
+  });
+
+  group('BackupCodec decode failures', () {
+    void expectFailure(
+      String input,
+      BackupDecodeFailureType expectedType,
+      String expectedUserMessage,
+    ) {
+      final result = BackupCodec.decode(input);
+      expect(result, isA<BackupDecodeError>());
+      final failure = (result as BackupDecodeError).failure;
+      expect(failure.type, expectedType);
+      expect(failure.userMessage, expectedUserMessage);
+    }
+
+    test('empty string fails with notJson', () {
+      expectFailure(
+        '',
+        BackupDecodeFailureType.notJson,
+        'The file is damaged',
+      );
+      expectFailure(
+        '   \n\t  ',
+        BackupDecodeFailureType.notJson,
+        'The file is damaged',
+      );
+    });
+
+    test('non-JSON text and truncated JSON fail with notJson', () {
+      expectFailure(
+        'this is just random text, not json at all',
+        BackupDecodeFailureType.notJson,
+        'The file is damaged',
+      );
+      final encoded = BackupCodec.encode(_sampleBackup());
+      final truncated = encoded.substring(0, encoded.length ~/ 2);
+      expectFailure(
+        truncated,
+        BackupDecodeFailureType.notJson,
+        'The file is damaged',
+      );
+      expectFailure(
+        '[1, 2, 3]',
+        BackupDecodeFailureType.notJson,
+        'The file is damaged',
+      );
+    });
+
+    test('JSON from another app fails with wrongApp', () {
+      expectFailure(
+        jsonEncode({'app': 'some_other_app', 'schemaVersion': 1, 'data': {}}),
+        BackupDecodeFailureType.wrongApp,
+        'This file is not an AM/PM backup',
+      );
+      expectFailure(
+        jsonEncode({'hello': 'world'}),
+        BackupDecodeFailureType.wrongApp,
+        'This file is not an AM/PM backup',
+      );
+    });
+
+    test('missing or invalid schemaVersion fails with unsupportedSchemaVersion',
+        () {
+      final missing = _sampleJsonMap()..remove('schemaVersion');
+      expectFailure(
+        jsonEncode(missing),
+        BackupDecodeFailureType.unsupportedSchemaVersion,
+        'The file is damaged',
+      );
+
+      final zero = _sampleJsonMap()..['schemaVersion'] = 0;
+      expectFailure(
+        jsonEncode(zero),
+        BackupDecodeFailureType.unsupportedSchemaVersion,
+        'The file is damaged',
+      );
+
+      final stringVer = _sampleJsonMap()..['schemaVersion'] = '1';
+      expectFailure(
+        jsonEncode(stringVer),
+        BackupDecodeFailureType.unsupportedSchemaVersion,
+        'The file is damaged',
+      );
+    });
+
+    test('schemaVersion 2 fails with newerSchemaVersion', () {
+      final newer = _sampleJsonMap()..['schemaVersion'] = 2;
+      expectFailure(
+        jsonEncode(newer),
+        BackupDecodeFailureType.newerSchemaVersion,
+        'This backup was made by a newer version',
+      );
+    });
+
+    test('missing or wrongly typed sections fail with invalidSection', () {
+      for (final section in [
+        'products',
+        'dailyLogs',
+        'reminderSettings',
+        'pausedDates',
+        'themeMode',
+      ]) {
+        final missingSection = _sampleJsonMap();
+        (missingSection['data'] as Map<String, dynamic>).remove(section);
+        expectFailure(
+          jsonEncode(missingSection),
+          BackupDecodeFailureType.invalidSection,
+          'The file is damaged',
+        );
+      }
+
+      // Wrong types for sections
+      final badTheme = _sampleJsonMap();
+      (badTheme['data'] as Map<String, dynamic>)['themeMode'] = 'neon';
+      expectFailure(
+        jsonEncode(badTheme),
+        BackupDecodeFailureType.invalidSection,
+        'The file is damaged',
+      );
+
+      final badLogs = _sampleJsonMap();
+      (badLogs['data'] as Map<String, dynamic>)['dailyLogs'] = ['not', 'a', 'map'];
+      expectFailure(
+        jsonEncode(badLogs),
+        BackupDecodeFailureType.invalidSection,
+        'The file is damaged',
+      );
+
+      final badLogDate = _sampleJsonMap();
+      (badLogDate['data'] as Map<String, dynamic>)['dailyLogs'] = {
+        '2026-02-30': {'am': <int>[], 'pm': <int>[], 'done': false},
+      };
+      expectFailure(
+        jsonEncode(badLogDate),
+        BackupDecodeFailureType.invalidSection,
+        'The file is damaged',
+      );
+
+      final badReminderTime = _sampleJsonMap();
+      ((badReminderTime['data'] as Map<String, dynamic>)['reminderSettings']
+          as Map<String, dynamic>)['morningTime'] = {'hour': 25, 'minute': 0};
+      expectFailure(
+        jsonEncode(badReminderTime),
+        BackupDecodeFailureType.invalidSection,
+        'The file is damaged',
+      );
+
+      final badPausedDates = _sampleJsonMap();
+      (badPausedDates['data'] as Map<String, dynamic>)['pausedDates'] = [
+        'not-a-date',
+      ];
+      expectFailure(
+        jsonEncode(badPausedDates),
+        BackupDecodeFailureType.invalidSection,
+        'The file is damaged',
+      );
+    });
+
+    test('product with unknown enum value or bad fields fails with invalidProduct',
+        () {
+      // Unknown ProductType
+      final badType = _sampleJsonMap();
+      ((badType['data'] as Map<String, dynamic>)['products'] as List).first['type'] =
+          'essence';
+      expectFailure(
+        jsonEncode(badType),
+        BackupDecodeFailureType.invalidProduct,
+        'The file is damaged',
+      );
+
+      // Unknown UseTime
+      final badUseTime = _sampleJsonMap();
+      ((badUseTime['data'] as Map<String, dynamic>)['products'] as List)
+          .first['useTime'] = 'noon';
+      expectFailure(
+        jsonEncode(badUseTime),
+        BackupDecodeFailureType.invalidProduct,
+        'The file is damaged',
+      );
+
+      // Unknown ActiveIngredient
+      final badActive = _sampleJsonMap();
+      ((badActive['data'] as Map<String, dynamic>)['products'] as List)
+          .first['actives'] = ['vitaminC'];
+      expectFailure(
+        jsonEncode(badActive),
+        BackupDecodeFailureType.invalidProduct,
+        'The file is damaged',
+      );
+
+      // Unknown ExpiryReminder
+      final badReminder = _sampleJsonMap();
+      ((badReminder['data'] as Map<String, dynamic>)['products'] as List)
+          .first['expiryReminder'] = '3 days before';
+      expectFailure(
+        jsonEncode(badReminder),
+        BackupDecodeFailureType.invalidProduct,
+        'The file is damaged',
+      );
+
+      // Non-int id
+      final badId = _sampleJsonMap();
+      ((badId['data'] as Map<String, dynamic>)['products'] as List).first['id'] =
+          'abc';
+      expectFailure(
+        jsonEncode(badId),
+        BackupDecodeFailureType.invalidProduct,
+        'The file is damaged',
+      );
+
+      // Empty name
+      final emptyName = _sampleJsonMap();
+      ((emptyName['data'] as Map<String, dynamic>)['products'] as List)
+          .first['name'] = '   ';
+      expectFailure(
+        jsonEncode(emptyName),
+        BackupDecodeFailureType.invalidProduct,
+        'The file is damaged',
+      );
+    });
+  });
+}

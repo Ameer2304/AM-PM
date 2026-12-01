@@ -22,7 +22,8 @@ lib/
     ├── daily_log/                     # Today checklist UI, DailyLogNotifier, DailyLogRecord, StreakCalculator
     ├── routine/                       # Pure-Dart RoutineEngine, routine models, routinePlanProvider, Routine tab UI
     ├── track_product/                 # Shelf UI, Add/Edit bottom sheet, ProductNotifier, SkinCareProduct & ExpiryReminder
-    └── reminders/                     # Settings UI, ReminderSettingsNotifier, RoutineReminderService, message builder
+    ├── reminders/                     # Settings UI, ReminderSettingsNotifier, RoutineReminderService, message builder
+    └── backup/                        # Pure-Dart BackupCodec (JSON v1), BackupService (export/share + file picker/restore)
 ```
 
 ## 2. State Management (Riverpod)
@@ -41,6 +42,8 @@ All state is managed with `flutter_riverpod` (`^2.6.1`). The dependency graph is
 | `routineReminderServiceProvider` | `Provider<RoutineReminderService>` | reads `notificationServiceProvider` | Serializes canceling and scheduling the 14 weekday routine alarms. |
 | `reminderSettingsProvider` | `StateNotifierProvider<ReminderSettingsNotifier, ReminderSettings>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Morning/Night enable flags, times, and pause windows (`pausedUntil`, `pausedDates`). |
 | `reminderSchedulerProvider` | `Provider<void>` | watches `reminderSettingsProvider`, `skinCareProductProvider`, `routinePlanProvider`; reads `routineReminderServiceProvider` | Side-effect provider watched in `AmPmApp.build` that calls `RoutineReminderService.reschedule(...)`. |
+| `lastBackupProvider` | `StateNotifierProvider<LastBackupNotifier, DateTime?>` | reads `sessionManagerProvider` | Stores and displays the timestamp of the last successful backup share (`am_pm_last_backup_at`). |
+| `backupServiceProvider` | `Provider<BackupService>` | receives `Ref` | Exports JSON backups to cache + share sheet; picks, validates, and restores backups atomically across Hive, providers, and alarms. |
 
 UI bindings:
 - `AmPmApp` watches `themeModeProvider` and `reminderSchedulerProvider`.
@@ -48,7 +51,7 @@ UI bindings:
 - `DailyLogView` watches `skinCareProductProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, and listens to `navNotifier`.
 - `RoutineView` watches `skinCareProductProvider` and `routinePlanProvider`.
 - `TrackProductView` watches `skinCareProductProvider`.
-- `RemindersView` (Settings) watches `reminderSettingsProvider` and `themeModeProvider`.
+- `RemindersView` (Settings) watches `reminderSettingsProvider`, `themeModeProvider`, and `lastBackupProvider`.
 
 ## 3. Local Storage (Hive)
 
@@ -62,6 +65,7 @@ All persisted data lives in a single Hive box named **`am_pm_local_cache`** (ope
 | `am_pm_theme_mode` | `String` | `ThemeModeNotifier` | `"system"`, `"light"`, or `"dark"` (legacy `bool` values are also tolerated on read) |
 | `am_pm_hint_today_dismissed` | `bool` | `DailyLogView` | `true` once the Today first-run tip card has been dismissed |
 | `am_pm_hint_shelf_dismissed` | `bool` | `TrackProductView` | `true` once the Shelf first-run tip card has been dismissed |
+| `am_pm_last_backup_at` | `String` | `LastBackupNotifier` | ISO-8601 timestamp saved after a successful backup export share (excluded from exported JSON) |
 
 ## 4. Data Models
 

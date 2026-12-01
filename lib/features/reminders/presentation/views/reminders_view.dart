@@ -2,13 +2,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/backup/backup.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
 
-class RemindersView extends ConsumerWidget {
+class RemindersView extends ConsumerStatefulWidget {
   const RemindersView({super.key});
 
   static const String route = '/settings';
+
+  @override
+  ConsumerState<RemindersView> createState() => _RemindersViewState();
+}
+
+class _RemindersViewState extends ConsumerState<RemindersView> {
+  bool _backupBusy = false;
 
   Future<void> _pickTime({
     required BuildContext context,
@@ -24,22 +32,99 @@ class RemindersView extends ConsumerWidget {
     }
   }
 
+  void _showSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   void _showPermissionDeniedMessage(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Notification permission is required to enable reminders.',
+    _showSnackBar('Notification permission is required to enable reminders.');
+  }
+
+  Future<void> _onExportBackup() async {
+    if (_backupBusy) return;
+    setState(() => _backupBusy = true);
+    try {
+      await ref.read(backupServiceProvider).exportBackup();
+    } catch (e) {
+      AppLogger.logError('Export backup failed: $e', tag: 'Backup');
+      _showSnackBar('Could not export backup');
+    } finally {
+      if (mounted) setState(() => _backupBusy = false);
+    }
+  }
+
+  Future<void> _onRestoreBackup() async {
+    if (_backupBusy) return;
+    setState(() => _backupBusy = true);
+    try {
+      final result =
+          await ref.read(backupServiceProvider).pickAndDecodeBackup();
+      if (result == null || !mounted) return;
+
+      switch (result) {
+        case BackupDecodeError(:final failure):
+          _showSnackBar(failure.userMessage);
+          return;
+        case BackupDecodeSuccess(:final data):
+          final confirmed = await _confirmRestore(data);
+          if (confirmed != true || !mounted) return;
+          await ref.read(backupServiceProvider).applyBackup(data);
+          _showSnackBar('Backup restored');
+      }
+    } catch (e) {
+      AppLogger.logError('Restore backup failed: $e', tag: 'Backup');
+      _showSnackBar('The file is damaged');
+    } finally {
+      if (mounted) setState(() => _backupBusy = false);
+    }
+  }
+
+  Future<bool?> _confirmRestore(BackupData data) {
+    final productCount = data.products.length;
+    final dayCount = data.dailyLogs.length;
+    final remindersOn = data.reminderSettings.morningEnabled ||
+        data.reminderSettings.nightEnabled;
+    final summary =
+        '$productCount ${productCount == 1 ? 'product' : 'products'}, '
+        '$dayCount ${dayCount == 1 ? 'day' : 'days'} of history, '
+        'reminders ${remindersOn ? 'on' : 'off'}';
+
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const TextWidget(
+          'Restore backup?',
+          fontWeight: w600,
+          fontSize: kfsMedium,
         ),
+        content: TextWidget(
+          '$summary.\n\nThis will replace your current shelf, history, reminder settings, and theme.',
+          fontSize: kfsTiny,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Replace'),
+          ),
+        ],
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final settings = ref.watch(reminderSettingsProvider);
     final notifier = ref.read(reminderSettingsProvider.notifier);
     final themeMode = ref.watch(themeModeProvider);
     final themeNotifier = ref.read(themeModeProvider.notifier);
+    final lastBackup = ref.watch(lastBackupProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final morningFormatted = TimeOfDay(
@@ -204,8 +289,104 @@ class RemindersView extends ConsumerWidget {
                 ],
               ),
             ),
+            24.h.verticalSpace,
+            TextWidget(
+              'Backup',
+              fontSize: kfsMedium,
+              fontWeight: w600,
+              textColor: isDark ? Colors.white : Palette.text2,
+            ),
+            10.h.verticalSpace,
+            _BackupCard(
+              lastBackup: lastBackup,
+              busy: _backupBusy,
+              isDark: isDark,
+              onExport: _onExportBackup,
+              onRestore: _onRestoreBackup,
+            ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _BackupCard extends StatelessWidget {
+  final DateTime? lastBackup;
+  final bool busy;
+  final bool isDark;
+  final VoidCallback onExport;
+  final VoidCallback onRestore;
+
+  const _BackupCard({
+    required this.lastBackup,
+    required this.busy,
+    required this.isDark,
+    required this.onExport,
+    required this.onRestore,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final lastBackupLabel = lastBackup == null
+        ? 'Never'
+        : '${DateFormat('d MMM yyyy').format(lastBackup!)}, '
+            '${TimeOfDay.fromDateTime(lastBackup!).format(context)}';
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(14.h),
+      decoration: BoxDecoration(
+        color: isDark ? Palette.text2 : Palette.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? Palette.darkGrey : Palette.borderColor,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: busy ? null : onExport,
+              icon: const Icon(Icons.upload_file_outlined, size: 18),
+              label: const Text('Export backup'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Palette.primaryColor,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                padding: EdgeInsets.symmetric(vertical: 12.h),
+              ),
+            ),
+          ),
+          10.h.verticalSpace,
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: busy ? null : onRestore,
+              icon: const Icon(Icons.download_outlined, size: 18),
+              label: const Text('Restore from backup'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Palette.primaryColor,
+                side: const BorderSide(color: Palette.primaryColor),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                padding: EdgeInsets.symmetric(vertical: 12.h),
+              ),
+            ),
+          ),
+          10.h.verticalSpace,
+          TextWidget(
+            'Last backup: $lastBackupLabel',
+            fontSize: kfsVeryTiny,
+            fontWeight: w400,
+            textColor: isDark ? Colors.white70 : Palette.text1,
+          ),
+        ],
       ),
     );
   }

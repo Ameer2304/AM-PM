@@ -10,6 +10,7 @@ AM/PM is an offline, Android-only personal skincare routine app. Add the product
 - **Daily Morning & Night Reminders:** Local weekday notifications showing that day's exact product order and night label; tapping a notification opens Today (or Shelf for expiry reminders), even from a cold start.
 - **Pause Reminders:** Pause routine notifications for 1, 3, 7, or 14 days (with instant Resume) without breaking your streak.
 - **Themes:** Persisted `System`, `Light`, and `Dark` theme selection in Settings, matching the adaptive launcher icon and light/dark native splash screen.
+- **Offline Backup & Restore:** Export all shelf products, daily checklist history, reminder settings, pause dates, and theme preference to a JSON file via the Android share sheet, and restore from any validated backup file without storage permissions or network access.
 
 ## Screenshots
 
@@ -28,6 +29,7 @@ flutter run
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md) — `lib/` layout, Riverpod graph, Hive keys, data models, notification IDs, and startup/tap routing.
+- [Backup Format](docs/BACKUP_FORMAT.md) — offline JSON backup schema (`schemaVersion: 1`), validation rules, and restore ordering.
 - [Routine Rules](docs/ROUTINE_RULES.md) — plain-language specification of `RoutineEngine`, warnings, and sample 7-day plan.
 - [Development Guide](docs/DEVELOPMENT.md) — tool versions, emulator setup, commands, common Windows/Gradle issues, and commit style.
 - [Release Guide](docs/RELEASE.md) — local keystore signing, split-per-ABI builds, signature verification, and `adb install -r`.
@@ -36,8 +38,7 @@ flutter run
 
 ## Known Limitations
 
-- **No backup or export yet:** There is currently no cloud sync, file export, or import feature.
-- **On-device storage only:** All shelf items, daily logs, reminder settings, and theme preferences are stored locally in Hive and are lost if the app is uninstalled.
+- **On-device storage only:** All shelf items, daily logs, reminder settings, and theme preferences are stored locally in Hive (no automatic cloud sync); export a backup from Settings before uninstalling or switching devices.
 - **Android only:** iOS, web, and desktop targets have been removed.
 - **Analyzer notice:** `flutter analyze` reports one remaining `info` in `lib/cores/cores.dart:3:1` recommending `package:material_ui/material_ui.dart` (skipped because `material_ui` is not bundled in the Flutter SDK).
 

@@ -2,10 +2,13 @@
 
 All notable changes to AM/PM are documented below, derived from the repository git history.
 
-## Unreleased
+## 1.1.0 (`1.1.0+3`) — 2026-11-28
 
+- Added offline JSON **Backup & Restore** in Settings using `share_plus` (export via share sheet) and `file_picker` (system file picker, no storage permissions).
+- Added pure-Dart `BackupCodec` (`schemaVersion: 1`) with full validation before apply, typed failures, and unit tests (`test/features/backup/domain/backup_codec_test.dart`).
+- Added `docs/BACKUP_FORMAT.md` and updated `docs/ARCHITECTURE.md` and `README.md`.
 - Reorganized project directory: moved `ANALYSIS_REPORT.md` to `docs/reports/`, mirrored `test/` structure to `lib/features/<feature>/domain/`, updated `.gitignore`, and wrote `docs/reports/CLEANUP_REPORT.md` (`afbe3d3`).
-- Added full project documentation (`README.md`, `docs/ARCHITECTURE.md`, `docs/ROUTINE_RULES.md`, `docs/DEVELOPMENT.md`, `docs/CHANGELOG.md`), light-mode emulator screenshots, and Dart `///` doc comments.
+- Added full project documentation (`README.md`, `docs/ARCHITECTURE.md`, `docs/ROUTINE_RULES.md`, `docs/DEVELOPMENT.md`, `docs/CHANGELOG.md`), light-mode emulator screenshots, and Dart `///` doc comments (`fa4130f`).
 
 ## 1.0.1 (`1.0.1+2`) — 2026-11-28
 

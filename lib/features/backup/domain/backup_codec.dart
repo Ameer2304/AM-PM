@@ -1,0 +1,552 @@
+import 'dart:convert';
+
+import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
+import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
+import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
+import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
+
+const String backupAppId = 'am_pm';
+const int backupSchemaVersion = 1;
+const String backupAppVersion = '1.1.0+3';
+const Set<String> validBackupThemeModes = {'system', 'light', 'dark'};
+
+/// Full offline snapshot of AM/PM user data for export and restore.
+class BackupData {
+  final int schemaVersion;
+  final DateTime exportedAt;
+  final String appVersion;
+  final List<SkinCareProduct> products;
+  final Map<String, DailyLogRecord> dailyLogs;
+  final ReminderSettings reminderSettings;
+  final String themeMode;
+
+  BackupData({
+    this.schemaVersion = backupSchemaVersion,
+    required this.exportedAt,
+    this.appVersion = backupAppVersion,
+    required List<SkinCareProduct> products,
+    required Map<String, DailyLogRecord> dailyLogs,
+    required this.reminderSettings,
+    required this.themeMode,
+  })  : products = List<SkinCareProduct>.unmodifiable(products),
+        dailyLogs = Map<String, DailyLogRecord>.unmodifiable(dailyLogs);
+
+  Set<String> get pausedDates => reminderSettings.pausedDates;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is BackupData &&
+        other.schemaVersion == schemaVersion &&
+        other.exportedAt == exportedAt &&
+        other.appVersion == appVersion &&
+        other.themeMode == themeMode &&
+        other.reminderSettings == reminderSettings &&
+        _productsEqual(other.products, products) &&
+        _dailyLogsEqual(other.dailyLogs, dailyLogs);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        schemaVersion,
+        exportedAt,
+        appVersion,
+        themeMode,
+        reminderSettings,
+        products.length,
+        dailyLogs.length,
+      );
+
+  static bool _productsEqual(
+    List<SkinCareProduct> a,
+    List<SkinCareProduct> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final p = a[i];
+      final q = b[i];
+      if (p.id != q.id ||
+          p.name != q.name ||
+          p.type != q.type ||
+          p.useTime != q.useTime ||
+          p.openedDate != q.openedDate ||
+          p.expiryDate != q.expiryDate ||
+          p.expiryReminder != q.expiryReminder ||
+          !_setsEqual(p.actives, q.actives)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static bool _dailyLogsEqual(
+    Map<String, DailyLogRecord> a,
+    Map<String, DailyLogRecord> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      final other = b[entry.key];
+      if (other == null ||
+          entry.value.done != other.done ||
+          !_setsEqual(entry.value.amCheckedIds, other.amCheckedIds) ||
+          !_setsEqual(entry.value.pmCheckedIds, other.pmCheckedIds)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static bool _setsEqual<T>(Set<T> a, Set<T> b) {
+    if (a.length != b.length) return false;
+    for (final item in a) {
+      if (!b.contains(item)) return false;
+    }
+    return true;
+  }
+}
+
+/// Typed reason why a backup file could not be decoded.
+enum BackupDecodeFailureType {
+  notJson,
+  wrongApp,
+  unsupportedSchemaVersion,
+  newerSchemaVersion,
+  invalidSection,
+  invalidProduct,
+}
+
+/// Failure details returned by [BackupCodec.decode].
+class BackupDecodeFailure {
+  final BackupDecodeFailureType type;
+  final String detail;
+
+  const BackupDecodeFailure(this.type, this.detail);
+
+  String get userMessage {
+    switch (type) {
+      case BackupDecodeFailureType.wrongApp:
+        return 'This file is not an AM/PM backup';
+      case BackupDecodeFailureType.newerSchemaVersion:
+        return 'This backup was made by a newer version';
+      case BackupDecodeFailureType.notJson:
+      case BackupDecodeFailureType.unsupportedSchemaVersion:
+      case BackupDecodeFailureType.invalidSection:
+      case BackupDecodeFailureType.invalidProduct:
+        return 'The file is damaged';
+    }
+  }
+
+  @override
+  String toString() => 'BackupDecodeFailure($type: $detail)';
+}
+
+/// Result of [BackupCodec.decode]: either validated [BackupData] or a failure.
+sealed class BackupDecodeResult {
+  const BackupDecodeResult();
+}
+
+final class BackupDecodeSuccess extends BackupDecodeResult {
+  final BackupData data;
+  const BackupDecodeSuccess(this.data);
+}
+
+final class BackupDecodeError extends BackupDecodeResult {
+  final BackupDecodeFailure failure;
+  const BackupDecodeError(this.failure);
+}
+
+/// Pure-Dart encoder/decoder for AM/PM offline backup JSON files.
+class BackupCodec {
+  static final RegExp _dateKeyPattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+  static final Set<String> _validProductTypes = {
+    for (final t in ProductType.values) t.name,
+  };
+  static final Set<String> _validUseTimes = {
+    for (final u in UseTime.values) u.name,
+  };
+
+  /// Encodes [data] into a pretty-printed JSON string using the models'
+  /// existing `toJson` methods.
+  static String encode(BackupData data) {
+    final sortedLogKeys = data.dailyLogs.keys.toList()..sort();
+    final dailyLogsJson = <String, dynamic>{
+      for (final key in sortedLogKeys) key: data.dailyLogs[key]!.toJson(),
+    };
+
+    // Reuse ReminderSettings.toJson and move pausedDates to its own section.
+    final reminderJson = Map<String, dynamic>.from(
+      data.reminderSettings.toJson(),
+    )..remove('pausedDates');
+    final sortedPausedDates = data.reminderSettings.pausedDates.toList()
+      ..sort();
+
+    final payload = <String, dynamic>{
+      'app': backupAppId,
+      'schemaVersion': data.schemaVersion,
+      'exportedAt': data.exportedAt.toIso8601String(),
+      'appVersion': data.appVersion,
+      'data': <String, dynamic>{
+        'products': data.products.map((p) => p.toJson()).toList(),
+        'dailyLogs': dailyLogsJson,
+        'reminderSettings': reminderJson,
+        'pausedDates': sortedPausedDates,
+        'themeMode': data.themeMode,
+      },
+    };
+
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  /// Decodes and validates a backup JSON string. Never throws; returns a typed
+  /// [BackupDecodeError] if any section or item is invalid.
+  static BackupDecodeResult decode(String raw) {
+    try {
+      if (raw.trim().isEmpty) {
+        return const BackupDecodeError(
+          BackupDecodeFailure(
+            BackupDecodeFailureType.notJson,
+            'Backup content is empty',
+          ),
+        );
+      }
+
+      final dynamic decoded;
+      try {
+        decoded = jsonDecode(raw);
+      } on FormatException catch (e) {
+        return BackupDecodeError(
+          BackupDecodeFailure(
+            BackupDecodeFailureType.notJson,
+            'Invalid JSON: ${e.message}',
+          ),
+        );
+      }
+
+      if (decoded is! Map) {
+        return const BackupDecodeError(
+          BackupDecodeFailure(
+            BackupDecodeFailureType.notJson,
+            'Top-level JSON value must be an object',
+          ),
+        );
+      }
+      final root = Map<String, dynamic>.from(decoded);
+
+      if (root['app'] != backupAppId) {
+        return const BackupDecodeError(
+          BackupDecodeFailure(
+            BackupDecodeFailureType.wrongApp,
+            'Missing or unexpected "app" field',
+          ),
+        );
+      }
+
+      final rawVersion = root['schemaVersion'];
+      if (rawVersion is! int || rawVersion < 1) {
+        return const BackupDecodeError(
+          BackupDecodeFailure(
+            BackupDecodeFailureType.unsupportedSchemaVersion,
+            'Missing or invalid schemaVersion',
+          ),
+        );
+      }
+      if (rawVersion > backupSchemaVersion) {
+        return BackupDecodeError(
+          BackupDecodeFailure(
+            BackupDecodeFailureType.newerSchemaVersion,
+            'Backup schemaVersion $rawVersion is newer than supported $backupSchemaVersion',
+          ),
+        );
+      }
+
+      final rawExportedAt = root['exportedAt'];
+      final exportedAt =
+          rawExportedAt is String ? DateTime.tryParse(rawExportedAt) : null;
+      if (exportedAt == null) {
+        return const BackupDecodeError(
+          BackupDecodeFailure(
+            BackupDecodeFailureType.invalidSection,
+            'Missing or invalid exportedAt timestamp',
+          ),
+        );
+      }
+
+      final rawAppVersion = root['appVersion'];
+      if (rawAppVersion is! String || rawAppVersion.trim().isEmpty) {
+        return const BackupDecodeError(
+          BackupDecodeFailure(
+            BackupDecodeFailureType.invalidSection,
+            'Missing or invalid appVersion',
+          ),
+        );
+      }
+
+      final rawData = root['data'];
+      if (rawData is! Map) {
+        return const BackupDecodeError(
+          BackupDecodeFailure(
+            BackupDecodeFailureType.invalidSection,
+            'Missing or invalid data section',
+          ),
+        );
+      }
+      final data = Map<String, dynamic>.from(rawData);
+
+      // 1. Validate & parse products
+      final rawProducts = data['products'];
+      if (rawProducts is! List) {
+        return const BackupDecodeError(
+          BackupDecodeFailure(
+            BackupDecodeFailureType.invalidSection,
+            'Missing or invalid products list',
+          ),
+        );
+      }
+      final products = <SkinCareProduct>[];
+      for (var i = 0; i < rawProducts.length; i++) {
+        final productError = _validateProductJson(rawProducts[i], i);
+        if (productError != null) {
+          return BackupDecodeError(productError);
+        }
+        products.add(
+          SkinCareProduct.fromJson(
+            Map<String, dynamic>.from(rawProducts[i] as Map),
+          ),
+        );
+      }
+
+      // 2. Validate & parse dailyLogs
+      final rawLogs = data['dailyLogs'];
+      if (rawLogs is! Map) {
+        return const BackupDecodeError(
+          BackupDecodeFailure(
+            BackupDecodeFailureType.invalidSection,
+            'Missing or invalid dailyLogs map',
+          ),
+        );
+      }
+      final dailyLogs = <String, DailyLogRecord>{};
+      for (final entry in rawLogs.entries) {
+        final key = entry.key;
+        if (key is! String || !_isValidDateKey(key)) {
+          return BackupDecodeError(
+            BackupDecodeFailure(
+              BackupDecodeFailureType.invalidSection,
+              'Invalid dailyLogs date key: $key',
+            ),
+          );
+        }
+        final value = entry.value;
+        if (value is! Map) {
+          return BackupDecodeError(
+            BackupDecodeFailure(
+              BackupDecodeFailureType.invalidSection,
+              'Invalid dailyLogs entry for $key',
+            ),
+          );
+        }
+        final map = Map<String, dynamic>.from(value);
+        if (!_isIntList(map['am']) ||
+            !_isIntList(map['pm']) ||
+            map['done'] is! bool) {
+          return BackupDecodeError(
+            BackupDecodeFailure(
+              BackupDecodeFailureType.invalidSection,
+              'Invalid dailyLogs fields for $key',
+            ),
+          );
+        }
+        dailyLogs[key] = DailyLogRecord.fromJson(map);
+      }
+
+      // 3. Validate pausedDates
+      final rawPausedDates = data['pausedDates'];
+      if (rawPausedDates is! List) {
+        return const BackupDecodeError(
+          BackupDecodeFailure(
+            BackupDecodeFailureType.invalidSection,
+            'Missing or invalid pausedDates list',
+          ),
+        );
+      }
+      for (final item in rawPausedDates) {
+        if (item is! String || !_isValidDateKey(item)) {
+          return BackupDecodeError(
+            BackupDecodeFailure(
+              BackupDecodeFailureType.invalidSection,
+              'Invalid date in pausedDates: $item',
+            ),
+          );
+        }
+      }
+
+      // 4. Validate & parse reminderSettings
+      final rawReminder = data['reminderSettings'];
+      if (rawReminder is! Map) {
+        return const BackupDecodeError(
+          BackupDecodeFailure(
+            BackupDecodeFailureType.invalidSection,
+            'Missing or invalid reminderSettings object',
+          ),
+        );
+      }
+      final reminderMap = Map<String, dynamic>.from(rawReminder);
+      if (reminderMap['morningEnabled'] is! bool ||
+          reminderMap['nightEnabled'] is! bool ||
+          !_isValidReminderTime(reminderMap['morningTime']) ||
+          !_isValidReminderTime(reminderMap['nightTime'])) {
+        return const BackupDecodeError(
+          BackupDecodeFailure(
+            BackupDecodeFailureType.invalidSection,
+            'Invalid fields in reminderSettings',
+          ),
+        );
+      }
+      final rawPausedUntil = reminderMap['pausedUntil'];
+      if (rawPausedUntil != null &&
+          (rawPausedUntil is! String || !_isValidDateKey(rawPausedUntil))) {
+        return const BackupDecodeError(
+          BackupDecodeFailure(
+            BackupDecodeFailureType.invalidSection,
+            'Invalid pausedUntil date in reminderSettings',
+          ),
+        );
+      }
+      reminderMap['pausedDates'] = rawPausedDates;
+      final reminderSettings = ReminderSettings.fromJson(reminderMap);
+
+      // 5. Validate themeMode
+      final rawThemeMode = data['themeMode'];
+      if (rawThemeMode is! String ||
+          !validBackupThemeModes.contains(rawThemeMode)) {
+        return const BackupDecodeError(
+          BackupDecodeFailure(
+            BackupDecodeFailureType.invalidSection,
+            'Missing or invalid themeMode',
+          ),
+        );
+      }
+
+      return BackupDecodeSuccess(
+        BackupData(
+          schemaVersion: rawVersion,
+          exportedAt: exportedAt,
+          appVersion: rawAppVersion,
+          products: products,
+          dailyLogs: dailyLogs,
+          reminderSettings: reminderSettings,
+          themeMode: rawThemeMode,
+        ),
+      );
+    } catch (e) {
+      return BackupDecodeError(
+        BackupDecodeFailure(
+          BackupDecodeFailureType.notJson,
+          'Unexpected decode error: $e',
+        ),
+      );
+    }
+  }
+
+  static BackupDecodeFailure? _validateProductJson(dynamic raw, int index) {
+    if (raw is! Map) {
+      return BackupDecodeFailure(
+        BackupDecodeFailureType.invalidProduct,
+        'Product at index $index is not an object',
+      );
+    }
+    final map = Map<String, dynamic>.from(raw);
+    if (map['id'] is! int) {
+      return BackupDecodeFailure(
+        BackupDecodeFailureType.invalidProduct,
+        'Product at index $index has missing or non-int id',
+      );
+    }
+    final name = map['name'];
+    if (name is! String || name.trim().isEmpty) {
+      return BackupDecodeFailure(
+        BackupDecodeFailureType.invalidProduct,
+        'Product at index $index has missing or empty name',
+      );
+    }
+    final type = map['type'];
+    if (type is! String || !_validProductTypes.contains(type)) {
+      return BackupDecodeFailure(
+        BackupDecodeFailureType.invalidProduct,
+        'Product at index $index has invalid type: $type',
+      );
+    }
+    final useTime = map['useTime'];
+    if (useTime is! String || !_validUseTimes.contains(useTime)) {
+      return BackupDecodeFailure(
+        BackupDecodeFailureType.invalidProduct,
+        'Product at index $index has invalid useTime: $useTime',
+      );
+    }
+    final actives = map['actives'];
+    if (actives is! List) {
+      return BackupDecodeFailure(
+        BackupDecodeFailureType.invalidProduct,
+        'Product at index $index has missing or non-list actives',
+      );
+    }
+    for (final active in actives) {
+      if (active is! String || ActiveIngredient.tryFromJson(active) == null) {
+        return BackupDecodeFailure(
+          BackupDecodeFailureType.invalidProduct,
+          'Product at index $index has unknown active: $active',
+        );
+      }
+    }
+    final openedDate = map['openedDate'];
+    if (openedDate != null && openedDate is! int) {
+      return BackupDecodeFailure(
+        BackupDecodeFailureType.invalidProduct,
+        'Product at index $index has invalid openedDate',
+      );
+    }
+    final expiryDate = map['expiryDate'];
+    if (expiryDate != null && expiryDate is! int) {
+      return BackupDecodeFailure(
+        BackupDecodeFailureType.invalidProduct,
+        'Product at index $index has invalid expiryDate',
+      );
+    }
+    final expiryReminder = map['expiryReminder'];
+    if (expiryReminder != null &&
+        (expiryReminder is! String ||
+            ExpiryReminder.tryFromJson(expiryReminder) == null)) {
+      return BackupDecodeFailure(
+        BackupDecodeFailureType.invalidProduct,
+        'Product at index $index has invalid expiryReminder: $expiryReminder',
+      );
+    }
+    return null;
+  }
+
+  static bool _isValidDateKey(String value) {
+    if (!_dateKeyPattern.hasMatch(value)) return false;
+    final parts = value.split('-');
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final d = int.tryParse(parts[2]);
+    if (y == null || m == null || d == null) return false;
+    final dt = DateTime(y, m, d);
+    return dt.year == y && dt.month == m && dt.day == d;
+  }
+
+  static bool _isIntList(dynamic raw) {
+    if (raw is! List) return false;
+    for (final item in raw) {
+      if (item is! int) return false;
+    }
+    return true;
+  }
+
+  static bool _isValidReminderTime(dynamic raw) {
+    if (raw is! Map) return false;
+    final h = raw['hour'];
+    final m = raw['minute'];
+    return h is int && m is int && h >= 0 && h <= 23 && m >= 0 && m <= 59;
+  }
+}

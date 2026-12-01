@@ -12,6 +12,8 @@ final skinCareProductProvider =
   return ProductNotifier(sessionManager, notificationService);
 });
 
+const String productsStorageKey = 'am_pm_products_list';
+
 class ProductNotifier extends StateNotifier<List<SkinCareProduct>> {
   final SessionManager _sessionManager;
   final LocalNotificationService _notificationService;
@@ -20,12 +22,10 @@ class ProductNotifier extends StateNotifier<List<SkinCareProduct>> {
     _initializeState();
   }
 
-  final String _listKey = 'am_pm_products_list';
-
   Future<void> _initializeState() async {
     bool needsMigration = false;
     final cachedProducts = _sessionManager.getObjectList<SkinCareProduct>(
-      _listKey,
+      productsStorageKey,
       (json) {
         if (json['id'] is! int) {
           needsMigration = true;
@@ -53,10 +53,16 @@ class ProductNotifier extends StateNotifier<List<SkinCareProduct>> {
 
   Future<void> _persistState() async {
     await _sessionManager.storeObjectList<SkinCareProduct>(
-      _listKey,
+      productsStorageKey,
       state,
       (obj) => obj.toJson(),
     );
+  }
+
+  Future<void> rescheduleExpiryNotifications() async {
+    for (final product in state) {
+      await _scheduleNotification(product);
+    }
   }
 
   Future<void> addProduct(SkinCareProduct product) async {

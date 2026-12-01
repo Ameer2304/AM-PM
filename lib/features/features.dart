@@ -1,3 +1,4 @@
+export 'backup/backup.dart';
 export 'daily_log/presentation/daily_log_view.dart';
 export 'nav_bar/nav_bar.dart';
 export 'reminders/reminders.dart';
