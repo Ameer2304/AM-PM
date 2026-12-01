@@ -3,17 +3,17 @@
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
 - **Last updated:** 2026-12-01
-- **Current version:** `1.1.0` (`1.1.0+3`)
-- **Current focus:** Backup & restore shipped in `1.1.0`; next up is the home screen widget (`AMPM-001`).
+- **Current version:** `1.1.1` (`1.1.1+4`)
+- **Current focus:** Reliable reminders shipped in `1.1.1`; next up is the home screen widget (`AMPM-001`).
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 30 |
+| Done | 33 |
 | In progress | 0 |
 | Next up | 3 |
-| Backlog | 40 |
+| Backlog | 37 |
 | Not planned | 3 |
 
 ## In progress
@@ -34,12 +34,9 @@ Nothing in progress.
 
 | ID | Priority | Item | Notes |
 |---|---|---|---|
-| `AMPM-027` | High | Request `POST_NOTIFICATIONS` when saving an expiry reminder and after restoring a backup | Currently requested only when toggling Morning/Night in Settings; expiry and restored alarms on Android 13+/14+ can be silently blocked. |
-| `AMPM-028` | High | Re-arm weekly routine alarms after a reminder pause ends | Paused routine reminders use one-shot alarms and stop for good if the app is not opened after `pausedUntil`. |
 | `AMPM-029` | High | Surface Hive write failures and make backup restore atomic | Hive write errors are currently logged and swallowed; snapshot before `applyBackup` and roll back on failure. |
 | `AMPM-030` | High | Validate product IDs in `BackupCodec` | Enforce positive, 31-bit, unique IDs that do not collide with routine reminder IDs (`2147483002..2147483015`). |
 | `AMPM-031` | High | Fail Gradle release build clearly when `android/key.properties` is missing | `android/app/build.gradle` currently skips `signingConfigs.release` silently instead of failing fast with a clear message. |
-| `AMPM-032` | Medium | Schedule expiry reminders at a daytime hour instead of `00:00` | Avoid midnight delivery during sleep/DND hours. |
 | `AMPM-033` | Medium | Allow accessibility text scaling (remove `0.85..0.99` `textScaler` clamp) | Remove the `textScaler` clamp in `lib/app/am_pm_app.dart` (related to `AMPM-011`). |
 | `AMPM-034` | Low | Refresh `docs/screenshots/settings.png` so it shows the Backup section | Current screenshot predates the `1.1.0` Backup UI. |
 | `AMPM-035` | Low | Remove dead code, unused dependency/assets, and old APKs in `dist/` | Remove `lib/cores/shared/app_bar.dart`, unused helpers in `app_router.dart`, unused `Button` constructors, unused `AmPmTheme.theme` getter, `cupertino_icons`, unused Poppins weights (see `AMPM-026`), and old APKs in `dist/`. |
@@ -104,6 +101,12 @@ Nothing in progress.
 | AI detection of skin conditions from photos | Out of scope; accuracy and safety cannot be guaranteed. |
 
 ## Done
+
+### 1.1.1 (`1.1.1+4`)
+
+- `AMPM-027`: Requested `POST_NOTIFICATIONS` when saving an expiry reminder and after restoring a backup with reminders enabled, skipping the prompt when already granted and warning if denied (`70c2552`, 2026-12-01)
+- `AMPM-028`: Re-armed weekly routine alarms after a reminder pause ends by scheduling delayed weekly alarms so reminders resume automatically without opening the app (`70c2552`, 2026-12-01)
+- `AMPM-032`: Scheduled expiry reminders at `09:00` local time instead of `00:00` with unit tests and bumped version to `1.1.1+4` (`70c2552`, 2026-12-01)
 
 ### 1.1.0 (`1.1.0+3`)
 
@@ -170,9 +173,10 @@ Nothing in progress.
 
 ## Release status
 
-- **Current version:** `1.1.0` (`1.1.0+3`)
+- **Current version:** `1.1.1` (`1.1.1+4`)
 - **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.1.0-arm64.apk` — **install this on your arm64 phone**
+  - `dist/AM-PM-1.1.1-arm64.apk` — **install this on your arm64 phone**
+  - `dist/AM-PM-1.1.0-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.0.1-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.0.1-x86_64.apk` — old emulator build (delete by hand)
   - `dist/AM-PM-1.0.0.apk` — old release (delete by hand)
@@ -180,7 +184,7 @@ Nothing in progress.
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.1.0-arm64.apk
+  adb install -r dist\AM-PM-1.1.1-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 

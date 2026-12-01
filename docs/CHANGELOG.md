@@ -2,6 +2,13 @@
 
 All notable changes to AM/PM are documented below, derived from the repository git history.
 
+## 1.1.1 (`1.1.1+4`) — 2026-12-01
+
+- Requested Android notification permission (`POST_NOTIFICATIONS`) when saving a product with an expiry reminder and after restoring a backup with reminders enabled, skipping the prompt when already granted and showing a warning toast/snackbar if denied (`70c2552`).
+- Kept paused routine reminders repeating weekly after `pausedUntil` using Android `ScheduledNotificationRepeatFrequency.Weekly` so reminders resume automatically without opening the app while staying silent during the pause (`70c2552`).
+- Scheduled product expiry reminders at `09:00` local time instead of `00:00`, skipping past reminder times, via pure `LocalNotificationService.computeExpiryFireTime` (`70c2552`).
+- Added unit tests for paused first-fire dates and expiry reminder fire times (`test/features/reminders/domain/reminder_message_builder_test.dart`, `test/cores/utils/notification_service_test.dart`) and bumped version to `1.1.1+4` (`70c2552`).
+
 ## 1.1.0 (`1.1.0+3`) — 2026-12-01
 
 - Untracked local agent files (`.agents/` and `AGENTS.md`) while keeping them on disk (`a5e886f`).
