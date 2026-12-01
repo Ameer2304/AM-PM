@@ -115,8 +115,9 @@ class BackupService {
 
   /// Replaces all persisted app data with an already-validated [backup],
   /// refreshes all Riverpod providers, and reschedules expiry and routine
-  /// notifications.
-  Future<void> applyBackup(BackupData backup) async {
+  /// notifications. Returns `false` only if restored data has reminders enabled
+  /// and notification permission was not granted.
+  Future<bool> applyBackup(BackupData backup) async {
     final sessionManager = _ref.read(sessionManagerProvider);
     final notificationService = _ref.read(notificationServiceProvider);
 
@@ -161,5 +162,13 @@ class BackupService {
           settings: _ref.read(reminderSettingsProvider),
           plan: _ref.read(routinePlanProvider),
         );
+
+    final hasReminders = backup.reminderSettings.morningEnabled ||
+        backup.reminderSettings.nightEnabled ||
+        backup.products.any(
+          (p) => p.expiryDate != null && p.expiryReminder != null,
+        );
+    if (!hasReminders) return true;
+    return notificationService.requestNotificationPermission();
   }
 }

@@ -61,6 +61,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   ExpiryReminder? _expiryReminder;
 
   String? _productNameError;
+  bool _isSaving = false;
 
   bool get _isEditing => widget.product != null;
 
@@ -92,41 +93,59 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
     return isValid;
   }
 
-  void _onSave() {
-    if (!_validateProductName(_controller.text)) {
+  Future<void> _onSave() async {
+    if (_isSaving || !_validateProductName(_controller.text)) {
       return;
     }
+    _isSaving = true;
 
-    final notifier = ref.read(skinCareProductProvider.notifier);
-    final trimmedName = _controller.text.trim();
-    final reminder = _expiryDate != null ? _expiryReminder : null;
+    try {
+      final notifier = ref.read(skinCareProductProvider.notifier);
+      final trimmedName = _controller.text.trim();
+      final reminder = _expiryDate != null ? _expiryReminder : null;
 
-    if (_isEditing) {
-      final updated = SkinCareProduct(
-        id: widget.product!.id,
-        name: trimmedName,
-        type: _selectedType,
-        useTime: _selectedUseTime,
-        actives: _selectedActives,
-        openedDate: _openedDate,
-        expiryDate: _expiryDate,
-        expiryReminder: reminder,
-      );
-      notifier.updateProduct(updated);
-    } else {
-      final created = SkinCareProduct(
-        name: trimmedName,
-        type: _selectedType,
-        useTime: _selectedUseTime,
-        actives: _selectedActives,
-        openedDate: _openedDate,
-        expiryDate: _expiryDate,
-        expiryReminder: reminder,
-      );
-      notifier.addProduct(created);
+      bool notificationsAllowed = true;
+      if (reminder != null) {
+        notificationsAllowed = await ref
+            .read(notificationServiceProvider)
+            .requestNotificationPermission();
+      }
+
+      if (_isEditing) {
+        final updated = SkinCareProduct(
+          id: widget.product!.id,
+          name: trimmedName,
+          type: _selectedType,
+          useTime: _selectedUseTime,
+          actives: _selectedActives,
+          openedDate: _openedDate,
+          expiryDate: _expiryDate,
+          expiryReminder: reminder,
+        );
+        await notifier.updateProduct(updated);
+      } else {
+        final created = SkinCareProduct(
+          name: trimmedName,
+          type: _selectedType,
+          useTime: _selectedUseTime,
+          actives: _selectedActives,
+          openedDate: _openedDate,
+          expiryDate: _expiryDate,
+          expiryReminder: reminder,
+        );
+        await notifier.addProduct(created);
+      }
+
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      if (!notificationsAllowed) {
+        Toast.showWarningToast(
+          message: 'Reminders will not appear until notifications are allowed.',
+        );
+      }
+    } finally {
+      _isSaving = false;
     }
-
-    Navigator.of(context).pop();
   }
 
   @override

@@ -145,50 +145,145 @@ void main() {
   });
 
   group('RoutineReminderService.nextInstanceOfWeekdayAndTime', () {
-    test('pushes first fire on or after notBeforeDate for 1-day and 7-day pauses', () {
-      final location = tz.getLocation('Asia/Kuala_Lumpur');
-      // Saturday 2026-11-28 07:00
-      final now = tz.TZDateTime(location, 2026, 11, 28, 7, 0);
+    late tz.Location location;
+    // Saturday 2026-11-28 08:00 (after 07:30 morning, before 21:30 night)
+    late tz.TZDateTime now;
 
-      // Pause 1 day -> resume Sunday 2026-11-29
-      final resume1 = DateTime(2026, 11, 29);
-      final satAfter1Day = RoutineReminderService.nextInstanceOfWeekdayAndTime(
-        weekday: DateTime.saturday,
-        hour: 7,
-        minute: 30,
-        now: now,
-        notBeforeDate: resume1,
-      );
-      expect(satAfter1Day, tz.TZDateTime(location, 2026, 12, 5, 7, 30));
+    setUp(() {
+      location = tz.getLocation('Asia/Kuala_Lumpur');
+      now = tz.TZDateTime(location, 2026, 11, 28, 8, 0);
+    });
 
-      final sunAfter1Day = RoutineReminderService.nextInstanceOfWeekdayAndTime(
-        weekday: DateTime.sunday,
-        hour: 7,
-        minute: 30,
-        now: now,
-        notBeforeDate: resume1,
-      );
-      expect(sunAfter1Day, tz.TZDateTime(location, 2026, 11, 29, 7, 30));
+    test('pause ending today fires future slots today and past slots next week', () {
+      final pauseEndsToday = DateTime(2026, 11, 28);
 
-      // Pause 7 days -> resume Saturday 2026-12-05
-      final resume7 = DateTime(2026, 12, 5);
-      final satAfter7Days = RoutineReminderService.nextInstanceOfWeekdayAndTime(
-        weekday: DateTime.saturday,
-        hour: 7,
-        minute: 30,
-        now: now,
-        notBeforeDate: resume7,
+      // Morning 07:30 already passed at 08:00 -> next Saturday
+      expect(
+        RoutineReminderService.nextInstanceOfWeekdayAndTime(
+          weekday: DateTime.saturday,
+          hour: 7,
+          minute: 30,
+          now: now,
+          notBeforeDate: pauseEndsToday,
+        ),
+        tz.TZDateTime(location, 2026, 12, 5, 7, 30),
       );
-      expect(satAfter7Days, tz.TZDateTime(location, 2026, 12, 5, 7, 30));
 
-      final monAfter7Days = RoutineReminderService.nextInstanceOfWeekdayAndTime(
-        weekday: DateTime.monday,
-        hour: 7,
-        minute: 30,
-        now: now,
-        notBeforeDate: resume7,
+      // Night 21:30 still ahead today -> fires tonight
+      expect(
+        RoutineReminderService.nextInstanceOfWeekdayAndTime(
+          weekday: DateTime.saturday,
+          hour: 21,
+          minute: 30,
+          now: now,
+          notBeforeDate: pauseEndsToday,
+        ),
+        tz.TZDateTime(location, 2026, 11, 28, 21, 30),
       );
-      expect(monAfter7Days, tz.TZDateTime(location, 2026, 12, 7, 7, 30));
+
+      // Sunday morning -> tomorrow
+      expect(
+        RoutineReminderService.nextInstanceOfWeekdayAndTime(
+          weekday: DateTime.sunday,
+          hour: 7,
+          minute: 30,
+          now: now,
+          notBeforeDate: pauseEndsToday,
+        ),
+        tz.TZDateTime(location, 2026, 11, 29, 7, 30),
+      );
+    });
+
+    test('pause ending tomorrow skips today and covers every weekday and slot', () {
+      final pauseEndsTomorrow = DateTime(2026, 11, 29);
+      final floor = tz.TZDateTime(location, 2026, 11, 29);
+      final ceiling = tz.TZDateTime(location, 2026, 12, 6);
+
+      for (var weekday = 1; weekday <= 7; weekday++) {
+        for (final (hour, minute) in const [(7, 30), (21, 30)]) {
+          final fire = RoutineReminderService.nextInstanceOfWeekdayAndTime(
+            weekday: weekday,
+            hour: hour,
+            minute: minute,
+            now: now,
+            notBeforeDate: pauseEndsTomorrow,
+          );
+          expect(fire.weekday, weekday);
+          expect(fire.hour, hour);
+          expect(fire.minute, minute);
+          expect(fire.isBefore(floor), isFalse);
+          expect(fire.isBefore(ceiling), isTrue);
+          expect(fire.isAfter(now), isTrue);
+        }
+      }
+
+      // Today's Saturday night slot must NOT fire today during the pause
+      expect(
+        RoutineReminderService.nextInstanceOfWeekdayAndTime(
+          weekday: DateTime.saturday,
+          hour: 21,
+          minute: 30,
+          now: now,
+          notBeforeDate: pauseEndsTomorrow,
+        ),
+        tz.TZDateTime(location, 2026, 12, 5, 21, 30),
+      );
+      expect(
+        RoutineReminderService.nextInstanceOfWeekdayAndTime(
+          weekday: DateTime.sunday,
+          hour: 7,
+          minute: 30,
+          now: now,
+          notBeforeDate: pauseEndsTomorrow,
+        ),
+        tz.TZDateTime(location, 2026, 11, 29, 7, 30),
+      );
+    });
+
+    test('pause ending in 10 days schedules every weekday and slot in the first post-pause week', () {
+      // Saturday 2026-11-28 + 10 days = Tuesday 2026-12-08
+      final pauseEndsIn10Days = DateTime(2026, 12, 8);
+      final floor = tz.TZDateTime(location, 2026, 12, 8);
+      final ceiling = tz.TZDateTime(location, 2026, 12, 15);
+
+      for (var weekday = 1; weekday <= 7; weekday++) {
+        for (final (hour, minute) in const [(7, 30), (21, 30)]) {
+          final fire = RoutineReminderService.nextInstanceOfWeekdayAndTime(
+            weekday: weekday,
+            hour: hour,
+            minute: minute,
+            now: now,
+            notBeforeDate: pauseEndsIn10Days,
+          );
+          expect(fire.weekday, weekday);
+          expect(fire.hour, hour);
+          expect(fire.minute, minute);
+          expect(fire.isBefore(floor), isFalse);
+          expect(fire.isBefore(ceiling), isTrue);
+        }
+      }
+
+      // Tuesday (resume day) fires on 2026-12-08; Monday (day before) fires on 2026-12-14
+      expect(
+        RoutineReminderService.nextInstanceOfWeekdayAndTime(
+          weekday: DateTime.tuesday,
+          hour: 7,
+          minute: 30,
+          now: now,
+          notBeforeDate: pauseEndsIn10Days,
+        ),
+        tz.TZDateTime(location, 2026, 12, 8, 7, 30),
+      );
+      expect(
+        RoutineReminderService.nextInstanceOfWeekdayAndTime(
+          weekday: DateTime.monday,
+          hour: 21,
+          minute: 30,
+          now: now,
+          notBeforeDate: pauseEndsIn10Days,
+        ),
+        tz.TZDateTime(location, 2026, 12, 14, 21, 30),
+      );
     });
   });
 }

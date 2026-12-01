@@ -126,11 +126,8 @@ class RoutineReminderService {
               now: now,
               notBeforeDate: notBeforeDate,
             );
-            // flutter_local_notifications anchors matchDateTimeComponents to
-            // "now", ignoring future dates pushed past the current week.
-            // Use repeating weekly when the date matches the normal next fire,
-            // and exact scheduledDate when delayed by a pause.
-            final canRepeatWeekly = scheduledDate == normalDate;
+            // Keep weekly repetition even when delayed by a pause so alarms
+            // resume automatically after pausedUntil without opening the app.
             await _notificationService.scheduleWeeklyRoutineReminder(
               id: ReminderMessageBuilder.notificationId(
                 weekday: weekday,
@@ -141,7 +138,8 @@ class RoutineReminderService {
               scheduledDate: scheduledDate,
               scheduleMode: scheduleMode,
               payload: LocalNotificationService.payloadRoutineMorning,
-              repeatWeekly: canRepeatWeekly,
+              repeatWeekly: true,
+              delayFirstFire: scheduledDate != normalDate,
             );
           }
         }
@@ -165,7 +163,6 @@ class RoutineReminderService {
               now: now,
               notBeforeDate: notBeforeDate,
             );
-            final canRepeatWeekly = scheduledDate == normalDate;
             await _notificationService.scheduleWeeklyRoutineReminder(
               id: ReminderMessageBuilder.notificationId(
                 weekday: weekday,
@@ -176,7 +173,8 @@ class RoutineReminderService {
               scheduledDate: scheduledDate,
               scheduleMode: scheduleMode,
               payload: LocalNotificationService.payloadRoutineNight,
-              repeatWeekly: canRepeatWeekly,
+              repeatWeekly: true,
+              delayFirstFire: scheduledDate != normalDate,
             );
           }
         }

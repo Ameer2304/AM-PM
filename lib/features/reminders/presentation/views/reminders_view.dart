@@ -71,8 +71,13 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
         case BackupDecodeSuccess(:final data):
           final confirmed = await _confirmRestore(data);
           if (confirmed != true || !mounted) return;
-          await ref.read(backupServiceProvider).applyBackup(data);
-          _showSnackBar('Backup restored');
+          final notificationsAllowed =
+              await ref.read(backupServiceProvider).applyBackup(data);
+          _showSnackBar(
+            notificationsAllowed
+                ? 'Backup restored'
+                : 'Backup restored. Reminders will not appear until notifications are allowed.',
+          );
       }
     } catch (e) {
       AppLogger.logError('Restore backup failed: $e', tag: 'Backup');
