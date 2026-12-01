@@ -41,15 +41,14 @@ Output APKs:
 
 ```text
 build\app\outputs\flutter-apk\app-arm64-v8a-release.apk   # For arm64 phones (e.g. Galaxy S26 Ultra)
-build\app\outputs\flutter-apk\app-x86_64-release.apk      # For x86_64 Android emulators
+build\app\outputs\flutter-apk\app-x86_64-release.apk      # For x86_64 Android emulators (not kept in dist/ unless needed)
 ```
 
-Copy to `dist/` (git-ignored):
+Copy the arm64 APK to `dist/` (git-ignored). The `x86_64` build is for emulator testing, is produced by `flutter build apk --release --split-per-abi`, and is not kept in `dist/` unless needed:
 
 ```powershell
 New-Item -ItemType Directory -Force -Path dist | Out-Null
 Copy-Item build\app\outputs\flutter-apk\app-arm64-v8a-release.apk dist\AM-PM-1.1.0-arm64.apk
-Copy-Item build\app\outputs\flutter-apk\app-x86_64-release.apk dist\AM-PM-1.1.0-x86_64.apk
 ```
 
 ## Verify Signature
@@ -68,8 +67,8 @@ Install or upgrade over an existing release build signed with the same key (pres
 # Arm64 phone
 adb install -r dist\AM-PM-1.1.0-arm64.apk
 
-# x86_64 emulator
-adb install -r dist\AM-PM-1.1.0-x86_64.apk
+# x86_64 emulator (straight from build output; not kept in dist/ unless needed)
+adb install -r build\app\outputs\flutter-apk\app-x86_64-release.apk
 ```
 
 If switching from a debug build to a release build (different signing key), uninstall the debug app first:

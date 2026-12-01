@@ -6,8 +6,8 @@ Verified working toolchain for this repository:
 
 | Tool | Version in Use | Notes |
 |---|---|---|
-| **Flutter SDK** | `3.50.1` (`stable` channel) | Bundles Dart `3.14.0` (`pubspec.yaml` constraint: `>=3.5.0 <4.0.0`). |
-| **JDK** | OpenJDK **17** (`Temurin 17.0.21.1+2`) | Required by `android/app/build.gradle` (`JavaVersion.VERSION_17`) and Gradle. |
+| **Flutter SDK** | `3.50.1` (`stable` channel) | Bundles Dart `3.14.0` (`pubspec.yaml` constraint: `>=3.5.0 <4.0.0`); as last verified 2026-12-01. |
+| **JDK** | OpenJDK **17** (`Temurin 17.0.21.1+2`) | Required by `android/app/build.gradle` (`JavaVersion.VERSION_17`) and Gradle; as last verified 2026-12-01. |
 | **Android Gradle Plugin** | `9.3.1` | Configured in `android/settings.gradle` with built-in Kotlin & new DSL. |
 | **Gradle Wrapper** | `9.5.0` | Configured in `android/gradle/wrapper/gradle-wrapper.properties`. |
 | **Android SDK** | Platform Tools + Build Tools `36.1.0` | `compileSdk`, `minSdk`, `targetSdk`, and `ndkVersion` come from Flutter's Gradle plugin. |
@@ -37,7 +37,7 @@ flutter pub get
 # Static analysis (expect 0 errors, 0 warnings, 1 known material_ui info)
 flutter analyze
 
-# Unit tests (routine engine, streak calculator, reminder messages/scheduling)
+# Unit tests (routine engine, streak calculator, reminder messages/scheduling, backup_codec_test.dart)
 flutter test
 
 # Run on connected Android device or emulator

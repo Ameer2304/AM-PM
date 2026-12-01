@@ -10,10 +10,11 @@ Offline, Android-only personal skincare routine app that turns your product shel
 
 | Status | Count |
 |---|---:|
-| Done | 27 |
+| Done | 30 |
 | In progress | 0 |
 | Next up | 3 |
-| Backlog | 23 |
+| Backlog | 40 |
+| Not planned | 3 |
 
 ## In progress
 
@@ -29,6 +30,21 @@ Nothing in progress.
 
 ## Backlog
 
+### Bugs and reliability
+
+| ID | Priority | Item | Notes |
+|---|---|---|---|
+| `AMPM-027` | High | Request `POST_NOTIFICATIONS` when saving an expiry reminder and after restoring a backup | Currently requested only when toggling Morning/Night in Settings; expiry and restored alarms on Android 13+/14+ can be silently blocked. |
+| `AMPM-028` | High | Re-arm weekly routine alarms after a reminder pause ends | Paused routine reminders use one-shot alarms and stop for good if the app is not opened after `pausedUntil`. |
+| `AMPM-029` | High | Surface Hive write failures and make backup restore atomic | Hive write errors are currently logged and swallowed; snapshot before `applyBackup` and roll back on failure. |
+| `AMPM-030` | High | Validate product IDs in `BackupCodec` | Enforce positive, 31-bit, unique IDs that do not collide with routine reminder IDs (`2147483002..2147483015`). |
+| `AMPM-031` | High | Fail Gradle release build clearly when `android/key.properties` is missing | `android/app/build.gradle` currently skips `signingConfigs.release` silently instead of failing fast with a clear message. |
+| `AMPM-032` | Medium | Schedule expiry reminders at a daytime hour instead of `00:00` | Avoid midnight delivery during sleep/DND hours. |
+| `AMPM-033` | Medium | Allow accessibility text scaling (remove `0.85..0.99` `textScaler` clamp) | Remove the `textScaler` clamp in `lib/app/am_pm_app.dart` (related to `AMPM-011`). |
+| `AMPM-034` | Low | Refresh `docs/screenshots/settings.png` so it shows the Backup section | Current screenshot predates the `1.1.0` Backup UI. |
+| `AMPM-035` | Low | Remove dead code, unused dependency/assets, and old APKs in `dist/` | Remove `lib/cores/shared/app_bar.dart`, unused helpers in `app_router.dart`, unused `Button` constructors, unused `AmPmTheme.theme` getter, `cupertino_icons`, unused Poppins weights (see `AMPM-026`), and old APKs in `dist/`. |
+| `AMPM-036` | Low | Fix the `material.dart` deprecation analyzer `info` in `lib/cores/cores.dart` | Resolve when the replacement package (`material_ui`) is acceptable (see `AMPM-012`). |
+
 ### Medium
 
 | ID | Item | Notes |
@@ -42,6 +58,11 @@ Nothing in progress.
 | `AMPM-010` | Suggestions for gaps in the shelf | Surface actionable tips when essentials (e.g. moisturizer) are missing. |
 | `AMPM-011` | Malay language support and accessibility checks | Bahasa Melayu localization plus large-font scaling and TalkBack verification. |
 | `AMPM-012` | Dependency updates plus widget and integration tests | Keep packages current (including the `material_ui` analyzer notice) and expand test coverage beyond domain unit tests. |
+| `AMPM-037` | Experience level setting for default weekly retinol and AHA nights | Sets default weekly nights for retinol and AHA based on experience level. |
+| `AMPM-038` | Paste an ingredient list to auto-tick actives | Offline rule-based matching; no AI. |
+| `AMPM-039` | Optional step notes on Routine and Today | Switchable off in Settings. |
+| `AMPM-040` | Optional buffering setting for retinol nights | Configure retinol buffering guidance on retinol nights. |
+| `AMPM-041` | Offline ingredient guide screen | Reuses `docs/ROUTINE_RULES.md` wording. |
 
 ### High
 
@@ -52,6 +73,8 @@ Nothing in progress.
 | `AMPM-015` | Pair-by-pair conflict engine from a verified rules file | Data-driven compatibility matrix replacing hardcoded active rules. |
 | `AMPM-016` | Routine templates | Presets such as minimal 3-step, barrier repair, and scar-focused routines. |
 | `AMPM-017` | Product photos and an "empty product" counter | Attach local product images and track empties / repurchase history. |
+| `AMPM-042` | Camera ingredient label scan with on-device text recognition | Local on-device OCR for scanning ingredient labels offline. |
+| `AMPM-043` | Bundled offline product list for name autocomplete | Use an open dataset for offline autocomplete; check the license first. |
 
 ### XHigh
 
@@ -72,12 +95,23 @@ Nothing in progress.
 | `AMPM-025` | Motion and animation polish after the features settle | Respect Android's remove-animations setting and test on a real phone. |
 | `AMPM-026` | Remove the 5 declared but unused Poppins font weights | Drop `Thin`, `ExtraLight`, `Light`, `ExtraBold`, and `Black` from `pubspec.yaml` and `assets/fonts/Poppins/`. |
 
+## Not planned
+
+| Item | Reason |
+|---|---|
+| Create or edit Samsung Modes & Routines from the app | No public way for an app to create routines was found; the home screen widget and the app's own notifications cover this need. |
+| Warnings for shellfish-derived skincare ingredients | Declined by the owner. |
+| AI detection of skin conditions from photos | Out of scope; accuracy and safety cannot be guaranteed. |
+
 ## Done
 
 ### 1.1.0 (`1.1.0+3`)
 
-- Offline JSON backup export and restore with `BackupCodec` (`schemaVersion: 1`), validation, tests, and `docs/BACKUP_FORMAT.md` (`ad2d6b2`, 2026-12-01)
-- Ponytail agent instructions (`AGENTS.md`) and lean project skills (`55566c4`, 2026-11-28)
+- Untracked local agent files (`.agents/` and `AGENTS.md`) while keeping them on disk (`a5e886f`, 2026-12-01)
+- Added `.agents` and `AGENTS.md` to `.gitignore` (`c457394`, 2026-12-01)
+- Added project board (`BOARD.md`) (`5e0d3a6`, 2026-12-01)
+- Version bump to `1.1.0+3` and offline JSON backup export and restore with `BackupCodec` (`schemaVersion: 1`), validation, tests, and `docs/BACKUP_FORMAT.md` (`ad2d6b2`, 2026-12-01)
+- Ponytail agent instructions (`AGENTS.md`) and lean project skills (`55566c4`, 2026-11-28; untracked in `a5e886f`)
 - Project documentation (`README.md`, `docs/ARCHITECTURE.md`, `docs/ROUTINE_RULES.md`, `docs/DEVELOPMENT.md`, `docs/CHANGELOG.md`), emulator screenshots, and Dart doc comments (`c50553e`, 2026-11-28)
 - Repository directory cleanup, `docs/reports/CLEANUP_REPORT.md`, and mirrored `test/` layout (`afbe3d3`, 2026-11-28)
 
@@ -132,6 +166,7 @@ Nothing in progress.
 | 2026-11-28 | Distribute as a sideloaded APK, no Play Store account | Personal app; avoids Play Console fees, review delays, and store compliance overhead. |
 | 2026-11-28 | Third-party AI-agent skill packs were tried and removed | They added 36 skills and a rules file, which cost too much agent quota and review effort; replaced with minimal local Ponytail rules (`55566c4`). |
 | 2026-12-01 | Visual design direction is still undecided | Deferring visual overhaul (`AMPM-024`) until core features stabilize avoids redoing UI work. |
+| 2026-12-01 | Ponytail skills and `AGENTS.md` are kept on disk for local use, gitignored and untracked. Other skills are installed only when the owner asks, one at a time. | Keeps repo history free of local agent tooling while preserving the local workflow and avoiding skill bloat. |
 
 ## Release status
 

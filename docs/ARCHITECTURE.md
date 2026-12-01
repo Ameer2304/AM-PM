@@ -13,7 +13,7 @@ lib/
 ├── cores/
 │   ├── cores.dart                     # Central barrel exporting Flutter Material + constants/navigator/shared/utils/app
 │   ├── constants/                     # Palette, typography sizes/weights, asset paths, ThemeModeNotifier & AmPmTheme
-│   ├── navigator/                     # Global navigatorKey, helper functions, RouteGenerator ('/', '/nav_bar', 'scan_product')
+│   ├── navigator/                     # Global navigatorKey, helper functions, RouteGenerator ('/', '/nav_bar', '/track_product')
 │   ├── shared/                        # Reusable UI widgets (BaseScaffold, TextWidget, Button, HintTipCard, dropdowns, etc.)
 │   └── utils/                         # Setup, SessionManager (Hive), LocalNotificationService, AppLogger, Sizer, Toast
 └── features/

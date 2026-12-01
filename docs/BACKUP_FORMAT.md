@@ -52,13 +52,13 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 | `app` | `String` | Yes | Must be `"am_pm"`. |
 | `schemaVersion` | `int` | Yes | Format version. Supported value: `1`. |
 | `exportedAt` | `String` | Yes | ISO-8601 timestamp when the backup was generated. |
-| `appVersion` | `String` | Yes | App version from `pubspec.yaml` (e.g. `"1.1.0+3"`). |
+| `appVersion` | `String` | Yes | Constant (`backupAppVersion`) in `backup_codec.dart`, updated at each release (not read from `pubspec.yaml`; e.g. `"1.1.0+3"`). |
 | `data` | `Object` | Yes | Container for all five persisted data sections. |
 
 ### `data` Sections
 
 1. **`products`** (`Array<Object>`): Every product on the shelf serialized via `SkinCareProduct.toJson()`:
-   - `id` (`int`, required): Positive 31-bit product ID used for persistence and expiry notification IDs.
+   - `id` (`int`, required): Positive 31-bit product ID used for persistence and expiry notification IDs. Not yet enforced by the importer; tracked on the board.
    - `name` (`String`, required, non-empty).
    - `type` (`String`, required): One of `cleanser`, `toner`, `serum`, `treatment`, `moisturizer`, `sunscreen`, `mask`.
    - `useTime` (`String`, required): One of `am`, `pm`, `both`.
