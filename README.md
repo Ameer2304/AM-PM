@@ -28,6 +28,7 @@ flutter run
 
 ## Documentation
 
+- [Project Board](BOARD.md) — current status, next up, backlog, done history, decisions log, and release status.
 - [Architecture](docs/ARCHITECTURE.md) — `lib/` layout, Riverpod graph, Hive keys, data models, notification IDs, and startup/tap routing.
 - [Backup Format](docs/BACKUP_FORMAT.md) — offline JSON backup schema (`schemaVersion: 1`), validation rules, and restore ordering.
 - [Routine Rules](docs/ROUTINE_RULES.md) — plain-language specification of `RoutineEngine`, warnings, and sample 7-day plan.

@@ -87,3 +87,7 @@ This repository uses short, lowercase, imperative commit messages—one focused 
 - `fix root route for notification tap`
 - `organize project files`
 - `docs: project documentation`
+
+## 6. Project Board
+
+Track planned work, decisions, and releases in [BOARD.md](../BOARD.md) — update the board after each finished feature.

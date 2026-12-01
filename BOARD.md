@@ -1,0 +1,157 @@
+# AM/PM
+
+Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
+
+- **Last updated:** 2026-12-01
+- **Current version:** `1.1.0` (`1.1.0+3`)
+- **Current focus:** Backup & restore shipped in `1.1.0`; next up is the home screen widget (`AMPM-001`).
+
+## Status at a glance
+
+| Status | Count |
+|---|---:|
+| Done | 27 |
+| In progress | 0 |
+| Next up | 3 |
+| Backlog | 23 |
+
+## In progress
+
+Nothing in progress.
+
+## Next up
+
+| ID | Item | Notes |
+|---|---|---|
+| `AMPM-001` | Home screen widget with one-tap check-off | Glance/Android widget backed by today's routine & `am_pm_daily_logs`. |
+| `AMPM-002` | History screen (calendar of completed days and best streak) | Visual calendar over `am_pm_daily_logs` plus longest-streak stat. |
+| `AMPM-003` | Set retinol/AHA/mask nights per week from the app | Expose existing `RoutineConfig` frequency knobs in Settings and persist in Hive. |
+
+## Backlog
+
+### Medium
+
+| ID | Item | Notes |
+|---|---|---|
+| `AMPM-004` | Skip tonight or swap tonight's active for one day | Single-day override without editing the weekly schedule. |
+| `AMPM-005` | Irritation mode (pause retinol and AHA for N days, then resume) | Keep gentle steps running while strong actives rest. |
+| `AMPM-006` | Reminder snooze and a "Done" button on the notification | Notification actions so routine steps can be snoozed or marked done from the shade. |
+| `AMPM-007` | Retinol ramp-up (start 1 night a week and raise gradually) | Schedule progression for users starting retinol. |
+| `AMPM-008` | Opened date plus period-after-opening (PAO) for automatic expiry | Compute expiry date automatically from `openedDate` + PAO months (e.g. `6M`, `12M`). |
+| `AMPM-009` | More actives with block/caution/tip levels per rule | Add azelaic acid, vitamin C, BHA, benzoyl peroxide, and tranexamic acid. |
+| `AMPM-010` | Suggestions for gaps in the shelf | Surface actionable tips when essentials (e.g. moisturizer) are missing. |
+| `AMPM-011` | Malay language support and accessibility checks | Bahasa Melayu localization plus large-font scaling and TalkBack verification. |
+| `AMPM-012` | Dependency updates plus widget and integration tests | Keep packages current (including the `material_ui` analyzer notice) and expand test coverage beyond domain unit tests. |
+
+### High
+
+| ID | Item | Notes |
+|---|---|---|
+| `AMPM-013` | Skin diary with weekly photos and notes | Local-only photo timeline and notes stored on device. |
+| `AMPM-014` | Replace Hive JSON strings with a typed database (Drift) | Schema-typed local SQLite with a safe one-time migration from `am_pm_local_cache`. |
+| `AMPM-015` | Pair-by-pair conflict engine from a verified rules file | Data-driven compatibility matrix replacing hardcoded active rules. |
+| `AMPM-016` | Routine templates | Presets such as minimal 3-step, barrier repair, and scar-focused routines. |
+| `AMPM-017` | Product photos and an "empty product" counter | Attach local product images and track empties / repurchase history. |
+
+### XHigh
+
+| ID | Item | Notes |
+|---|---|---|
+| `AMPM-018` | Gemini-assisted features (ingredient-label scan, plain-language explanations) | Needs API key handling or a small proxy, plus rule-engine validation of any output. |
+| `AMPM-019` | Online product and ingredient lookup | Optional catalog lookup to prefill product details. |
+| `AMPM-020` | Cloud sync and accounts | Cross-device sync; major shift from the current offline-only model. |
+| `AMPM-021` | Weather/UV-based adjustments | Adjust AM/PM guidance based on local humidity or UV index. |
+| `AMPM-022` | Google Play publishing | Store listing, Play Console account, policy compliance, and Play App Signing. |
+| `AMPM-023` | iOS version | Re-add iOS host project, notifications, signing, and Apple developer setup. |
+
+### Design and polish
+
+| ID | Item | Notes |
+|---|---|---|
+| `AMPM-024` | Decide the visual design direction | Not decided yet; settle palette, typography, and component style before heavy polish. |
+| `AMPM-025` | Motion and animation polish after the features settle | Respect Android's remove-animations setting and test on a real phone. |
+| `AMPM-026` | Remove the 5 declared but unused Poppins font weights | Drop `Thin`, `ExtraLight`, `Light`, `ExtraBold`, and `Black` from `pubspec.yaml` and `assets/fonts/Poppins/`. |
+
+## Done
+
+### 1.1.0 (`1.1.0+3`)
+
+- Offline JSON backup export and restore with `BackupCodec` (`schemaVersion: 1`), validation, tests, and `docs/BACKUP_FORMAT.md` (`ad2d6b2`, 2026-12-01)
+- Ponytail agent instructions (`AGENTS.md`) and lean project skills (`55566c4`, 2026-11-28)
+- Project documentation (`README.md`, `docs/ARCHITECTURE.md`, `docs/ROUTINE_RULES.md`, `docs/DEVELOPMENT.md`, `docs/CHANGELOG.md`), emulator screenshots, and Dart doc comments (`c50553e`, 2026-11-28)
+- Repository directory cleanup, `docs/reports/CLEANUP_REPORT.md`, and mirrored `test/` layout (`afbe3d3`, 2026-11-28)
+
+### 1.0.1 (`1.0.1+2`)
+
+- Root `/` route fix for notification tap handling (`0c59044`, 2026-11-28)
+- Version bump to `1.0.1+2` and split-per-ABI arm64 release guide (`d1eb060`, 2026-11-28)
+- Vector AM/PM adaptive launcher icon and light/dark Android 12+ native splash; removed typing splash and `Orelega` font (`e11309d`, 2026-11-28)
+- Dismissible first-run hint cards on Today and Shelf plus actives helper label (`e3a8269`, 2026-11-28)
+- Pause reminders (`1`, `3`, `7`, `14` days + Resume) with streak protection and unit tests (`04d907e`, 2026-11-28)
+- Notification taps open Today (routine) and Shelf (expiry) on warm and cold starts (`d5f3b44`, 2026-11-28)
+- Renamed Reminders screen to Settings and added persisted `System`/`Light`/`Dark` theme switching (`d52450d`, 2026-11-28)
+- Shelf search bar, sort chips (`Newest`, `Name A-Z`, `Type`, `Expiry soonest`), and Expires soon / Expired badges (`ac1474a`, 2026-11-28)
+- Gradle cleanup for AGP 9 built-in Kotlin and new DSL; removed hardcoded JDK path; Android-only `.metadata` (`14c8ead`, 2026-11-28)
+- Fixed Flutter/Dart deprecations (`withValues`, `ColorScheme.surface`, `AppBarTheme.backgroundColor`) (`bc27b42`, 2026-11-28)
+- Removed dead `skincare_goals` feature, legacy notification helpers, unused routes, and unused SVGs (`0a52ff3`, 2026-11-28)
+
+### 1.0.0 (`1.0.0+1`)
+
+- Local release keystore signing config, R8/ProGuard keep rules, and initial `docs/RELEASE.md` (`45efcf7`, 2026-11-28)
+- Daily Morning/Night routine reminders with `flutter_timezone` and Android exact-alarm & boot receivers (`5c41f54`, 2026-11-28)
+- Today checklist, Hive persistence (`am_pm_daily_logs`), and consecutive-day `StreakCalculator` (`adfe4cf`, 2026-11-28)
+- 3-tab bottom navigation (`Today`, `Routine`, `Shelf`) and weekly Routine screen (`baeed25`, 2026-11-28)
+- Pure-Dart `RoutineEngine` (layering order, strong-active night separation, mask nights, warnings) and unit tests (`caba347`, 2026-11-28)
+- Upgraded Shelf with stable product IDs, product type, use time, actives, edit sheet, and optional opened/expiry dates (`e8c52ac`, 2026-11-28)
+- Added verification results to initial analysis report (`6d86b0e`, 2026-11-28)
+- Renamed app and package from `skeen` to **AM/PM** (`52571be`, 2026-11-28)
+- Removed unused legacy code and assets (`a73be9e`, 2026-11-28)
+- Pre-cleanup audit snapshot and initial analysis report (`1bd06cc`, 2026-11-28)
+- Stripped `skeen` fork to an offline Android-only base (`a978be4`, 2026-11-23)
+- Initial baseline fork from `skeen` (`eb0994a`, 2026-11-23)
+
+## Known issues and limitations
+
+- **Single analyzer `info` (`material_ui`):** `flutter analyze` reports one `info` in `lib/cores/cores.dart:3:1` recommending `package:material_ui/material_ui.dart`, which is not bundled in the Flutter SDK (tracked in `AMPM-012`).
+- **5 unused Poppins font weights:** `Thin` (100), `ExtraLight` (200), `Light` (300), `ExtraBold` (800), and `Black` (900) are declared in `pubspec.yaml` and bundled in the APK though only weights `400`–`700` are used (see [Cleanup Report](docs/reports/CLEANUP_REPORT.md); tracked in `AMPM-026`).
+- **Android only:** iOS, web, and desktop targets have been removed (tracked in `AMPM-023`).
+- **On-device storage only (manual backups):** All data stays in local Hive storage with no automatic cloud sync; export a JSON backup from Settings before uninstalling or switching devices (see [README](README.md) and [Backup Format](docs/BACKUP_FORMAT.md)).
+- **Old APKs in `dist/`:** `dist/` is git-ignored and accumulates previous builds; delete older APKs by hand.
+
+## Decisions log
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-11-23 | Flutter and Android only | Personal phone target; cutting iOS, web, and desktop keeps maintenance and build overhead minimal. |
+| 2026-11-23 | Fully offline — no server, accounts, or cloud sync | Privacy, zero hosting cost, and instant startup; offline JSON backup covers device transfers. |
+| 2026-11-23 | Hive (`am_pm_local_cache`) for local storage | Already present in the `skeen` baseline and sufficient for small personal shelf/log datasets until a typed DB (`AMPM-014`) is warranted. |
+| 2026-11-23 | Riverpod `2.6` and Navigator `1.0` | Keep the baseline's working state and routing stack instead of rewriting for marginal gain. |
+| 2026-11-28 | Routine rules live in the app's own pure-Dart `RoutineEngine`, not generated by AI | Deterministic, offline, unit-testable, and safe from LLM hallucinations (see [Routine Rules](docs/ROUTINE_RULES.md)). |
+| 2026-11-28 | Strong actives (retinol, AHA) are night-only and never on the same night | Conservative, irritation-safe default schedule enforced by `RoutineEngine`. |
+| 2026-11-28 | Releases are signed with one personal keystore kept outside the repo (`C:\Users\ameer\keystores\am_pm.jks`) | Keeps secrets out of git while guaranteeing every in-place APK upgrade uses the same signing key (preserving Hive data). |
+| 2026-11-28 | Distribute as a sideloaded APK, no Play Store account | Personal app; avoids Play Console fees, review delays, and store compliance overhead. |
+| 2026-11-28 | Third-party AI-agent skill packs were tried and removed | They added 36 skills and a rules file, which cost too much agent quota and review effort; replaced with minimal local Ponytail rules (`55566c4`). |
+| 2026-12-01 | Visual design direction is still undecided | Deferring visual overhaul (`AMPM-024`) until core features stabilize avoids redoing UI work. |
+
+## Release status
+
+- **Current version:** `1.1.0` (`1.1.0+3`)
+- **Files in `dist/`** (git-ignored):
+  - `dist/AM-PM-1.1.0-arm64.apk` — **install this on your arm64 phone**
+  - `dist/AM-PM-1.0.1-arm64.apk` — old release (delete by hand)
+  - `dist/AM-PM-1.0.1-x86_64.apk` — old emulator build (delete by hand)
+  - `dist/AM-PM-1.0.0.apk` — old release (delete by hand)
+- **Signing certificate SHA-256** (from [Release Guide](docs/RELEASE.md)):
+  `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
+- **Install / upgrade command** (preserves local Hive data):
+  ```powershell
+  adb install -r dist\AM-PM-1.1.0-arm64.apk
+  ```
+- Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
+
+## How to update this board
+
+- [ ] When a feature is finished, move its row to **Done** (under the target version) with the short commit hash and `YYYY-MM-DD` date.
+- [ ] Update **Last updated**, **Current version**, **Current focus**, and the counts in **Status at a glance**.
+- [ ] Add new ideas to **Backlog** using the next unused `AMPM-NNN` ID (never reuse an ID).
+- [ ] Record any significant architectural, product, or process decision in the **Decisions log**.
