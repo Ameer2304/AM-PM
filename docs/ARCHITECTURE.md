@@ -23,7 +23,8 @@ lib/
     ├── routine/                       # Pure-Dart RoutineEngine, routine models, routinePlanProvider, Routine tab UI
     ├── track_product/                 # Shelf UI, Add/Edit bottom sheet, ProductNotifier, SkinCareProduct & ExpiryReminder
     ├── reminders/                     # Settings UI, ReminderSettingsNotifier, RoutineReminderService, message builder
-    └── backup/                        # Pure-Dart BackupCodec (JSON v1), BackupService (export/share + file picker/restore)
+    ├── backup/                        # Pure-Dart BackupCodec (JSON v1), BackupService (export/share + file picker/restore)
+    └── widget/                        # Pure-Dart WidgetSummaryBuilder, MethodChannel bridge, background Done callback
 ```
 
 ## 2. State Management (Riverpod)
@@ -44,9 +45,11 @@ All state is managed with `flutter_riverpod` (`^2.6.1`). The dependency graph is
 | `reminderSchedulerProvider` | `Provider<void>` | watches `reminderSettingsProvider`, `skinCareProductProvider`, `routinePlanProvider`; reads `routineReminderServiceProvider` | Side-effect provider watched in `AmPmApp.build` that calls `RoutineReminderService.reschedule(...)`. |
 | `lastBackupProvider` | `StateNotifierProvider<LastBackupNotifier, DateTime?>` | reads `sessionManagerProvider` | Stores and displays the timestamp of the last successful backup share (`am_pm_last_backup_at`). |
 | `backupServiceProvider` | `Provider<BackupService>` | receives `Ref` | Exports JSON backups to cache + share sheet; picks, validates, and restores backups atomically across Hive, providers, and alarms. |
+| `homeWidgetServiceProvider` | `Provider<HomeWidgetService>` | `HomeWidgetService.instance` | Bridges Flutter and Android's `RoutineWidgetProvider` over `MethodChannel('com.example.am_pm/widget')`. |
+| `widgetSyncProvider` | `Provider<void>` | watches `skinCareProductProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, `themeModeProvider`; reads `homeWidgetServiceProvider` | Side-effect provider watched in `AmPmApp.build` that pushes an updated daily JSON snapshot to Android `SharedPreferences` and refreshes the widget. |
 
 UI bindings:
-- `AmPmApp` watches `themeModeProvider` and `reminderSchedulerProvider`.
+- `AmPmApp` watches `themeModeProvider`, `reminderSchedulerProvider`, and `widgetSyncProvider`.
 - `NavBarView` watches `navNotifier`.
 - `DailyLogView` watches `skinCareProductProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, and listens to `navNotifier`.
 - `RoutineView` watches `skinCareProductProvider` and `routinePlanProvider`.
@@ -147,3 +150,15 @@ main()
 - `product:expiry` -> tab `2` (**Shelf**).
 - **Cold start (app was killed):** `initializeNotifications()` captures `getNotificationAppLaunchDetails().notificationResponse?.payload` into `_pendingLaunchPayload`, and `NavBarNotifier.build()` consumes it on first build to open directly on the target tab.
 - **Warm start (app already running):** `_onNotificationResponse` emits on `notificationPayloadStream`; `_AmPmAppState._handleNotificationPayload` sets `navNotifier` to the target tab and calls `navigatorKey.currentState?.popUntil((route) => route.isFirst)` to dismiss any open secondary screen (such as Settings) and return to `NavBarView`.
+
+## 8. Home Screen Widget & Data Bridge
+
+Android's `AppWidgetProvider` (`android/app/src/main/kotlin/com/example/am_pm/RoutineWidgetProvider.kt`) cannot read Hive directly, so AM/PM uses a lightweight native **`AppWidgetProvider` + `MethodChannel` + `SharedPreferences`** bridge (no third-party widget plugin, no new Android permissions):
+
+- **Pure-Dart domain logic (`lib/features/widget/domain/widget_summary.dart`):** `WidgetSummaryBuilder` owns slot cutoff (`< 15:00` Morning, `>= 15:00` Night), step counts, first 3 step names from `RoutinePlan`, done/streak text (`StreakCalculator`), blocked/empty-plan fallback (`"Add products in the app"`), and `markSlotDone`.
+- **App -> Widget sync:** `widgetSyncProvider` writes a daily JSON snapshot (`dateKey`, `themeMode`, `streak`, `streakText`, plus both `am` and `pm` slot summaries) to `am_pm_widget_prefs` (`widget_snapshot`) over `MethodChannel('com.example.am_pm/widget')` whenever products, daily logs, config, theme, or pause state change, then immediately redraws all widget instances.
+- **Widget body tap -> Today tab:** Fires `PendingIntent.getActivity` on `MainActivity` with `widget_payload` (`routine:morning` / `routine:night`), forwarded into `LocalNotificationService.dispatchPayload` so warm and cold starts reuse the exact same Today-tab navigation flow as routine notifications.
+- **One-tap "Done" button (live & background):**
+  - If `MainActivity`'s `FlutterEngine` is alive, `RoutineWidgetProvider` invokes `markSlotDone` on the live `MethodChannel`, updating `DailyLogNotifier` (which re-reads Hive before writing `am_pm_daily_logs`) and pushing a fresh widget snapshot without rescheduling notifications.
+  - If the app process is closed, `RoutineWidgetProvider` uses `goAsync()` to spin up a temporary headless `FlutterEngine` running `@pragma('vm:entry-point') homeWidgetBackgroundEntryPoint()`, which opens `am_pm_local_cache`, re-reads Hive before writing the same `am_pm_daily_logs` JSON format, returns the refreshed snapshot to Kotlin, flushes/closes Hive, and destroys the engine.
+- **Time transitions:** `routine_widget_info.xml` sets `updatePeriodMillis="1800000"` (30 min, no exact alarms or new permissions). At 15:00, `RoutineWidgetProvider` switches directly from the snapshot's `am` entry to `pm`; after midnight (`dateKey != today`), it triggers `refreshWidget` to recompute today's plan from Hive. Widget preferences are excluded from offline backups.

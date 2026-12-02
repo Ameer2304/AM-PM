@@ -3,16 +3,16 @@
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
 - **Last updated:** 2026-12-02
-- **Current version:** `1.1.2` (`1.1.2+5`)
-- **Current focus:** Expiry reminder validation fix shipped in `1.1.2`; next up is the home screen widget (`AMPM-001`).
+- **Current version:** `1.2.0` (`1.2.0+6`)
+- **Current focus:** Home screen widget with one-tap check-off (`AMPM-001`) shipped in `1.2.0`; next up is the History screen (`AMPM-002`).
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 34 |
+| Done | 35 |
 | In progress | 0 |
-| Next up | 3 |
+| Next up | 2 |
 | Backlog | 37 |
 | Not planned | 3 |
 
@@ -24,7 +24,6 @@ Nothing in progress.
 
 | ID | Item | Notes |
 |---|---|---|
-| `AMPM-001` | Home screen widget with one-tap check-off | Glance/Android widget backed by today's routine & `am_pm_daily_logs`. |
 | `AMPM-002` | History screen (calendar of completed days and best streak) | Visual calendar over `am_pm_daily_logs` plus longest-streak stat. |
 | `AMPM-003` | Set retinol/AHA/mask nights per week from the app | Expose existing `RoutineConfig` frequency knobs in Settings and persist in Hive. |
 
@@ -102,6 +101,10 @@ Nothing in progress.
 
 ## Done
 
+### 1.2.0 (`1.2.0+6`)
+
+- `AMPM-001`: Added a resizable Android home screen widget (min 2×1) with one-tap **Done** check-off (live and headless background Hive writes), Morning/Night 15:00 switch, first 3 steps from `RoutineEngine`, light/dark theme sync, Today-tab tap routing, unit tests, and version bump to `1.2.0+6` (`0cd831f`, 2026-12-02)
+
 ### 1.1.2 (`1.1.2+5`)
 
 - Fixed off-by-one expiry reminder validation (`isReminderValid`) by sharing `LocalNotificationService.computeExpiryFireTime` and `ExpiryReminder.period`, added boundary unit tests, and bumped version to `1.1.2+5` (`687d8aa`, 2026-12-02)
@@ -174,12 +177,14 @@ Nothing in progress.
 | 2026-11-28 | Third-party AI-agent skill packs were tried and removed | They added 36 skills and a rules file, which cost too much agent quota and review effort; replaced with minimal local Ponytail rules (`55566c4`). |
 | 2026-12-01 | Visual design direction is still undecided | Deferring visual overhaul (`AMPM-024`) until core features stabilize avoids redoing UI work. |
 | 2026-12-01 | Ponytail skills and `AGENTS.md` are kept on disk for local use, gitignored and untracked. Other skills are installed only when the owner asks, one at a time. | Keeps repo history free of local agent tooling while preserving the local workflow and avoiding skill bloat. |
+| 2026-12-02 | Home screen widget uses a native `AppWidgetProvider` + `MethodChannel` + `SharedPreferences` bridge instead of `home_widget` | `home_widget` 0.10.0 pulls in WorkManager/Glance, merging 3 disallowed permissions (`ACCESS_NETWORK_STATE`, `WAKE_LOCK`, `FOREGROUND_SERVICE`) and a Flutter KGP deprecation warning; the native bridge adds zero dependencies and zero permissions. |
 
 ## Release status
 
-- **Current version:** `1.1.2` (`1.1.2+5`)
+- **Current version:** `1.2.0` (`1.2.0+6`)
 - **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.1.2-arm64.apk` — **install this on your arm64 phone**
+  - `dist/AM-PM-1.2.0-arm64.apk` — **install this on your arm64 phone**
+  - `dist/AM-PM-1.1.2-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.1-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.0-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.0.1-arm64.apk` — old release (delete by hand)
@@ -189,7 +194,7 @@ Nothing in progress.
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.1.2-arm64.apk
+  adb install -r dist\AM-PM-1.2.0-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 

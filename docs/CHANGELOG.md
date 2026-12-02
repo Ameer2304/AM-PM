@@ -2,6 +2,13 @@
 
 All notable changes to AM/PM are documented below, derived from the repository git history.
 
+## 1.2.0 (`1.2.0+6`) — 2026-12-02
+
+- Added a resizable Android home screen widget (minimum 2×1) backed by a native `AppWidgetProvider` + `MethodChannel` + `SharedPreferences` JSON bridge with zero new dependencies or permissions (`0cd831f`).
+- Shows Morning before `15:00` local time and Night from `15:00` with step count, first 3 step names from `RoutineEngine`, light/dark theme sync, blocked/empty fallback (`"Add products in the app"`), and `"Done"` + streak count once completed (`0cd831f`).
+- Added one-tap **Done** check-off (writing directly to `am_pm_daily_logs` in Hive both when the app is running and via a headless Dart background callback when closed, without rescheduling notifications) and widget-body tap routing to the Today tab (`0cd831f`).
+- Added pure-Dart domain logic (`lib/features/widget/domain/widget_summary.dart`), unit tests (`test/features/widget/domain/widget_summary_test.dart`), and bumped version to `1.2.0+6` (`0cd831f`).
+
 ## 1.1.2 (`1.1.2+5`) — 2026-12-02
 
 - Fixed an off-by-one bug in product expiry reminder validation (`isReminderValid`) by delegating to `LocalNotificationService.computeExpiryFireTime` (calendar-date comparison with the `09:00` fire time) via `ExpiryReminder.period`, so validation and scheduling always agree (`687d8aa`).

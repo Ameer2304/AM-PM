@@ -76,6 +76,8 @@ flutter build apk --release --split-per-abi
    Passing `DateTimeComponents.dayOfWeekAndTime` on Android anchors the alarm to the current week and ignores a future pause date. `RoutineReminderService` passes `repeatWeekly: scheduledDate == normalDate` so paused alarms fire only on/after `pausedUntil`.
 6. **Single `flutter analyze` info notice (`material_ui`):**
    Flutter 3.47+ flags `export 'package:flutter/material.dart';` in `lib/cores/cores.dart:3:1` as deprecated in favor of `package:material_ui/material_ui.dart`. That package is not bundled in the Flutter SDK, so this single `info` is intentionally left alone until `material_ui` ships or is adopted.
+7. **Testing the home screen widget:**
+   Add **AM/PM Routine** from the launcher Widgets picker after opening the app once, tap **Done** both live and after `adb shell am kill com.example.am_pm`, and reopen Today to confirm the slot and streak updated (on Android 15+, `am force-stop` cancels existing `PendingIntent`s until the first widget tap re-binds them).
 
 ## 5. Commit Style
 
