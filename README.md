@@ -6,7 +6,7 @@ AM/PM is an offline, Android-only personal skincare routine app. Add the product
 
 - **Product Shelf:** Track products with category (`Cleanser`, `Toner`, `Serum`, `Treatment`, `Moisturizer`, `Sunscreen`, `Mask`), preferred use time (`AM`, `PM`, `Both`), active ingredients (`Retinol`, `Niacinamide`, `Alpha arbutin`, `Centella`, `AHA`), optional opened/expiry dates, search, sort (`Newest`, `Name A-Z`, `Type`, `Expiry soonest`), and **Expires soon** / **Expired** badges.
 - **Automatic Weekly Routine & Frequency Controls:** Deterministic Monday–Sunday AM/PM plan that enforces layering order, keeps sunscreen AM-only, separates retinol and AHA onto different nights, schedules mask nights on rest days, lets you configure weekly retinol, AHA, and mask nights in Settings (with a live plan preview and Reset to defaults), and flags shelf issues (such as missing sunscreen or expired products).
-- **Today Checklist & Streak:** Daily morning and night checklists with per-card progress counters (`2/5`), automatic midnight refresh, and a consecutive-day streak counter.
+- **Today Checklist, Streak & History:** Daily morning and night checklists with per-card progress counters (`2/5`), automatic midnight refresh, consecutive-day streak counter, and a History calendar screen (opened from Today's header) with current/best streak, monthly completion count, color-blind-safe status shapes (`Done`, `Partial`, `Missed`, `Paused`), and read-only day detail sheets.
 - **Home Screen Widget:** Resizable Android home screen widget (min 2×1) showing Morning before 15:00 and Night from 15:00 with step count, first 3 steps, light/dark theme sync, one-tap **Done** check-off (including when the app is closed), and tap-to-open Today.
 - **Daily Morning & Night Reminders:** Local weekday notifications showing that day's exact product order and night label; tapping a notification opens Today (or Shelf for expiry reminders), even from a cold start.
 - **Pause Reminders:** Pause routine notifications for 1, 3, 7, or 14 days (with instant Resume) without breaking your streak.
@@ -15,9 +15,9 @@ AM/PM is an offline, Android-only personal skincare routine app. Add the product
 
 ## Screenshots
 
-| Today | Routine | Shelf | Settings |
-| :---: | :---: | :---: | :---: |
-| ![Today](docs/screenshots/today.png) | ![Routine](docs/screenshots/routine.png) | ![Shelf](docs/screenshots/shelf.png) | ![Settings](docs/screenshots/settings.png) |
+| Today | History | Routine | Shelf | Settings |
+| :---: | :---: | :---: | :---: | :---: |
+| ![Today](docs/screenshots/today.png) | ![History](docs/screenshots/history.png) | ![Routine](docs/screenshots/routine.png) | ![Shelf](docs/screenshots/shelf.png) | ![Settings](docs/screenshots/settings.png) |
 
 ## Quick Start
 

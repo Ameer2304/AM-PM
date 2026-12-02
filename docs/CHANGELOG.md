@@ -2,6 +2,12 @@
 
 All notable changes to AM/PM are documented below, derived from the repository git history.
 
+## 1.4.0 (`1.4.0+9`) — 2026-12-02
+
+- Added the **History** screen (`HistoryView`), reached from a calendar icon button in the Today screen header (keeping the 3-tab bottom navigation unchanged) (`69b6c28`).
+- Added a Monday-first month calendar built with plain Flutter widgets and `intl` (no calendar package), previous/next month navigation, non-selectable future days, outlined Today indicator, distinct color-blind-safe shape + color glyphs (`Done`, `Partial`, `Missed`, `Paused`, `Empty`), a legend, a stats header (`Current streak`, `Best streak`, and monthly completion count), an empty state, and read-only day detail bottom sheets (`69b6c28`).
+- Added pure-Dart `StreakCalculator.longestStreak` (matching `StreakCalculator.current` rules without changing `current`) and `HistoryCalendarBuilder` (`lib/features/daily_log/domain/history_calendar.dart`) with unit tests (`test/features/daily_log/domain/streak_calculator_test.dart`, `test/features/daily_log/domain/history_calendar_test.dart`), and bumped version to `1.4.0+9` (`69b6c28`).
+
 ## 1.3.1 (`1.3.1+8`) — 2026-12-02
 
 - Aligned Settings **Routine** steppers, `RoutineConfig` validation, and `BackupCodec` with `RoutineEngine`'s existing limits from one shared source on `RoutineConfig`: retinol `0..3`, AHA `0..3`, and mask `0..(7 - retinol - AHA)` (`5a0dbf3`).

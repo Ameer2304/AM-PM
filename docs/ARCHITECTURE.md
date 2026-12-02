@@ -19,7 +19,7 @@ lib/
 └── features/
     ├── features.dart                  # Feature barrel
     ├── nav_bar/                       # 3-tab bottom navigation shell: Today (0), Routine (1), Shelf (2)
-    ├── daily_log/                     # Today checklist UI, DailyLogNotifier, DailyLogRecord, StreakCalculator
+    ├── daily_log/                     # Today checklist & History calendar UI, DailyLogNotifier, DailyLogRecord, StreakCalculator, HistoryCalendarBuilder
     ├── routine/                       # Pure-Dart RoutineEngine, routine models, routinePlanProvider, Routine tab UI
     ├── track_product/                 # Shelf UI, Add/Edit bottom sheet, ProductNotifier, SkinCareProduct & ExpiryReminder
     ├── reminders/                     # Settings UI, ReminderSettingsNotifier, RoutineReminderService, message builder
@@ -53,6 +53,7 @@ UI bindings:
 - `AmPmApp` watches `themeModeProvider`, `reminderSchedulerProvider`, and `widgetSyncProvider`.
 - `NavBarView` watches `navNotifier`.
 - `DailyLogView` watches `skinCareProductProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, and listens to `navNotifier`.
+- `HistoryView` (pushed from Today's header) watches `dailyLogProvider`, `reminderSettingsProvider`, and `routinePlanProvider` (for today's step totals in the day sheet), rendering monthly views in-memory via `HistoryCalendarBuilder` and `StreakCalculator`.
 - `RoutineView` watches `skinCareProductProvider` and `routinePlanProvider`.
 - `TrackProductView` watches `skinCareProductProvider`.
 - `RemindersView` (Settings) watches `reminderSettingsProvider`, `routineConfigProvider`, `routinePlanProvider`, `themeModeProvider`, and `lastBackupProvider`.
@@ -92,7 +93,7 @@ All persisted data lives in a single Hive box named **`am_pm_local_cache`** (ope
 - `morningEnabled` (`bool`, default `false`), `morningTime` (`ReminderTime`, default `07:30`).
 - `nightEnabled` (`bool`, default `false`), `nightTime` (`ReminderTime`, default `21:30`).
 - `pausedUntil` (`DateTime?`): first local midnight when reminders resume (`yyyy-MM-dd` in JSON).
-- `pausedDates` (`Set<String>`): `"yyyy-MM-dd"` keys covered by pauses; passed as `skippedDates` to `StreakCalculator.current` so paused days neither increment nor break a streak.
+- `pausedDates` (`Set<String>`): `"yyyy-MM-dd"` keys covered by pauses; passed as `skippedDates` to `StreakCalculator.current` and `StreakCalculator.longestStreak` (and marked as `Paused` in `HistoryCalendarBuilder`) so paused days neither increment nor break a streak.
 
 ### `RoutineConfig` (`lib/features/routine/domain/routine_models.dart`)
 - Single source of truth for frequency limits shared by Settings UI, `RoutineEngine`, and `BackupCodec`: `retinolNightsPerWeek` (`0..3`, default `2`), `ahaNightsPerWeek` (`0..3`, default `1`), and `maskNightsPerWeek` (`0..(7 - retinol - AHA)`, default `1`).

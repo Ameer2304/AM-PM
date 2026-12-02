@@ -3,16 +3,16 @@
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
 - **Last updated:** 2026-12-02
-- **Current version:** `1.3.1` (`1.3.1+8`)
-- **Current focus:** Aligned Routine settings limits with `RoutineEngine` in `1.3.1`; next up is the History screen (`AMPM-002`).
+- **Current version:** `1.4.0` (`1.4.0+9`)
+- **Current focus:** Shipped the History calendar screen (`AMPM-002`) in `1.4.0`; ready to pick the next item from Backlog.
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 37 |
+| Done | 38 |
 | In progress | 0 |
-| Next up | 1 |
+| Next up | 0 |
 | Backlog | 37 |
 | Not planned | 3 |
 
@@ -22,9 +22,7 @@ Nothing in progress.
 
 ## Next up
 
-| ID | Item | Notes |
-|---|---|---|
-| `AMPM-002` | History screen (calendar of completed days and best streak) | Visual calendar over `am_pm_daily_logs` plus longest-streak stat. |
+Nothing queued yet — pick the next item from **Backlog**.
 
 ## Backlog
 
@@ -99,6 +97,10 @@ Nothing in progress.
 | AI detection of skin conditions from photos | Out of scope; accuracy and safety cannot be guaranteed. |
 
 ## Done
+
+### 1.4.0 (`1.4.0+9`)
+
+- `AMPM-002`: Added the History screen (`HistoryView`) opened from Today's header with a Monday-first month calendar (no calendar package), color-blind-safe status shapes (`Done`, `Partial`, `Missed`, `Paused`, `Empty`), outlined Today, non-selectable future days, read-only day bottom sheet, `StreakCalculator.longestStreak`, `HistoryCalendarBuilder`, unit tests, and version bump to `1.4.0+9` (`69b6c28`, 2026-12-02)
 
 ### 1.3.1 (`1.3.1+8`)
 
@@ -188,9 +190,9 @@ Nothing in progress.
 
 ## Release status
 
-- **Current version:** `1.3.1` (`1.3.1+8`)
+- **Current version:** `1.4.0` (`1.4.0+9`)
 - **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.3.1-arm64.apk` — **install this on your arm64 phone**
+  - `dist/AM-PM-1.4.0-arm64.apk` — **install this on your arm64 phone**
   - `dist/AM-PM-1.1.2-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.1-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.0-arm64.apk` — old release (delete by hand)
@@ -201,7 +203,7 @@ Nothing in progress.
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.3.1-arm64.apk
+  adb install -r dist\AM-PM-1.4.0-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 
