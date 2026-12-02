@@ -2,6 +2,13 @@
 
 All notable changes to AM/PM are documented below, derived from the repository git history.
 
+## 1.4.1 (`1.4.1+10`) — 2026-12-02
+
+- **Safe storage writes (`AMPM-029a`):** Propagated Hive write failures from `SessionManager` (including `storeObjectList`) via rethrow backed by a minimal `KeyValueStore` interface; updated `ProductNotifier`, `DailyLogNotifier`, `ReminderSettingsNotifier`, `RoutineConfigNotifier`, and `ThemeModeNotifier` to persist before mutating state (or roll back to storage) and return failure status so UI actions show `"Could not save changes. Please try again."` once per failed action without leaving unsaved state on screen (`9572d4a`).
+- **Corrupt data preservation (`AMPM-029a`):** On startup decode failure for any persisted key (`products`, `daily_logs`, `reminder_settings`, `routine_config`, `theme_mode`), preserved the raw stored payload under `am_pm_corrupt_<name>_<timestamp>` (keeping only the latest copy per name) so subsequent edits never silently overwrite it (`9572d4a`).
+- **Atomic backup restore (`AMPM-029b`):** Updated `BackupService.applyBackup` to snapshot all touched Hive keys before writing, roll back the snapshot per key on any write failure, reload providers from storage, and show `"Restore failed. Your existing data was kept."` without touching notifications or the home screen widget; rescheduling, permission requests, and widget refreshes now run only after all writes succeed (`9572d4a`).
+- **Product ID validation & safe generation (`AMPM-030`):** Enforced integer product IDs in `1..2147482999` (below the `2147483000+` routine reminder band) and uniqueness inside `BackupCodec.decode`, and fixed `SkinCareProduct.generateId` so generated IDs never enter the reserved band or collide with existing products; added unit tests for ID validation, atomic restore rollback/success, save failure rollback, and corrupt payload preservation, and bumped version to `1.4.1+10` (`9572d4a`).
+
 ## 1.4.0 (`1.4.0+9`) — 2026-12-02
 
 - Added the **History** screen (`HistoryView`), reached from a calendar icon button in the Today screen header (keeping the 3-tab bottom navigation unchanged) (`69b6c28`).

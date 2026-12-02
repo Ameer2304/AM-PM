@@ -10,8 +10,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 {
   "app": "am_pm",
   "schemaVersion": 1,
-  "exportedAt": "2026-12-02T14:40:00.000",
-  "appVersion": "1.3.1+8",
+  "exportedAt": "2026-12-02T15:10:00.000",
+  "appVersion": "1.4.1+10",
   "data": {
     "products": [
       {
@@ -57,13 +57,13 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 | `app` | `String` | Yes | Must be `"am_pm"`. |
 | `schemaVersion` | `int` | Yes | Format version. Supported value: `1`. |
 | `exportedAt` | `String` | Yes | ISO-8601 timestamp when the backup was generated. |
-| `appVersion` | `String` | Yes | Constant (`backupAppVersion`) in `backup_codec.dart`, updated at each release (not read from `pubspec.yaml`; e.g. `"1.3.1+8"`). |
+| `appVersion` | `String` | Yes | Constant (`backupAppVersion`) in `backup_codec.dart`, updated at each release (not read from `pubspec.yaml`; e.g. `"1.4.1+10"`). |
 | `data` | `Object` | Yes | Container for persisted data sections (`products`, `dailyLogs`, `reminderSettings`, `pausedDates`, `themeMode`, and optional `routineConfig`). |
 
 ### `data` Sections
 
 1. **`products`** (`Array<Object>`): Every product on the shelf serialized via `SkinCareProduct.toJson()`:
-   - `id` (`int`, required): Positive 31-bit product ID used for persistence and expiry notification IDs. Not yet enforced by the importer; tracked on the board.
+   - `id` (`int`, required): Unique integer in `1..2147482999` (`2147483000` and above are reserved for weekday routine reminders) used for persistence and expiry notification IDs. Enforced by `BackupCodec.decode` (non-integer, `<= 0`, `> 2147482999`, or duplicate IDs reject the whole import).
    - `name` (`String`, required, non-empty).
    - `type` (`String`, required): One of `cleanser`, `toner`, `serum`, `treatment`, `moisturizer`, `sunscreen`, `mask`.
    - `useTime` (`String`, required): One of `am`, `pm`, `both`.
@@ -106,12 +106,11 @@ UI-only flags, local metadata, and widget cache preferences are intentionally ex
 | `unsupportedSchemaVersion` | `"schemaVersion"` is missing, not an integer, or `< 1`. | `The file is damaged` |
 | `newerSchemaVersion` | `"schemaVersion"` is an integer `> 1` (e.g. `2`). | `This backup was made by a newer version` |
 | `invalidSection` | Invalid `exportedAt`/`appVersion`, missing `data`, missing or wrongly typed `products`/`dailyLogs`/`reminderSettings`/`pausedDates`/`themeMode`, invalid calendar date keys (e.g. `2026-02-30`), out-of-range reminder times, or invalid `routineConfig` (`retinolNights`/`ahaNights` outside `0..3` or `maskNights` outside `0..(7 - retinolNights - ahaNights)`). | `The file is damaged` |
-| `invalidProduct` | Any product entry is not an object, has a non-int `id`, empty `name`, unknown enum value (`type`, `useTime`, `actives`, `expiryReminder`), or non-int date timestamp. | `The file is damaged` |
+| `invalidProduct` | Any product entry is not an object, has a missing/non-int `id`, `id <= 0`, `id > 2147482999`, duplicate `id`, empty `name`, unknown enum value (`type`, `useTime`, `actives`, `expiryReminder`), or non-int date timestamp. | `The file is damaged` |
 
 ## 3. Restore Ordering
 
 When the user confirms **Replace**:
-1. Cancel expiry notifications of all **current** products by their IDs.
-2. Write every restored Hive key (`am_pm_theme_mode`, `am_pm_routine_config`, `am_pm_reminder_settings`, `am_pm_daily_logs`, and `am_pm_products_list` **last**).
-3. Invalidate all Riverpod state providers (`themeModeProvider`, `routineConfigProvider`, `reminderSettingsProvider`, `dailyLogProvider`, `skinCareProductProvider`, `routinePlanProvider`) so every tab, the widget, and the theme update immediately without restarting.
-4. Reschedule expiry notifications for the restored products and reschedule all weekday routine reminders.
+1. Snapshot the current raw values of all touched Hive keys (`am_pm_theme_mode`, `am_pm_routine_config`, `am_pm_reminder_settings` including `pausedDates`, `am_pm_daily_logs`, and `am_pm_products_list`).
+2. Write every restored Hive key (`am_pm_products_list` **last**). If any write throws, write the snapshot back (best-effort, per key, deleting keys that were originally absent), invalidate all Riverpod providers to reload original state, leave notifications and widget untouched, and show `"Restore failed. Your existing data was kept."`.
+3. Only after all writes succeed: cancel expiry notifications of the previous products, invalidate all Riverpod state providers (`themeModeProvider`, `routineConfigProvider`, `reminderSettingsProvider`, `dailyLogProvider`, `skinCareProductProvider`, `routinePlanProvider`), reschedule expiry and weekday routine reminders, refresh the home screen widget, and request notification permission if any restored reminders are enabled.

@@ -45,7 +45,7 @@ All state is managed with `flutter_riverpod` (`^2.6.1`). The dependency graph is
 | `reminderSettingsProvider` | `StateNotifierProvider<ReminderSettingsNotifier, ReminderSettings>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Morning/Night enable flags, times, and pause windows (`pausedUntil`, `pausedDates`). |
 | `reminderSchedulerProvider` | `Provider<void>` | watches `reminderSettingsProvider`, `skinCareProductProvider`, `routinePlanProvider`; reads `routineReminderServiceProvider` | Side-effect provider watched in `AmPmApp.build` that calls `RoutineReminderService.reschedule(...)`. |
 | `lastBackupProvider` | `StateNotifierProvider<LastBackupNotifier, DateTime?>` | reads `sessionManagerProvider` | Stores and displays the timestamp of the last successful backup share (`am_pm_last_backup_at`). |
-| `backupServiceProvider` | `Provider<BackupService>` | receives `Ref` | Exports JSON backups to cache + share sheet; picks, validates, and restores backups atomically across Hive, providers, and alarms. |
+| `backupServiceProvider` | `Provider<BackupService>` | receives `Ref` | Exports JSON backups to cache + share sheet; picks, validates, and atomically restores backups (snapshot + rollback on write failure) before refreshing alarms and the widget. |
 | `homeWidgetServiceProvider` | `Provider<HomeWidgetService>` | `HomeWidgetService.instance` | Bridges Flutter and Android's `RoutineWidgetProvider` over `MethodChannel('com.example.am_pm/widget')`. |
 | `widgetSyncProvider` | `Provider<void>` | watches `skinCareProductProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, `themeModeProvider`; reads `homeWidgetServiceProvider` | Side-effect provider watched in `AmPmApp.build` that pushes an updated daily JSON snapshot to Android `SharedPreferences` and refreshes the widget. |
 
@@ -72,11 +72,14 @@ All persisted data lives in a single Hive box named **`am_pm_local_cache`** (ope
 | `am_pm_hint_today_dismissed` | `bool` | `DailyLogView` | `true` once the Today first-run tip card has been dismissed |
 | `am_pm_hint_shelf_dismissed` | `bool` | `TrackProductView` | `true` once the Shelf first-run tip card has been dismissed |
 | `am_pm_last_backup_at` | `String` | `LastBackupNotifier` | ISO-8601 timestamp saved after a successful backup export share (excluded from exported JSON) |
+| `am_pm_corrupt_<name>_<ts>` | `String` | `SessionManager` | Raw undecodable payload preserved on startup decode failure (latest 1 copy per `<name>`) so subsequent edits never silently overwrite corrupt data |
+
+Storage writes in `SessionManager` (backed by the minimal `KeyValueStore` interface) rethrow on failure. Every notifier persists before updating in-memory state (or rolls back to storage on error) and returns a failure result so UI callers display `"Could not save changes. Please try again."` once per failed action.
 
 ## 4. Data Models
 
 ### `SkinCareProduct` (`lib/features/track_product/domain/models/skincare_product.dart`)
-- `id` (`int`): positive 31-bit integer generated once via `SkinCareProduct.generateId()`.
+- `id` (`int`): unique integer in `1..2147482999` (`2147483000` and above are reserved for routine reminders) generated via `SkinCareProduct.generateId(existingIds: ...)` and enforced by `BackupCodec.decode`.
 - `name` (`String`): display name (required).
 - `type` (`ProductType`): `cleanser`, `toner`, `serum`, `treatment`, `moisturizer`, `sunscreen`, `mask` (JSON default on missing/unknown: `serum`).
 - `useTime` (`UseTime`): `am`, `pm`, `both` (JSON default: `both`).
@@ -104,13 +107,13 @@ All persisted data lives in a single Hive box named **`am_pm_local_cache`** (ope
 AM/PM schedules two independent families of Android local notifications and **never** calls `cancelAllNotifications()`:
 
 1. **Product expiry reminders** (channel `am_pm_expiry_reminder_channel`):
-   - ID = `product.id`, generated via `DateTime.now().microsecondsSinceEpoch & 0x7FFFFFFF` (monotonic per session via `_lastGeneratedId`).
+   - ID = `product.id`, bounded strictly to `1..2147482999` via `SkinCareProduct.generateId(existingIds: ...)` (and enforced on backup import), so collision with the `2147483000+` routine reminder band is impossible.
    - Managed solely by `ProductNotifier`, which cancels and reschedules only `product.id` on product update or deletion.
 2. **Daily routine reminders** (channel `am_pm_reminders`):
    - ID = `2147483000 + weekday * 2 + slot`, where `weekday` is `1` (Mon) to `7` (Sun) and `slot` is `0` (Morning) or `1` (Night), occupying the 14 fixed IDs **`2147483002`..`2147483015`** near the top of signed 32-bit `int` space (`2,147,483,647`).
    - Managed solely by `RoutineReminderService`, which cancels only `ReminderMessageBuilder.allReminderIds()` (those 14 IDs) before rescheduling.
 
-Because the 14 routine IDs sit in a tiny dedicated band at the top of 31-bit integer space (less than 1 in 150 million overlap with a random timestamp mask) and neither feature cancels outside its own ID set, routine reschedules cannot wipe expiry alarms and deleting a product cannot cancel routine reminders.
+Because product IDs are strictly capped at `2147482999`, routine IDs start at `2147483002`, and neither feature cancels outside its own ID set, routine reschedules cannot wipe expiry alarms and deleting a product cannot cancel routine reminders.
 
 ## 6. Reminder Rescheduling & Triggers
 

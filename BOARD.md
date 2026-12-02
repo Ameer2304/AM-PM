@@ -3,17 +3,17 @@
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
 - **Last updated:** 2026-12-02
-- **Current version:** `1.4.0` (`1.4.0+9`)
-- **Current focus:** Shipped the History calendar screen (`AMPM-002`) in `1.4.0`; ready to pick the next item from Backlog.
+- **Current version:** `1.4.1` (`1.4.1+10`)
+- **Current focus:** Hardened Hive saves, atomic backup restore, and product ID validation (`AMPM-029`, `AMPM-030`) in `1.4.1`; ready to pick the next item from Backlog.
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 38 |
+| Done | 40 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 37 |
+| Backlog | 35 |
 | Not planned | 3 |
 
 ## In progress
@@ -30,8 +30,6 @@ Nothing queued yet — pick the next item from **Backlog**.
 
 | ID | Priority | Item | Notes |
 |---|---|---|---|
-| `AMPM-029` | High | Surface Hive write failures and make backup restore atomic | Hive write errors are currently logged and swallowed; snapshot before `applyBackup` and roll back on failure. |
-| `AMPM-030` | High | Validate product IDs in `BackupCodec` | Enforce positive, 31-bit, unique IDs that do not collide with routine reminder IDs (`2147483002..2147483015`). |
 | `AMPM-031` | High | Fail Gradle release build clearly when `android/key.properties` is missing | `android/app/build.gradle` currently skips `signingConfigs.release` silently instead of failing fast with a clear message. |
 | `AMPM-033` | Medium | Allow accessibility text scaling (remove `0.85..0.99` `textScaler` clamp) | Remove the `textScaler` clamp in `lib/app/am_pm_app.dart` (related to `AMPM-011`). |
 | `AMPM-034` | Low | Refresh `docs/screenshots/settings.png` so it shows the Backup section | Current screenshot predates the `1.1.0` Backup UI. |
@@ -97,6 +95,11 @@ Nothing queued yet — pick the next item from **Backlog**.
 | AI detection of skin conditions from photos | Out of scope; accuracy and safety cannot be guaranteed. |
 
 ## Done
+
+### 1.4.1 (`1.4.1+10`)
+
+- `AMPM-029`: Surfaced Hive write failures across `SessionManager` and all notifiers with state rollback and one-shot save-error toasts, preserved corrupt startup payloads under `am_pm_corrupt_<name>_<timestamp>`, and made `BackupService.applyBackup` atomic with snapshot rollback before notification/widget updates (`9572d4a`, 2026-12-02)
+- `AMPM-030`: Enforced unique integer product IDs in `1..2147482999` in `BackupCodec.decode`, fixed `SkinCareProduct.generateId` range/collision safety, added unit tests, and bumped version to `1.4.1+10` (`9572d4a`, 2026-12-02)
 
 ### 1.4.0 (`1.4.0+9`)
 
@@ -190,9 +193,9 @@ Nothing queued yet — pick the next item from **Backlog**.
 
 ## Release status
 
-- **Current version:** `1.4.0` (`1.4.0+9`)
+- **Current version:** `1.4.1` (`1.4.1+10`)
 - **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.4.0-arm64.apk` — **install this on your arm64 phone**
+  - `dist/AM-PM-1.4.1-arm64.apk` — **install this on your arm64 phone**
   - `dist/AM-PM-1.1.2-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.1-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.0-arm64.apk` — old release (delete by hand)
@@ -203,7 +206,7 @@ Nothing queued yet — pick the next item from **Backlog**.
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.4.0-arm64.apk
+  adb install -r dist\AM-PM-1.4.1-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 
