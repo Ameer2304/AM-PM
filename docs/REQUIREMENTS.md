@@ -1,6 +1,6 @@
 # AM/PM Requirements
 
-- **Version:** `1.5.1` (`1.5.1+12`)
+- **Version:** `1.6.0` (`1.6.0+13`)
 - **Last updated:** 2026-12-02
 
 ## 1. Purpose & Problem Statement
@@ -23,7 +23,7 @@
 
 - Product shelf management (CRUD, categories, use times, actives, opened/expiry dates, search, sort, expiry badges).
 - Deterministic 7-day AM/PM routine generation with configurable weekly strong-active and mask frequency.
-- Daily Today checklist, streak counter, and History calendar.
+- Daily Today checklist (including single-day skip/swap overrides with Undo), streak counter, and History calendar.
 - Local Morning/Night routine reminders (with pause windows) and product expiry reminders.
 - Light/dark/system theming and Android home screen widget.
 - Offline JSON backup export and validated atomic restore.
@@ -77,10 +77,9 @@
   - Acceptance: Emits warnings for expired products, Retinol+AHA in one product, strong active moved to PM, multiple sunscreens, multiple cleansers, and missing sunscreen/cleanser/moisturizer.
   - Acceptance: Displays all active warnings in a card at the top of the Routine tab when the shelf is non-empty.
   - Status: `Implemented`
-- **FR-009** — The app shall support additional active ingredients and single-day routine overrides.
+- **FR-009** — The app shall support additional active ingredients.
   - Acceptance: Track azelaic acid, vitamin C, BHA, benzoyl peroxide, and tranexamic acid with pair rules.
-  - Acceptance: Allow skipping or swapping tonight's strong active for one day without editing weekly settings.
-  - Status: `Planned` (`AMPM-004`, `AMPM-009`)
+  - Status: `Planned` (`AMPM-009`)
 
 ### Routine Tab
 
@@ -165,6 +164,14 @@
   - Acceptance: **Snooze 15 min** dismisses the current notification and schedules a one-shot exact alarm 15 minutes later (ID `2147483100` morning / `2147483101` night) with the same message and actions; snoozing again replaces the pending snooze; snoozing is skipped when paused or already done; marking the slot done in the app or widget, or pausing/disabling reminders, cancels any pending snooze for that slot. Expiry notifications have no action buttons.
   - Status: `Implemented`
 
+### Single-Day Routine Overrides
+
+- **FR-025** — The app shall allow overriding today's Morning or Night routine for one day only without editing the weekly schedule.
+  - Acceptance: For an unfinished slot on Today, users can **Skip tonight's/today's active** (when a removable strong active or mask is present), **Skip this routine**, or **Swap tonight** (Night-only: `Rest night`, `Retinol night`, `AHA night`, or `Mask night`, offered only when supported by non-expired shelf products, keeping Retinol and AHA separate and all layering rules enforced).
+  - Acceptance: Applying an override shows a neutral banner with an **Undo** action that restores the planned routine; skipping a slot never breaks streaks, displays `"Skipped by you"` in History, suppresses today's reminder (and cancels pending snoozes) while preserving next week's recurring alarm, and restores today's alarm on Undo if the time has not passed.
+  - Acceptance: Overrides sync to the home screen widget (`"Skipped today"` with **Done** hidden when skipped; swapped night label and steps when swapped), are pruned after 60 days, and round-trip in optional `schemaVersion: 1` backup JSON (`dayOverrides`).
+  - Status: `Implemented`
+
 ## 4. Non-Functional Requirements
 
 - **NFR-001 (Offline-only):** The release app shall operate with zero network calls and no remote dependencies. — `Implemented` (no network client code in `lib/`; no `INTERNET` permission in release APK).
@@ -212,7 +219,7 @@ Note: Automated coverage currently consists of domain and data unit tests; widge
 | `FR-006` | `lib/cores/utils/notification_service.dart` | `test/cores/utils/notification_service_test.dart` | `Implemented` |
 | `FR-007` | `lib/features/routine/domain/routine_engine.dart` | `test/features/routine/domain/routine_engine_test.dart` | `Implemented` |
 | `FR-008` | `lib/features/routine/presentation/views/routine_view.dart` | `test/features/routine/domain/routine_engine_test.dart` | `Implemented` |
-| `FR-009` | — | none | `Planned` (`AMPM-004`, `AMPM-009`) |
+| `FR-009` | — | none | `Planned` (`AMPM-009`) |
 | `FR-010` | `lib/features/routine/presentation/views/routine_view.dart` | none | `Implemented` |
 | `FR-011` | `lib/features/daily_log/presentation/daily_log_view.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |
 | `FR-012` | `lib/features/daily_log/domain/streak_calculator.dart` | `test/features/daily_log/domain/streak_calculator_test.dart` | `Implemented` |
@@ -228,6 +235,7 @@ Note: Automated coverage currently consists of domain and data unit tests; widge
 | `FR-022` | `lib/features/widget/data/home_widget_service.dart` | `test/features/widget/domain/widget_summary_test.dart` | `Implemented` |
 | `FR-023` | `lib/app/am_pm_app.dart` | `test/cores/utils/notification_service_test.dart` | `Implemented` |
 | `FR-024` | `lib/features/reminders/data/routine_notification_action_handler.dart` | `test/features/reminders/domain/routine_notification_actions_test.dart`, `test/features/reminders/domain/notification_action_coordinator_test.dart` | `Implemented` |
+| `FR-025` | `lib/features/routine/domain/day_override.dart` | `test/features/routine/domain/day_override_test.dart` | `Implemented` |
 | `NFR-001` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-002` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-003` | `lib/cores/utils/session_manager.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |

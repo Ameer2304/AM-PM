@@ -1,6 +1,6 @@
 # AM/PM Data Dictionary
 
-- **Version:** `1.5.1` (`1.5.1+12`)
+- **Version:** `1.6.0` (`1.6.0+13`)
 - **Last updated:** 2026-12-02
 - **Backup schema companion:** [BACKUP_FORMAT.md](BACKUP_FORMAT.md) (`schemaVersion: 1`)
 
@@ -14,6 +14,7 @@ All app persistence is local to the Android device. Flutter state lives in one H
 | `am_pm_daily_logs` | `String` (JSON object) | Yes (`data.dailyLogs`) | `DailyLogNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `DailyLogNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` |
 | `am_pm_reminder_settings` | `String` (JSON object) | Yes (`data.reminderSettings` + `data.pausedDates`) | `ReminderSettingsNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `ReminderSettingsNotifier`, `BackupService` |
 | `am_pm_routine_config` | `String` (JSON object) | Yes (optional `data.routineConfig`) | `RoutineConfigNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `RoutineConfigNotifier`, `BackupService` |
+| `am_pm_day_overrides` | `String` (JSON object) | Yes (optional `data.dayOverrides`) | `DayOverridesNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `DayOverridesNotifier`, `BackupService` |
 | `am_pm_theme_mode` | `String` (legacy `bool` tolerated on read) | Yes (`data.themeMode`) | `ThemeModeNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `ThemeModeNotifier`, `BackupService` |
 | `am_pm_hint_today_dismissed` | `bool` | No | `DailyLogView` | `DailyLogView` |
 | `am_pm_hint_shelf_dismissed` | `bool` | No | `TrackProductView` | `TrackProductView` |
@@ -74,6 +75,19 @@ JSON object (`lib/features/routine/domain/routine_models.dart`):
 - On Hive load, `1.3.0` values within `0..7` that exceed `1.3.1` limits are clamped instead of discarded. Out-of-range or malformed payloads trigger corrupt-value preservation and fall back to defaults (`2, 1, 1`).
 - In `schemaVersion: 1` backups, `data.routineConfig` is optional for backwards compatibility (defaults to `2, 1, 1` when omitted; rejects the whole import if present and invalid).
 
+### `am_pm_day_overrides` (`Map<String, DaySlotOverrides>`)
+
+JSON object keyed by local calendar date `"yyyy-MM-dd"` (`lib/features/routine/domain/day_override.dart`):
+
+| Field | Type | Required | Default on Read | Validation / Limits |
+|---|---|---|---|---|
+| `<dateKey>` | `String` (object key) | Yes | — | Strict valid calendar date `"yyyy-MM-dd"`. Entries older than `60` days (`dayOverrideRetentionDays`) are pruned on load. |
+| `morning` | `String` | No (omitted if null) | `null` | Allowed wire values: `"skip_active"`, `"skip_slot"`. Swaps are disallowed on `morning`. |
+| `night` | `String` | No (omitted if null) | `null` | Allowed wire values: `"skip_active"`, `"skip_slot"`, `"swap_rest"`, `"swap_retinol"`, `"swap_aha"`, `"swap_mask"`. |
+
+- Each date entry must include at least one of `morning` or `night`; empty date entries are omitted on encode and rejected by `BackupCodec.decode`.
+- In `schemaVersion: 1` backups, `data.dayOverrides` is optional for backwards compatibility (defaults to empty `{}` when omitted; rejects the whole import with `invalidSection` if present and invalid).
+
 ### Simple Scalar Hive Keys
 
 | Key | Type | Default | Allowed Values / Notes |
@@ -97,6 +111,7 @@ When startup decoding fails for a persisted key, `SessionManager.preserveCorrupt
 | `daily_logs` | `am_pm_daily_logs` | `DailyLogNotifier._readFromStorage` |
 | `reminder_settings` | `am_pm_reminder_settings` | `ReminderSettingsNotifier._load` |
 | `routine_config` | `am_pm_routine_config` | `RoutineConfigNotifier._loadInitial` |
+| `day_overrides` | `am_pm_day_overrides` | `DayOverridesNotifier._load` |
 | `theme_mode` | `am_pm_theme_mode` | `ThemeModeNotifier._loadInitialThemeMode` |
 
 ## 4. Notification IDs & Channels
@@ -141,10 +156,12 @@ Each `am` / `pm` `WidgetSlotSummary` object contains:
 | `stepNames` | `Array<String>` | Yes | Up to 3 product names in routine order. |
 | `isDone` | `bool` | Yes | `true` if all planned steps in the slot are checked. |
 | `isBlocked` | `bool` | Yes | `true` when the slot has no steps. |
+| `isSkipped` | `bool` | Yes | `true` when the user skipped the slot for today; widget shows `"Skipped today"` and hides steps and the **Done** button. |
+| `nightLabel` | `String` | No (omitted if null) | Night label (`"Retinol night"`, `"AHA night"`, `"Mask night"`, `"Rest night"`) for `pm` when not skipped or blocked. |
 | `streak` | `int` | Yes | Current streak count. |
 | `streakText` | `String` | Yes | `"Streak: N day(s)"`. |
 | `emptyMessage` | `String` | No (omitted if null) | `"Add products in the app"` when `isBlocked == true`. |
 
 ## 6. Backup Consistency Summary
 
-Exact backup envelope, validation failures, and atomic restore ordering (`themeMode` -> `routineConfig` -> `reminderSettings` -> `dailyLogs` -> `products` last, with snapshot rollback on failure) are specified in [BACKUP_FORMAT.md](BACKUP_FORMAT.md). Both documents share identical field names, `1..2147482999` product ID rules, `RoutineConfig` limits (`0..3` retinol/AHA, `0..(7 - retinol - AHA)` mask), and optional `routineConfig` defaults.
+Exact backup envelope, validation failures, and atomic restore ordering (`themeMode` -> `routineConfig` -> `reminderSettings` -> `dailyLogs` -> `dayOverrides` -> `products` last, with snapshot rollback on failure) are specified in [BACKUP_FORMAT.md](BACKUP_FORMAT.md). Both documents share identical field names, `1..2147482999` product ID rules, `RoutineConfig` limits (`0..3` retinol/AHA, `0..(7 - retinol - AHA)` mask), optional `routineConfig` defaults, and optional `dayOverrides` validation.

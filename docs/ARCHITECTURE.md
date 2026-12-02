@@ -20,7 +20,7 @@ lib/
     ├── features.dart                  # Feature barrel
     ├── nav_bar/                       # 3-tab bottom navigation shell: Today (0), Routine (1), Shelf (2)
     ├── daily_log/                     # Today checklist & History calendar UI, DailyLogNotifier, DailyLogRecord, StreakCalculator, HistoryCalendarBuilder
-    ├── routine/                       # Pure-Dart RoutineEngine, routine models, routinePlanProvider, Routine tab UI
+    ├── routine/                       # Pure-Dart RoutineEngine, routine models, day_override.dart, day_overrides_notifier.dart, routinePlanProvider, Routine tab UI
     ├── track_product/                 # Shelf UI, Add/Edit bottom sheet, ProductNotifier, SkinCareProduct & ExpiryReminder
     ├── reminders/                     # Settings UI, ReminderSettingsNotifier, RoutineReminderService, message builder, NotificationActionCoordinator, notification action handler
     ├── backup/                        # Pure-Dart BackupCodec (JSON v1), BackupService (export/share + file picker/restore)
@@ -42,20 +42,21 @@ All state is managed with `flutter_riverpod` (`^2.6.1`). The dependency graph is
 | `skinCareProductProvider` | `StateNotifierProvider<ProductNotifier, List<SkinCareProduct>>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Product shelf CRUD, Hive persistence, and expiry notification scheduling. |
 | `routineConfigProvider` | `StateNotifierProvider<RoutineConfigNotifier, RoutineConfig>` | reads `sessionManagerProvider` | Persists weekly retinol (`0..3`), AHA (`0..3`), and mask (`0..(7 - retinol - AHA)`) night counts (`am_pm_routine_config`). |
 | `routinePlanProvider` | `Provider<RoutinePlan>` | watches `skinCareProductProvider`, `routineConfigProvider` | Recomputes the 7-day `RoutinePlan` via `RoutineEngine.generate` whenever the shelf or routine config changes (and when invalidated at midnight). |
+| `dayOverridesProvider` | `StateNotifierProvider<DayOverridesNotifier, Map<String, DaySlotOverrides>>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Persists per-date, per-slot single-day overrides (`am_pm_day_overrides`), prunes entries older than 60 days on load, and cancels pending snoozes on today's skip. |
 | `dailyLogProvider` | `StateNotifierProvider<DailyLogNotifier, Map<String, DailyLogRecord>>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Stores daily checked product IDs and completion flags keyed by `"yyyy-MM-dd"`; cancels pending snooze alarms when today's slot completes. |
 | `routineReminderServiceProvider` | `Provider<RoutineReminderService>` | reads `notificationServiceProvider` | Serializes canceling and scheduling the 14 weekday routine alarms. |
 | `reminderSettingsProvider` | `StateNotifierProvider<ReminderSettingsNotifier, ReminderSettings>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Morning/Night enable flags, times, and pause windows (`pausedUntil`, `pausedDates`). |
-| `reminderSchedulerProvider` | `Provider<void>` | watches `reminderSettingsProvider`, `skinCareProductProvider`, `routinePlanProvider`; reads `routineReminderServiceProvider` | Side-effect provider watched in `AmPmApp.build` that calls `RoutineReminderService.reschedule(...)`. |
+| `reminderSchedulerProvider` | `Provider<void>` | watches `reminderSettingsProvider`, `skinCareProductProvider`, `routinePlanProvider`, `dayOverridesProvider`; reads `routineReminderServiceProvider` | Side-effect provider watched in `AmPmApp.build` that calls `RoutineReminderService.reschedule(...)` with today's override and effective routine. |
 | `lastBackupProvider` | `StateNotifierProvider<LastBackupNotifier, DateTime?>` | reads `sessionManagerProvider` | Stores and displays the timestamp of the last successful backup share (`am_pm_last_backup_at`). |
 | `backupServiceProvider` | `Provider<BackupService>` | receives `Ref` | Exports JSON backups to cache + share sheet; picks, validates, and atomically restores backups (snapshot + rollback on write failure) before refreshing alarms and the widget. |
 | `homeWidgetServiceProvider` | `Provider<HomeWidgetService>` | `HomeWidgetService.instance` | Bridges Flutter and Android's `RoutineWidgetProvider` over `MethodChannel('com.example.am_pm/widget')`. |
-| `widgetSyncProvider` | `Provider<void>` | watches `skinCareProductProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, `themeModeProvider`; reads `homeWidgetServiceProvider` | Side-effect provider watched in `AmPmApp.build` that pushes an updated daily JSON snapshot to Android `SharedPreferences` and refreshes the widget. |
+| `widgetSyncProvider` | `Provider<void>` | watches `skinCareProductProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, `dayOverridesProvider`, `themeModeProvider`; reads `homeWidgetServiceProvider` | Side-effect provider watched in `AmPmApp.build` that pushes an updated daily JSON snapshot to Android `SharedPreferences` and refreshes the widget. |
 
 UI bindings:
-- `AmPmApp` watches `themeModeProvider`, `reminderSchedulerProvider`, and `widgetSyncProvider`.
+- `AmPmApp` watches `themeModeProvider`, `reminderSchedulerProvider`, and `widgetSyncProvider`, and reads `dayOverridesProvider` when handling live widget/notification actions.
 - `NavBarView` watches `navNotifier`.
-- `DailyLogView` watches `skinCareProductProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, and listens to `navNotifier`.
-- `HistoryView` (pushed from Today's header) watches `dailyLogProvider`, `reminderSettingsProvider`, and `routinePlanProvider` (for today's step totals in the day sheet), rendering monthly views in-memory via `HistoryCalendarBuilder` and `StreakCalculator`.
+- `DailyLogView` watches `skinCareProductProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, `dayOverridesProvider`, and listens to `navNotifier`.
+- `HistoryView` (pushed from Today's header) watches `dailyLogProvider`, `reminderSettingsProvider`, `dayOverridesProvider`, and `routinePlanProvider` (for today's step totals in the day sheet), rendering monthly views in-memory via `HistoryCalendarBuilder` and `StreakCalculator`.
 - `RoutineView` watches `skinCareProductProvider` and `routinePlanProvider`.
 - `TrackProductView` watches `skinCareProductProvider`.
 - `RemindersView` (Settings) watches `reminderSettingsProvider`, `routineConfigProvider`, `routinePlanProvider`, `themeModeProvider`, and `lastBackupProvider`.
@@ -70,6 +71,7 @@ All persisted data lives in a single Hive box named **`am_pm_local_cache`** (ope
 | `am_pm_daily_logs` | `String` (JSON object) | `DailyLogNotifier` | `{"2026-11-28": {"am": [1, 4, 5, 6], "pm": [1, 3, 4, 5], "done": true}}` |
 | `am_pm_reminder_settings` | `String` (JSON object) | `ReminderSettingsNotifier` | `{"morningEnabled": true, "morningTime": {"hour": 7, "minute": 30}, "nightEnabled": true, "nightTime": {"hour": 21, "minute": 30}, "pausedUntil": "2026-11-29", "pausedDates": ["2026-11-28"]}` (`pausedUntil` and `pausedDates` omitted when empty/null) |
 | `am_pm_routine_config` | `String` (JSON object) | `RoutineConfigNotifier` | `{"retinolNights": 2, "ahaNights": 1, "maskNights": 1}` (stored `1.3.0` values above engine limits are clamped on load; corrupt/missing falls back to defaults without overwriting until changed) |
+| `am_pm_day_overrides` | `String` (JSON object) | `DayOverridesNotifier` | `{"2026-12-02": {"morning": "skip_slot", "night": "swap_retinol"}}` (pruned after 60 days on load; corrupt payload preserved under `am_pm_corrupt_day_overrides_<ts>`) |
 | `am_pm_theme_mode` | `String` | `ThemeModeNotifier` | `"system"`, `"light"`, or `"dark"` (legacy `bool` values are also tolerated on read) |
 | `am_pm_hint_today_dismissed` | `bool` | `DailyLogView` | `true` once the Today first-run tip card has been dismissed |
 | `am_pm_hint_shelf_dismissed` | `bool` | `TrackProductView` | `true` once the Shelf first-run tip card has been dismissed |
@@ -104,6 +106,10 @@ Storage writes in `SessionManager` (backed by the minimal `KeyValueStore` interf
 - Single source of truth for frequency limits shared by Settings UI, `RoutineEngine`, and `BackupCodec`: `retinolNightsPerWeek` (`0..3`, default `2`), `ahaNightsPerWeek` (`0..3`, default `1`), and `maskNightsPerWeek` (`0..(7 - retinol - AHA)`, default `1`).
 - Raising retinol or AHA clamps `maskNightsPerWeek` down to the remaining rest nights. Serialized with keys `retinolNights`, `ahaNights`, `maskNights`.
 
+### `SlotOverride` & `DaySlotOverrides` (`lib/features/routine/domain/day_override.dart`)
+- Pure-Dart models representing single-day, per-slot (`morning` / `night`) routine overrides (`skip_active`, `skip_slot`, and PM-only `swap_rest`, `swap_retinol`, `swap_aha`, `swap_mask`) resolved on demand by `DayOverrideResolver` without mutating `RoutinePlan` or `RoutineConfig`.
+- Days where all scheduled slots are skipped via `skip_slot` are unioned with `pausedDates` as excused dates for `StreakCalculator` and marked `isSkippedByUser` in `HistoryCalendarBuilder`.
+
 ## 5. Notification ID Scheme & Collision Safety
 
 AM/PM schedules two independent families of Android local notifications and **never** calls `cancelAllNotifications()`:
@@ -127,12 +133,14 @@ Because product IDs are strictly capped at `2147482999`, routine IDs occupy `214
 3. Checks `canScheduleExactAlarms()` to choose `exactAllowWhileIdle` vs `inexactAllowWhileIdle`.
 4. Computes `notBeforeDate = settings.isPausedOn(now) ? settings.pausedUntil : null`.
 5. For each weekday `1..7` and each enabled slot with non-empty steps:
-   - Computes both `normalDate` (unpaused next fire) and `scheduledDate` (respecting `notBeforeDate`).
-   - Schedules with `repeatWeekly: true` and `delayFirstFire: scheduledDate != normalDate`. Since `1.1.1` (`AMPM-028`), when `delayFirstFire` is `true` on Android, `LocalNotificationService._scheduleDelayedWeeklyAndroid` invokes `flutter_local_notifications`'s Android `MethodChannel` with `scheduledNotificationRepeatFrequency: 1` (`Weekly`) so the first fire waits until on or after `pausedUntil` and then repeats weekly automatically without opening the app.
+   - If the slot is skipped for **today** via `todayOverride` (`skip_slot`), cancels any pending snooze for that slot and raises the slot's floor to at least tomorrow (`today + 1 day`) so today's fire is skipped while next week's recurring alarm stays armed (`delayFirstFire: true`). Undoing the skip while today's reminder time has not yet passed restores today's fire automatically.
+   - Computes both `normalDate` (unpaused next fire) and `scheduledDate` (respecting `notBeforeDate` and any today skip floor).
+   - When `scheduledDate` falls on today and `todayEffectiveRoutine` reflects a swap or skipped active, formats that notification using the effective routine; future weekdays (and next week's fire if today's time has already passed) always use the planned `RoutinePlan`.
+   - Schedules with `repeatWeekly: true` and `delayFirstFire: scheduledDate != normalDate`. Since `1.1.1` (`AMPM-028`), when `delayFirstFire` is `true` on Android, `LocalNotificationService._scheduleDelayedWeeklyAndroid` invokes `flutter_local_notifications`'s Android `MethodChannel` with `scheduledNotificationRepeatFrequency: 1` (`Weekly`) so the first fire waits until on or after `pausedUntil` (or next week after a single-day skip) and then repeats weekly automatically without opening the app.
 
 **What triggers a reschedule:**
 - App startup (`AmPmApp` watches `reminderSchedulerProvider`).
-- Any Shelf or Routine config change (`ProductNotifier` or `RoutineConfigNotifier` updates `routinePlanProvider`).
+- Any Shelf, Routine config, or single-day override change (`ProductNotifier`, `RoutineConfigNotifier`, or `DayOverridesNotifier`).
 - Any Settings reminder change (toggling Morning/Night, changing times, pausing, or resuming).
 - App resume, midnight timer, or returning to Today once a pause has expired (`DailyLogView._refreshTodayIfNeeded()` -> `clearExpiredPauseIfNeeded()`, which clears the expired `pausedUntil` field from stored settings).
 - Device reboot: `AndroidManifest.xml` registers `ScheduledNotificationReceiver` and `ScheduledNotificationBootReceiver` with `RECEIVE_BOOT_COMPLETED` and `USE_EXACT_ALARM` so Android restores pending alarms automatically.
@@ -181,8 +189,8 @@ Morning and Night routine notifications (and their snoozes) attach two non-UI An
 Android's `AppWidgetProvider` (`android/app/src/main/kotlin/com/example/am_pm/RoutineWidgetProvider.kt`) cannot read Hive directly, so AM/PM uses a lightweight native **`AppWidgetProvider` + `AmPmWidgetBridgePlugin` + `SharedPreferences`** bridge (local path plugin `packages/am_pm_widget_bridge`, zero pub.dev dependencies, zero new Android permissions):
 
 - **Shared Android plugin (`packages/am_pm_widget_bridge`):** `AmPmWidgetBridgePlugin` is registered via `GeneratedPluginRegistrant` on every `FlutterEngine` (UI, widget headless, and notification headless), exposing `MethodChannel('com.example.am_pm/widget')` everywhere so both live app updates and killed-app notification **Done** actions save `widget_snapshot` to `am_pm_widget_prefs` and broadcast `ACTION_APPWIDGET_UPDATE` directly to `RoutineWidgetProvider`. `AmPmWidgetBridgePlugin` keeps `activeChannel` attached across Activity configuration changes.
-- **Pure-Dart domain logic (`lib/features/widget/domain/widget_summary.dart`):** `WidgetSummaryBuilder` owns slot cutoff (`< 15:00` Morning, `>= 15:00` Night), step counts, first 3 step names from `RoutinePlan`, done/streak text (`StreakCalculator`), blocked/empty-plan fallback (`"Add products in the app"`), and `markSlotDone`.
-- **App -> Widget sync:** `widgetSyncProvider` writes a daily JSON snapshot (`dateKey`, `themeMode`, `streak`, `streakText`, plus both `am` and `pm` slot summaries) to `am_pm_widget_prefs` (`widget_snapshot`) over `MethodChannel('com.example.am_pm/widget')` whenever products, daily logs, config, theme, or pause state change, then immediately redraws all widget instances.
+- **Pure-Dart domain logic (`lib/features/widget/domain/widget_summary.dart`):** `WidgetSummaryBuilder` owns slot cutoff (`< 15:00` Morning, `>= 15:00` Night), step counts, first 3 step names from today's effective routine (respecting single-day overrides), `nightLabel` (`"<nightLabel> · <N> steps"` for Night), skipped state (`isSkipped`: renders `"Skipped today"` with steps and the **Done** button hidden), done/streak text (`StreakCalculator`), blocked/empty-plan fallback (`"Add products in the app"`), and `markSlotDone`.
+- **App -> Widget sync:** `widgetSyncProvider` writes a daily JSON snapshot (`dateKey`, `themeMode`, `streak`, `streakText`, plus both `am` and `pm` slot summaries) to `am_pm_widget_prefs` (`widget_snapshot`) over `MethodChannel('com.example.am_pm/widget')` whenever products, daily logs, config, overrides, theme, or pause state change, then immediately redraws all widget instances.
 - **Widget body tap -> Today tab:** Fires `PendingIntent.getActivity` on `MainActivity` with `widget_payload` (`routine:morning` / `routine:night`), forwarded by `AmPmWidgetBridgePlugin` into `LocalNotificationService.dispatchPayload` so warm and cold starts reuse the exact same Today-tab navigation flow as routine notifications.
 - **One-tap "Done" button (live & background):**
   - If `AmPmWidgetBridgePlugin.activeChannel` is attached to the live UI engine, `RoutineWidgetProvider` invokes `markSlotDone` on the live `MethodChannel`, running on the same serialized FIFO queue as notification actions in `AmPmApp` so `DailyLogNotifier` writes `am_pm_daily_logs` and pushes a fresh widget snapshot without rescheduling notifications.

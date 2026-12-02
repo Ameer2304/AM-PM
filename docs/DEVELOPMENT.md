@@ -37,7 +37,7 @@ flutter pub get
 # Static analysis (expect 0 errors, 0 warnings, 1 known material_ui info)
 flutter analyze
 
-# Unit tests (12 test files under test/, listed below)
+# Unit tests (13 test files under test/, listed below)
 flutter test
 
 # Run on connected Android device or emulator
@@ -50,7 +50,7 @@ flutter build apk --debug
 flutter build apk --release --split-per-abi
 ```
 
-Test files under `test/` (12 files):
+Test files under `test/` (13 files):
 
 - `test/cores/utils/notification_service_test.dart` — Notification tap payload routing, `09:00` expiry fire-time computation, and expiry lead-time validation boundaries.
 - `test/cores/utils/safe_storage_test.dart` — Storage write failure rollback across notifiers, `am_pm_corrupt_*` preservation, and safe product ID generation.
@@ -61,6 +61,7 @@ Test files under `test/` (12 files):
 - `test/features/reminders/domain/notification_action_coordinator_test.dart` — Notification action ack-first handoff, 5 s timeout fallback, `actionId` deduplication, already-done skip, and serialized FIFO UI queue.
 - `test/features/reminders/domain/reminder_message_builder_test.dart` — Routine reminder IDs (`2147483002..2147483015`), message formatting, and next-fire calculations with pause floors.
 - `test/features/reminders/domain/routine_notification_actions_test.dart` — Action/payload/snooze ID parsing, `+15 min` snooze scheduling guards, and snooze cancellation on completion.
+- `test/features/routine/domain/day_override_test.dart` — Single-day skip active, skip routine, night swaps (Rest/Retinol/AHA/Mask), layering/conflict guards, 60-day pruning, and reminder/widget/streak integration.
 - `test/features/routine/domain/routine_config_test.dart` — Weekly active/mask frequency limits (`0..3` retinol/AHA, dynamic mask ceiling), JSON parsing, and `1.3.0` storage clamping.
 - `test/features/routine/domain/routine_engine_test.dart` — Layering order, strong-active separation/rotation, masks, warnings, and 80-combination config regression matrix.
 - `test/features/widget/domain/widget_summary_test.dart` — Widget `15:00` slot switching, step previews, snapshot JSON round-trip, and one-tap `markSlotDone`.

@@ -71,6 +71,15 @@ Related non-engine notices shown elsewhere in the UI:
 - **Shelf (`Expires soon` chip):** Shown on a product card when `expiryDate` is `0..30` calendar days from today (`lib/features/track_product/presentation/ui/views/track_product_view.dart`).
 - **Settings (max frequency note):** Shown inline under the Routine steppers when `retinolNightsPerWeek == 3` or `ahaNightsPerWeek == 3` (`lib/features/reminders/presentation/views/reminders_view.dart`).
 
+## Single-Day Overrides (AMPM-004)
+
+`DayOverrideResolver` (`lib/features/routine/domain/day_override.dart`) applies per-date, per-slot (`morning` or `night`) overrides for **today only** without changing `RoutinePlan` or `RoutineConfig`:
+
+- **Skip today's / tonight's active (`skip_active`):** Removes strong actives (Retinol/AHA) and non-strong masks for that slot today while keeping all gentle daily steps in normal layering order; for Night, `pmLabel` becomes `"Rest night"`. Only offered when the planned slot contains a removable active or mask.
+- **Skip this routine (`skip_slot`):** Clears that slot's effective steps for today. Skipped slots are neutral (never break streaks, recorded as `"Skipped by you"` in History) and suppress today's reminder for that slot.
+- **Swap tonight (`swap_rest`, `swap_retinol`, `swap_aha`, `swap_mask`):** Night-only; rebuilds today's PM steps directly via `RoutineEngine.buildPmSteps` so every engine rule stays enforced (expired products excluded, Retinol and AHA never combined, PM layering order preserved, applicable PM warnings kept). Swapping to the planned night type clears the override; if a swapped strong-active or mask product is later removed or expires, the resolver safely falls back to `"Rest night"`.
+- **Undo:** Removes the slot override immediately and restores the planned weekly routine (and today's reminder if its time has not passed). Overrides are pruned automatically after 60 days on load.
+
 ## Sample 6-Product Shelf Example
 
 Given the 6-product sample shelf:
