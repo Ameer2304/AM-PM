@@ -1,0 +1,226 @@
+# AM/PM Requirements
+
+- **Version:** `1.4.1` (`1.4.1+10`)
+- **Last updated:** 2026-12-02
+
+## 1. Purpose & Problem Statement
+
+- **Target user:** Someone with several skincare products who forgets what to apply and when.
+- **Problem:** Managing layering order, avoiding irritating active clashes (retinol and AHA), remembering expiry dates, and tracking daily consistency across morning and night routines is error-prone from memory.
+- **Purpose:** AM/PM turns a user's product shelf into a deterministic weekly AM/PM plan, a daily checklist with streak and history tracking, local reminders, a home screen widget, and offline JSON backups.
+
+## 2. Scope
+
+### In Scope
+
+- Product shelf management (CRUD, categories, use times, actives, opened/expiry dates, search, sort, expiry badges).
+- Deterministic 7-day AM/PM routine generation with configurable weekly strong-active and mask frequency.
+- Daily Today checklist, streak counter, and History calendar.
+- Local Morning/Night routine reminders (with pause windows) and product expiry reminders.
+- Light/dark/system theming and Android home screen widget.
+- Offline JSON backup export and validated atomic restore.
+
+### Out of Scope
+
+- Platforms other than Android (iOS, web, and desktop targets are removed; see `AMPM-023`).
+- Accounts, remote servers, cloud sync, analytics, or internet connectivity.
+- Medical or dermatological diagnosis, prescription management, or ingredient safety claims beyond [ROUTINE_RULES.md](ROUTINE_RULES.md).
+- Explicitly declined items are tracked in [BOARD.md — Not planned](../BOARD.md#not-planned).
+
+## 3. Functional Requirements
+
+### Shelf & Products
+
+- **FR-001** — The app shall allow adding, editing, and deleting skincare products on the shelf.
+  - Acceptance: Product requires a non-empty name and accepts type (`Cleanser`, `Toner`, `Serum`, `Treatment`, `Moisturizer`, `Sunscreen`, `Mask`), use time (`AM`, `PM`, `Both`), zero or more actives (`Retinol`, `Niacinamide`, `Alpha arbutin`, `Centella`, `AHA`), and optional opened/expiry dates.
+  - Acceptance: Each product receives a unique integer ID in `1..2147482999`; deleting prompts for confirmation and cancels any expiry alarm for that ID.
+  - Status: `Implemented`
+- **FR-002** — The app shall support searching and sorting products on the shelf.
+  - Acceptance: Text search filters products case-insensitively by name with a clear button.
+  - Acceptance: Sort chips reorder the list by `Newest`, `Name A-Z`, `Type`, or `Expiry soonest` (products without an expiry date sort last).
+  - Status: `Implemented`
+- **FR-003** — The app shall show a dismissible first-run tip card on Today and Shelf.
+  - Acceptance: Dismissing either card persists its flag in Hive (`am_pm_hint_today_dismissed`, `am_pm_hint_shelf_dismissed`) so it does not reappear.
+  - Acceptance: The Add/Edit sheet displays an inline actives helper line (`Tick every active listed on the label.`).
+  - Status: `Implemented`
+- **FR-004** — The app shall compute expiry dates automatically from opened date and period-after-opening (PAO).
+  - Acceptance: Selecting a PAO duration (such as `6M` or `12M`) with an opened date calculates `expiryDate`.
+  - Acceptance: Users can still override or clear the computed expiry date.
+  - Status: `Planned` (`AMPM-008`)
+
+### Expiry Tracking & Reminders
+
+- **FR-005** — The app shall highlight expiring and expired products on the shelf.
+  - Acceptance: Products with `expiryDate` before today display an `Expired` chip; products expiring within `0..30` calendar days display an `Expires soon` chip.
+  - Acceptance: Clearing `expiryDate` automatically clears `expiryReminder`.
+  - Status: `Implemented`
+- **FR-006** — The app shall schedule a local notification at `09:00` local time for valid product expiry reminders.
+  - Acceptance: Lead times are `1 week before` (7 days), `2 weeks before` (14 days), or `1 month before` (30 days); reminders whose `09:00` fire time is not strictly in the future are rejected with a toast and not scheduled.
+  - Acceptance: Saving a product with an expiry reminder requests `POST_NOTIFICATIONS` if not already granted and warns if denied.
+  - Status: `Implemented`
+
+### Routine Generation & Warnings
+
+- **FR-007** — The app shall generate a deterministic Monday–Sunday AM/PM routine plan from the current shelf and `RoutineConfig`.
+  - Acceptance: Excludes products expired before today, enforces AM/PM layering order, keeps sunscreen AM-only, moves Retinol/AHA to PM Treatment slots, never schedules Retinol and AHA on the same night, spreads strong nights via `((k * 7) ~/ S) + 1`, rotates multiple strong actives by `id`, and places non-strong masks on rest nights.
+  - Acceptance: Plans are computed in memory on demand whenever the shelf, `RoutineConfig`, or local calendar day changes (see [ROUTINE_RULES.md](ROUTINE_RULES.md)).
+  - Status: `Implemented`
+- **FR-008** — The app shall emit non-fatal shelf and scheduling warnings on the Routine tab.
+  - Acceptance: Emits warnings for expired products, Retinol+AHA in one product, strong active moved to PM, multiple sunscreens, multiple cleansers, and missing sunscreen/cleanser/moisturizer.
+  - Acceptance: Displays all active warnings in a card at the top of the Routine tab when the shelf is non-empty.
+  - Status: `Implemented`
+- **FR-009** — The app shall support additional active ingredients and single-day routine overrides.
+  - Acceptance: Track azelaic acid, vitamin C, BHA, benzoyl peroxide, and tranexamic acid with pair rules.
+  - Acceptance: Allow skipping or swapping tonight's strong active for one day without editing weekly settings.
+  - Status: `Planned` (`AMPM-004`, `AMPM-009`)
+
+### Routine Tab
+
+- **FR-010** — The app shall display the generated 7-day plan in a weekday-selectable Routine tab.
+  - Acceptance: Shows a Monday–Sunday selector defaulting to today with a dot marker on today's chip.
+  - Acceptance: Shows ordered Morning and Night cards with product name, type label, and night badge (`Retinol night`, `AHA night`, `Mask night`, or `Rest night`), or an empty-shelf prompt when no products exist.
+  - Status: `Implemented`
+
+### Today Checklist & Streak
+
+- **FR-011** — The app shall provide a Today checklist for the current calendar day's Morning and Night steps.
+  - Acceptance: Tapping a step toggles its checked state, updates per-card progress (`checked/total`), marks the day `done` when every non-empty section is fully checked, and persists to `am_pm_daily_logs`.
+  - Acceptance: Refreshes automatically at local midnight, on app resume, and when returning to the Today tab.
+  - Status: `Implemented`
+- **FR-012** — The app shall calculate and display the user's consecutive-day streak.
+  - Acceptance: Counts consecutive `done` days ending today (or yesterday if today is unfinished) while treating `pausedDates` as neutral skipped days that neither increment nor break the streak.
+  - Acceptance: Displays `Streak: N day(s)` at the top of Today.
+  - Status: `Implemented`
+
+### History
+
+- **FR-013** — The app shall provide a History calendar screen reachable from the Today header.
+  - Acceptance: Displays `Current streak`, `Best streak`, monthly completion count (`X of Y days done`), and a Monday-first month grid with previous/next month navigation (future months disabled).
+  - Acceptance: Renders each day using a distinct shape and color (`Done`, `Partial`, `Missed`, `Paused`, `Empty`), outlines today, disables future day taps, and shows a legend and empty state when no history exists.
+  - Status: `Implemented`
+- **FR-014** — The app shall show a read-only day detail bottom sheet when tapping a past or current day on History.
+  - Acceptance: Displays the date, status badge, Morning and Night check counts, and checked step details without allowing edits from History.
+  - Acceptance: Does not open for future dates.
+  - Status: `Implemented`
+
+### Routine Reminders & Pause
+
+- **FR-015** — The app shall schedule weekly Morning and Night routine notifications containing that weekday's routine summary.
+  - Acceptance: Users can enable/disable Morning (default `07:30`) and Night (default `21:30`) independently and pick custom times; enabling requests `POST_NOTIFICATIONS`.
+  - Acceptance: Each weekday/slot with steps schedules a notification on channel `am_pm_reminders` using fixed IDs `2147483002..2147483015` (never canceling expiry IDs), formatted as `Morning routine` or `Night routine: <pmLabel>` with steps joined by ` > `.
+  - Status: `Implemented`
+- **FR-016** — The app shall allow pausing routine reminders for 1, 3, 7, or 14 days without breaking streaks.
+  - Acceptance: Pausing records `pausedUntil` and adds each paused day to `pausedDates`, delays next alarms until on/after `pausedUntil` while keeping weekly repetition active, and displays a `Resume` action.
+  - Acceptance: Resuming clears `pausedUntil`, drops today/future keys from `pausedDates` while retaining past paused days, and reschedules normally.
+  - Status: `Implemented`
+
+### Settings (Theme & Routine Frequency)
+
+- **FR-017** — The app shall allow selecting and persisting the app theme (`System`, `Light`, `Dark`).
+  - Acceptance: Defaults to `System`, persists under `am_pm_theme_mode`, applies immediately across the app, and syncs to the home screen widget.
+  - Acceptance: Settings also displays a Samsung battery guidance card with an `Open app settings` button.
+  - Status: `Implemented`
+- **FR-018** — The app shall allow configuring weekly Retinol, AHA, and Mask nights in Settings.
+  - Acceptance: Enforces limits from `RoutineConfig`: Retinol `0..3` (default `2`), AHA `0..3` (default `1`), Mask `0..(7 - retinol - AHA)` (default `1`), auto-clamping Mask when strong nights increase, and provides a `Reset to defaults` button.
+  - Acceptance: Displays a one-line live plan preview from `routinePlanProvider` and a non-blocking irritation note when Retinol or AHA equals `3`.
+  - Status: `Implemented`
+
+### Backup & Restore
+
+- **FR-019** — The app shall export all user data to an offline JSON backup via the Android share sheet.
+  - Acceptance: Writes `am_pm_backup_YYYY-MM-DD.json` (`schemaVersion: 1`) containing products, daily logs, reminder settings, paused dates, theme mode, and routine config to app cache and opens the system share sheet.
+  - Acceptance: Records `am_pm_last_backup_at` only when the share sheet reports success.
+  - Status: `Implemented`
+- **FR-020** — The app shall validate and atomically restore a selected JSON backup file.
+  - Acceptance: Opens the system file picker (no storage permissions), validates the entire file in memory before writing, rejects malformed/wrong-app/newer-schema/invalid-ID files without modifying data, and asks for confirmation with a summary before replacing.
+  - Acceptance: Snapshots existing Hive keys before writing and rolls back on any write error without touching notifications or the widget; on success, reschedules alarms, refreshes the widget, and requests notification permission if reminders are enabled.
+  - Status: `Implemented`
+
+### Home Screen Widget
+
+- **FR-021** — The app shall provide a resizable Android home screen widget (minimum 2×1) displaying the current routine slot.
+  - Acceptance: Shows Morning before `15:00` local time and Night from `15:00`, with step count, up to 3 step names (hidden in compact height `< 80dp`), light/dark styling, and `"Add products in the app"` when the slot has no steps.
+  - Acceptance: Tapping the widget body opens the Today tab on warm and cold starts.
+  - Status: `Implemented`
+- **FR-022** — The widget shall support one-tap **Done** completion both when the app is open and when closed.
+  - Acceptance: Marks every step in the displayed slot complete in `am_pm_daily_logs` (via live `MethodChannel` or headless background `FlutterEngine`), re-reads Hive before writing, updates the widget to `<Slot> · Done` with streak text, and does not reschedule notifications.
+  - Status: `Implemented`
+
+### Notification Tap Routing
+
+- **FR-023** — Tapping a notification shall navigate to the relevant tab on both warm and cold starts.
+  - Acceptance: `routine:morning` and `routine:night` open tab `0` (Today); `product:expiry` opens tab `2` (Shelf).
+  - Acceptance: Warm-start taps pop any pushed secondary route (such as Settings or History) back to the main navigation shell.
+  - Status: `Implemented`
+
+## 4. Non-Functional Requirements
+
+- **NFR-001 (Offline-only):** The release app shall operate with zero network calls and no remote dependencies. — `Implemented` (no network client code in `lib/`; no `INTERNET` permission in release APK).
+- **NFR-002 (Minimal permissions):** The app manifest shall declare only permissions required for local notifications and reboot persistence (`POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `USE_EXACT_ALARM`). — `Implemented` (verified in `AndroidManifest.xml` and release APK badging; AndroidX/plugin build merge adds `VIBRATE` and `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`).
+- **NFR-003 (Local storage safety):** Storage writes shall surface failures to the caller, preserve consistent in-memory state, notify the user with `"Could not save changes. Please try again."`, and preserve corrupt startup payloads under `am_pm_corrupt_<name>_<timestamp>`. — `Implemented`.
+- **NFR-004 (Reminder resilience):** Routine and expiry reminders shall survive device reboot via `ScheduledNotificationBootReceiver` and automatically resume weekly after a reminder pause ends without opening the app. — `Implemented`.
+- **NFR-005 (Atomic restore):** Backup restore shall either persist all restored Hive keys or roll back to the pre-restore snapshot. — `Implemented`.
+- **NFR-006 (Color-blind-safe status cues):** History calendar day statuses (`Done`, `Partial`, `Missed`, `Paused`, `Empty`) shall be distinguishable by both shape and color. — `Implemented`.
+- **NFR-007 (Accessibility text scaling):** App text shall respect Android system font scale settings. — `Partly` (`lib/app/am_pm_app.dart` currently clamps `MediaQuery.textScaler` to `0.85..0.99`, preventing large-font scaling; tracked in `AMPM-033` and `AMPM-011`).
+- **NFR-008 (Supported Android versions):** The app shall support Android `minSdk 24` (Android 7.0) through `targetSdk 36` (`compileSdk 36`, Android 16). — `Implemented` (resolved from Flutter Gradle plugin and verified via `aapt2 dump badging` on `1.4.1+10`).
+- **NFR-009 (Release build configuration):** Release APKs shall enable R8 code shrinking and resource shrinking (`minifyEnabled true`, `shrinkResources true`) with keep rules for `flutter_local_notifications` and fail fast if signing credentials are missing. — `Partly` (R8 shrinking and keep rules are active; missing `android/key.properties` currently skips release signing silently instead of failing fast, tracked in `AMPM-031`).
+
+## 5. Assumptions & Constraints
+
+- **Single local user:** One user profile per installation; no multi-user separation.
+- **Device clock & time zone:** Routine midnight cutoffs, streaks, and alarms use the local device clock and the time zone resolved at startup by `FlutterTimezone.getLocalTimezone()` (fallback: `Asia/Kuala_Lumpur`).
+- **Exact alarms:** `USE_EXACT_ALARM` enables exact alarms on Android 13+; if exact alarms are unavailable, `LocalNotificationService` falls back to `AndroidScheduleMode.inexactAllowWhileIdle`.
+- **OEM battery optimization:** Aggressive OEM battery managers (such as Samsung One UI) can delay or drop alarms unless the app's battery usage is set to **Unrestricted**.
+- **Sideload signing:** Release builds are sideloaded directly and signed with a single personal keystore stored outside the repository so upgrades preserve Hive data.
+
+## 6. Screens
+
+Captured on Android emulator (`emulator-5554`, `1.4.1+10`) with generic sample products in light and dark themes:
+
+| Screen | Light | Dark | What it shows |
+|---|---|---|---|
+| **Today** | [today-light.png](screenshots/today-light.png) | [today-dark.png](screenshots/today-dark.png) | Current date, streak banner, Morning and Night checklists with `done/total` counters, and History/Settings header buttons. |
+| **History** | [history-light.png](screenshots/history-light.png) | [history-dark.png](screenshots/history-dark.png) | Current and best streak stats, monthly completion count, Monday-first month grid with Done/Partial/Missed/Paused glyphs, and legend. |
+| **Routine** | [routine-light.png](screenshots/routine-light.png) | [routine-dark.png](screenshots/routine-dark.png) | Mon–Sun weekday bar with today dot, Morning and Night ordered step cards, and night label badge. |
+| **Shelf** | [shelf-light.png](screenshots/shelf-light.png) | [shelf-dark.png](screenshots/shelf-dark.png) | Search bar, sort chips, product cards with type/use-time/active/expiry badges, and `+` add button. |
+| **Settings** | [settings-light.png](screenshots/settings-light.png) | [settings-dark.png](screenshots/settings-dark.png) | Routine frequency steppers with live preview, `Reset to defaults`, `System`/`Light`/`Dark` theme selector, and Backup export/restore controls. |
+| **Home Widget** | [widget-light.png](screenshots/widget-light.png) | [widget-dark.png](screenshots/widget-dark.png) | Android home screen widget showing active slot (Morning/Night), step count, first 3 steps, and one-tap **Done** button. |
+
+## 7. Traceability Matrix
+
+Note: Automated coverage currently consists of domain and data unit tests; widget and UI integration tests are not yet present (`none` in the Test column below; tracked in `AMPM-012`).
+
+| Requirement | Code (main file) | Test (file) | Status |
+|---|---|---|---|
+| `FR-001` | `lib/features/track_product/presentation/notifiers/skin_product_notifier.dart` | `test/cores/utils/safe_storage_test.dart`, `test/features/backup/domain/backup_codec_test.dart` | `Implemented` |
+| `FR-002` | `lib/features/track_product/presentation/ui/views/track_product_view.dart` | none | `Implemented` |
+| `FR-003` | `lib/features/daily_log/presentation/daily_log_view.dart` | none | `Implemented` |
+| `FR-004` | — | none | `Planned` (`AMPM-008`) |
+| `FR-005` | `lib/features/track_product/presentation/ui/views/track_product_view.dart` | none | `Implemented` |
+| `FR-006` | `lib/cores/utils/notification_service.dart` | `test/cores/utils/notification_service_test.dart` | `Implemented` |
+| `FR-007` | `lib/features/routine/domain/routine_engine.dart` | `test/features/routine/domain/routine_engine_test.dart` | `Implemented` |
+| `FR-008` | `lib/features/routine/presentation/views/routine_view.dart` | `test/features/routine/domain/routine_engine_test.dart` | `Implemented` |
+| `FR-009` | — | none | `Planned` (`AMPM-004`, `AMPM-009`) |
+| `FR-010` | `lib/features/routine/presentation/views/routine_view.dart` | none | `Implemented` |
+| `FR-011` | `lib/features/daily_log/presentation/daily_log_view.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |
+| `FR-012` | `lib/features/daily_log/domain/streak_calculator.dart` | `test/features/daily_log/domain/streak_calculator_test.dart` | `Implemented` |
+| `FR-013` | `lib/features/daily_log/presentation/history_view.dart` | `test/features/daily_log/domain/history_calendar_test.dart`, `test/features/daily_log/domain/streak_calculator_test.dart` | `Implemented` |
+| `FR-014` | `lib/features/daily_log/presentation/history_view.dart` | `test/features/daily_log/domain/history_calendar_test.dart` | `Implemented` |
+| `FR-015` | `lib/features/reminders/data/routine_reminder_service.dart` | `test/features/reminders/domain/reminder_message_builder_test.dart` | `Implemented` |
+| `FR-016` | `lib/features/reminders/presentation/notifiers/reminder_settings_notifier.dart` | `test/features/reminders/domain/reminder_message_builder_test.dart`, `test/features/daily_log/domain/streak_calculator_test.dart` | `Implemented` |
+| `FR-017` | `lib/cores/constants/theme.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |
+| `FR-018` | `lib/features/routine/presentation/notifiers/routine_config_notifier.dart` | `test/features/routine/domain/routine_config_test.dart` | `Implemented` |
+| `FR-019` | `lib/features/backup/data/backup_service.dart` | `test/features/backup/domain/backup_codec_test.dart` | `Implemented` |
+| `FR-020` | `lib/features/backup/data/backup_service.dart` | `test/features/backup/data/backup_service_test.dart`, `test/features/backup/domain/backup_codec_test.dart` | `Implemented` |
+| `FR-021` | `android/app/src/main/kotlin/com/example/am_pm/RoutineWidgetProvider.kt` | `test/features/widget/domain/widget_summary_test.dart` | `Implemented` |
+| `FR-022` | `lib/features/widget/data/home_widget_service.dart` | `test/features/widget/domain/widget_summary_test.dart` | `Implemented` |
+| `FR-023` | `lib/app/am_pm_app.dart` | `test/cores/utils/notification_service_test.dart` | `Implemented` |
+| `NFR-001` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
+| `NFR-002` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
+| `NFR-003` | `lib/cores/utils/session_manager.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |
+| `NFR-004` | `lib/cores/utils/notification_service.dart` | `test/features/reminders/domain/reminder_message_builder_test.dart` | `Implemented` |
+| `NFR-005` | `lib/features/backup/data/backup_service.dart` | `test/features/backup/data/backup_service_test.dart` | `Implemented` |
+| `NFR-006` | `lib/features/daily_log/presentation/history_view.dart` | none | `Implemented` |
+| `NFR-007` | `lib/app/am_pm_app.dart` | none | `Partly` (`AMPM-033`) |
+| `NFR-008` | `android/app/build.gradle` | none | `Implemented` |
+| `NFR-009` | `android/app/build.gradle` | none | `Partly` (`AMPM-031`) |

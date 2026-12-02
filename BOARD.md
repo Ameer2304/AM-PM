@@ -4,16 +4,17 @@ Offline, Android-only personal skincare routine app that turns your product shel
 
 - **Last updated:** 2026-12-02
 - **Current version:** `1.4.1` (`1.4.1+10`)
-- **Current focus:** Hardened Hive saves, atomic backup restore, and product ID validation (`AMPM-029`, `AMPM-030`) in `1.4.1`; ready to pick the next item from Backlog.
+- **Current focus:** Completed project requirements, data dictionary, privacy, risk register, test report, and refreshed light/dark screenshots on `1.4.1+10`; ready to pick the next item from Backlog.
+- **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 40 |
+| Done | 46 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 35 |
+| Backlog | 34 |
 | Not planned | 3 |
 
 ## In progress
@@ -32,7 +33,6 @@ Nothing queued yet — pick the next item from **Backlog**.
 |---|---|---|---|
 | `AMPM-031` | High | Fail Gradle release build clearly when `android/key.properties` is missing | `android/app/build.gradle` currently skips `signingConfigs.release` silently instead of failing fast with a clear message. |
 | `AMPM-033` | Medium | Allow accessibility text scaling (remove `0.85..0.99` `textScaler` clamp) | Remove the `textScaler` clamp in `lib/app/am_pm_app.dart` (related to `AMPM-011`). |
-| `AMPM-034` | Low | Refresh `docs/screenshots/settings.png` so it shows the Backup section | Current screenshot predates the `1.1.0` Backup UI. |
 | `AMPM-035` | Low | Remove dead code, unused dependency/assets, and old APKs in `dist/` | Remove `lib/cores/shared/app_bar.dart`, unused helpers in `app_router.dart`, unused `Button` constructors, unused `AmPmTheme.theme` getter, `cupertino_icons`, unused Poppins weights (see `AMPM-026`), and old APKs in `dist/`. |
 | `AMPM-036` | Low | Fix the `material.dart` deprecation analyzer `info` in `lib/cores/cores.dart` | Resolve when the replacement package (`material_ui`) is acceptable (see `AMPM-012`). |
 
@@ -95,6 +95,15 @@ Nothing queued yet — pick the next item from **Backlog**.
 | AI detection of skin conditions from photos | Out of scope; accuracy and safety cannot be guaranteed. |
 
 ## Done
+
+### Documentation
+
+- Added [Requirements](docs/REQUIREMENTS.md) covering scope, functional/non-functional requirements (`FR-001`..`FR-023`, `NFR-001`..`NFR-009`), light/dark screens, and code/test traceability (2026-12-02)
+- Verified [Routine Rules](docs/ROUTINE_RULES.md) against `RoutineEngine` and added a warning decision table (2026-12-02)
+- Added [Data Dictionary](docs/DATA_DICTIONARY.md) documenting all Hive keys, JSON shapes, corrupt backups, notification IDs, and widget `SharedPreferences` snapshot schema aligned with [Backup Format](docs/BACKUP_FORMAT.md) (2026-12-02)
+- Added [Privacy](docs/PRIVACY.md) documenting local-only storage, network audit, Android permissions, unencrypted backup warnings, and data deletion (2026-12-02)
+- Added [Risks](docs/RISKS.md) and [Test Report](docs/TEST_REPORT.md) with verified `1.4.1+10` automated results (`109` unit tests, `1` known analyzer `info`) and repeatable manual/emulator checklist (2026-12-02)
+- `AMPM-034`: Refreshed light and dark emulator screenshots for Today, History, Routine, Shelf, Settings (including Routine & Backup), and Home Widget in `docs/screenshots/` (2026-12-02)
 
 ### 1.4.1 (`1.4.1+10`)
 

@@ -1,0 +1,149 @@
+# AM/PM Data Dictionary
+
+- **Version:** `1.4.1` (`1.4.1+10`)
+- **Last updated:** 2026-12-02
+- **Backup schema companion:** [BACKUP_FORMAT.md](BACKUP_FORMAT.md) (`schemaVersion: 1`)
+
+All app persistence is local to the Android device. Flutter state lives in one Hive box (`am_pm_local_cache` via `lib/cores/utils/session_manager.dart`), and the Android home screen widget caches its latest render snapshot in Android `SharedPreferences` (`am_pm_widget_prefs`).
+
+## 1. Hive Keys (`am_pm_local_cache`)
+
+| Key | Stored Type | In Backup? | Readers | Writers |
+|---|---|---|---|---|
+| `am_pm_products_list` | `String` (JSON array) | Yes (`data.products`) | `ProductNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint` | `ProductNotifier`, `BackupService` |
+| `am_pm_daily_logs` | `String` (JSON object) | Yes (`data.dailyLogs`) | `DailyLogNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint` | `DailyLogNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint` |
+| `am_pm_reminder_settings` | `String` (JSON object) | Yes (`data.reminderSettings` + `data.pausedDates`) | `ReminderSettingsNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint` | `ReminderSettingsNotifier`, `BackupService` |
+| `am_pm_routine_config` | `String` (JSON object) | Yes (optional `data.routineConfig`) | `RoutineConfigNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint` | `RoutineConfigNotifier`, `BackupService` |
+| `am_pm_theme_mode` | `String` (legacy `bool` tolerated on read) | Yes (`data.themeMode`) | `ThemeModeNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint` | `ThemeModeNotifier`, `BackupService` |
+| `am_pm_hint_today_dismissed` | `bool` | No | `DailyLogView` | `DailyLogView` |
+| `am_pm_hint_shelf_dismissed` | `bool` | No | `TrackProductView` | `TrackProductView` |
+| `am_pm_last_backup_at` | `String` (ISO-8601) | No | `LastBackupNotifier` | `LastBackupNotifier` |
+| `am_pm_corrupt_<name>_<timestamp>` | `String` (raw preserved payload) | No | Manual inspection only | `SessionManager.preserveCorruptValue` |
+
+## 2. Hive JSON Shapes & Validation Limits
+
+### `am_pm_products_list` (`SkinCareProduct`)
+
+JSON array of product objects (`lib/features/track_product/domain/models/skincare_product.dart`):
+
+| Field | Type | Required | Default on Read | Validation / Limits |
+|---|---|---|---|---|
+| `id` | `int` | Yes | Generated via `SkinCareProduct.generateId` on migration | Unique integer in `1..2147482999`. Values `>= 2147483000` are reserved for routine notifications. Enforced strictly by `BackupCodec.decode` and on product creation/load migration. |
+| `name` | `String` | Yes | `""` | Non-empty after trim in UI and `BackupCodec.decode`. |
+| `type` | `String` | Yes | `"serum"` | Enum: `cleanser`, `toner`, `serum`, `treatment`, `moisturizer`, `sunscreen`, `mask`. |
+| `useTime` | `String` | Yes | `"both"` | Enum: `am`, `pm`, `both`. |
+| `actives` | `Array<String>` | Yes | `[]` | Subset of: `retinol`, `niacinamide`, `alphaArbutin`, `centella`, `aha`. |
+| `openedDate` | `int` | No (omitted if null) | `null` | Unix epoch milliseconds. |
+| `expiryDate` | `int` | No (omitted if null) | `null` | Unix epoch milliseconds. |
+| `expiryReminder` | `String` | No (omitted if null) | `null` | `"1 week before"`, `"2 weeks before"`, or `"1 month before"` (enum names also accepted on read). Forced to `null` whenever `expiryDate == null`. |
+
+### `am_pm_daily_logs` (`Map<String, DailyLogRecord>`)
+
+JSON object keyed by local calendar date `"yyyy-MM-dd"` (`lib/features/daily_log/domain/daily_log_record.dart`):
+
+| Field | Type | Required | Default on Read | Validation / Limits |
+|---|---|---|---|---|
+| `<dateKey>` | `String` (object key) | Yes | — | Strict valid calendar date `"yyyy-MM-dd"` (enforced by `StreakCalculator.parseDateKey` and `BackupCodec.decode`). |
+| `am` | `Array<int>` | Yes | `[]` | Sorted list of checked morning product IDs. |
+| `pm` | `Array<int>` | Yes | `[]` | Sorted list of checked night product IDs. |
+| `done` | `bool` | Yes | `false` | `true` iff at least one section has steps and every non-empty section has all planned product IDs checked. |
+
+### `am_pm_reminder_settings` (`ReminderSettings`)
+
+JSON object (`lib/features/reminders/domain/reminder_settings.dart`):
+
+| Field | Type | Required | Default on Read | Validation / Limits |
+|---|---|---|---|---|
+| `morningEnabled` | `bool` | Yes | `false` | `true` or `false`. |
+| `morningTime` | `Object` (`{hour, minute}`) | Yes | `{"hour": 7, "minute": 30}` | `hour`: `0..23`, `minute`: `0..59`. |
+| `nightEnabled` | `bool` | Yes | `false` | `true` or `false`. |
+| `nightTime` | `Object` (`{hour, minute}`) | Yes | `{"hour": 21, "minute": 30}` | `hour`: `0..23`, `minute`: `0..59`. |
+| `pausedUntil` | `String` | No (omitted if null) | `null` | Local resume date `"yyyy-MM-dd"`. Auto-cleared once `today >= pausedUntil`. |
+| `pausedDates` | `Array<String>` | No (omitted if empty) | `[]` | Sorted unique `"yyyy-MM-dd"` dates covered by pauses. Stored inside `am_pm_reminder_settings` in Hive; exported as top-level `data.pausedDates` in backup JSON. |
+
+### `am_pm_routine_config` (`RoutineConfig`)
+
+JSON object (`lib/features/routine/domain/routine_models.dart`):
+
+| Field | Type | Required | Default | Validation / Limits |
+|---|---|---|---|---|
+| `retinolNights` | `int` | Yes | `2` | `0..3` (`RoutineConfig.maxRetinolNights`). |
+| `ahaNights` | `int` | Yes | `1` | `0..3` (`RoutineConfig.maxAhaNights`). |
+| `maskNights` | `int` | Yes | `1` | `0..(7 - retinolNights - ahaNights)` (`RoutineConfig.maxMaskNightsFor`). |
+
+- On Hive load, `1.3.0` values within `0..7` that exceed `1.3.1` limits are clamped instead of discarded. Out-of-range or malformed payloads trigger corrupt-value preservation and fall back to defaults (`2, 1, 1`).
+- In `schemaVersion: 1` backups, `data.routineConfig` is optional for backwards compatibility (defaults to `2, 1, 1` when omitted; rejects the whole import if present and invalid).
+
+### Simple Scalar Hive Keys
+
+| Key | Type | Default | Allowed Values / Notes |
+|---|---|---|---|
+| `am_pm_theme_mode` | `String` | `"system"` | `"system"`, `"light"`, `"dark"`. Legacy `bool` (`true` -> `"dark"`, `false` -> `"light"`) tolerated on read. |
+| `am_pm_hint_today_dismissed` | `bool` | `false` | `true` once dismissed. |
+| `am_pm_hint_shelf_dismissed` | `bool` | `false` | `true` once dismissed. |
+| `am_pm_last_backup_at` | `String` | `null` | ISO-8601 timestamp string; written only when share sheet reports `ShareResultStatus.success`. |
+
+## 3. Corrupt-Value Backup Keys
+
+When startup decoding fails for a persisted key, `SessionManager.preserveCorruptValue` copies the raw value before falling back to empty/default state so later user edits never silently overwrite it:
+
+- **Key pattern:** `am_pm_corrupt_<name>_<timestamp>` where `<timestamp>` is `DateTime.now().millisecondsSinceEpoch`.
+- **Retention:** Latest 1 copy per `<name>` (older `am_pm_corrupt_<name>_*` keys are deleted when a newer copy is written).
+- **Defined `<name>` values:**
+
+| `<name>` | Source Hive Key | Caller |
+|---|---|---|
+| `products` | `am_pm_products_list` | `ProductNotifier._initializeState` |
+| `daily_logs` | `am_pm_daily_logs` | `DailyLogNotifier._readFromStorage` |
+| `reminder_settings` | `am_pm_reminder_settings` | `ReminderSettingsNotifier._load` |
+| `routine_config` | `am_pm_routine_config` | `RoutineConfigNotifier._loadInitial` |
+| `theme_mode` | `am_pm_theme_mode` | `ThemeModeNotifier._loadInitialThemeMode` |
+
+## 4. Notification IDs & Channels
+
+AM/PM uses two disjoint notification ID ranges and never calls `cancelAllNotifications()`:
+
+| Feature | Android Channel ID | Channel Name | ID Range | Payload(s) | Owner |
+|---|---|---|---|---|---|
+| Product expiry reminders | `am_pm_expiry_reminder_channel` | `AM/PM Expiry Reminders` | `1..2147482999` (`product.id`) | `product:expiry` | `ProductNotifier` |
+| Weekly routine reminders | `am_pm_reminders` | `Routine reminders` | `2147483002..2147483015` (`2147483000 + weekday*2 + slot`, `weekday` `1..7`, `slot` `0`=AM / `1`=PM) | `routine:morning`, `routine:night` | `RoutineReminderService` |
+
+Reserved band: `2147483000..2147483647` is reserved for system/routine reminders; product IDs are strictly capped at `2147482999`.
+
+## 5. Android Widget Cache (`SharedPreferences`: `am_pm_widget_prefs`)
+
+Owned by `RoutineWidgetProvider.kt` and written by `HomeWidgetService` (`MethodChannel('com.example.am_pm/widget')` and background channel `com.example.am_pm/widget_background`). Excluded from offline backups.
+
+| Preference Key | Type | Purpose |
+|---|---|---|
+| `widget_callback_handle` | `Long` | Flutter AOT callback handle for `homeWidgetBackgroundEntryPoint` used when tapping **Done** while the app process is closed. |
+| `widget_snapshot` | `String` (JSON object) | Precomputed daily AM & PM render snapshot (`WidgetDaySnapshot.toJson()`). |
+
+### `widget_snapshot` JSON Shape
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `dateKey` | `String` | Yes | Local date `"yyyy-MM-dd"`. If `dateKey != today`, `RoutineWidgetProvider.onUpdate` triggers `refreshWidget`. |
+| `themeMode` | `String` | Yes | `"system"`, `"light"`, or `"dark"`. |
+| `streak` | `int` | Yes | Current streak count. |
+| `streakText` | `String` | Yes | `"Streak: N day(s)"`. |
+| `am`, `pm` | `Object` (`WidgetSlotSummary`) | Yes | Slot objects selected by local hour (`< 15:00` -> `am`, `>= 15:00` -> `pm`). |
+
+Each `am` / `pm` `WidgetSlotSummary` object contains:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `slot` | `String` | Yes | `"morning"` or `"night"`. |
+| `slotName` | `String` | Yes | `"Morning"` or `"Night"`. |
+| `stepCount` | `int` | Yes | Total steps in slot. |
+| `stepCountText` | `String` | Yes | `"N step(s)"`. |
+| `stepNames` | `Array<String>` | Yes | Up to 3 product names in routine order. |
+| `isDone` | `bool` | Yes | `true` if all planned steps in the slot are checked. |
+| `isBlocked` | `bool` | Yes | `true` when the slot has no steps. |
+| `streak` | `int` | Yes | Current streak count. |
+| `streakText` | `String` | Yes | `"Streak: N day(s)"`. |
+| `emptyMessage` | `String` | No (omitted if null) | `"Add products in the app"` when `isBlocked == true`. |
+
+## 6. Backup Consistency Summary
+
+Exact backup envelope, validation failures, and atomic restore ordering (`themeMode` -> `routineConfig` -> `reminderSettings` -> `dailyLogs` -> `products` last, with snapshot rollback on failure) are specified in [BACKUP_FORMAT.md](BACKUP_FORMAT.md). Both documents share identical field names, `1..2147482999` product ID rules, `RoutineConfig` limits (`0..3` retinol/AHA, `0..(7 - retinol - AHA)` mask), and optional `routineConfig` defaults.

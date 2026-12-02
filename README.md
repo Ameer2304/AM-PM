@@ -15,9 +15,14 @@ AM/PM is an offline, Android-only personal skincare routine app. Add the product
 
 ## Screenshots
 
-| Today | History | Routine | Shelf | Settings |
-| :---: | :---: | :---: | :---: | :---: |
-| ![Today](docs/screenshots/today.png) | ![History](docs/screenshots/history.png) | ![Routine](docs/screenshots/routine.png) | ![Shelf](docs/screenshots/shelf.png) | ![Settings](docs/screenshots/settings.png) |
+| Screen | Light | Dark |
+| :--- | :---: | :---: |
+| **Today** | ![Today (Light)](docs/screenshots/today-light.png) | ![Today (Dark)](docs/screenshots/today-dark.png) |
+| **History** | ![History (Light)](docs/screenshots/history-light.png) | ![History (Dark)](docs/screenshots/history-dark.png) |
+| **Routine** | ![Routine (Light)](docs/screenshots/routine-light.png) | ![Routine (Dark)](docs/screenshots/routine-dark.png) |
+| **Shelf** | ![Shelf (Light)](docs/screenshots/shelf-light.png) | ![Shelf (Dark)](docs/screenshots/shelf-dark.png) |
+| **Settings** | ![Settings (Light)](docs/screenshots/settings-light.png) | ![Settings (Dark)](docs/screenshots/settings-dark.png) |
+| **Home Widget** | ![Widget (Light)](docs/screenshots/widget-light.png) | ![Widget (Dark)](docs/screenshots/widget-dark.png) |
 
 ## Quick Start
 
@@ -30,9 +35,14 @@ flutter run
 ## Documentation
 
 - [Project Board](BOARD.md) — current status, next up, backlog, done history, decisions log, and release status.
+- [Requirements](docs/REQUIREMENTS.md) — scope, functional and non-functional requirements, screens, and code/test traceability.
 - [Architecture](docs/ARCHITECTURE.md) — `lib/` layout, Riverpod graph, Hive keys, data models, notification IDs, and startup/tap routing.
-- [Backup Format](docs/BACKUP_FORMAT.md) — offline JSON backup schema (`schemaVersion: 1`), validation rules, and restore ordering.
-- [Routine Rules](docs/ROUTINE_RULES.md) — plain-language specification of `RoutineEngine`, warnings, and sample 7-day plan.
+- [Routine Rules](docs/ROUTINE_RULES.md) — plain-language specification of `RoutineEngine`, warning decision table, and sample 7-day plan.
+- [Data Dictionary](docs/DATA_DICTIONARY.md) — Hive keys, JSON shapes, validation limits, corrupt backups, notification IDs, and widget snapshot schema.
+- [Backup Format](docs/BACKUP_FORMAT.md) — offline JSON backup schema (`schemaVersion: 1`), validation rules, and atomic restore ordering.
+- [Privacy](docs/PRIVACY.md) — local-only storage, network audit, Android permissions, backup contents, and data deletion.
+- [Risks](docs/RISKS.md) — verified technical, platform, and operational risks with mitigations.
+- [Test Report](docs/TEST_REPORT.md) — `flutter analyze` / `flutter test` results by file and repeatable manual/emulator verification checklist.
 - [Development Guide](docs/DEVELOPMENT.md) — tool versions, emulator setup, commands, common Windows/Gradle issues, and commit style.
 - [Release Guide](docs/RELEASE.md) — local keystore signing, split-per-ABI builds, signature verification, and `adb install -r`.
 - [Changelog](docs/CHANGELOG.md) — version history built from git log.

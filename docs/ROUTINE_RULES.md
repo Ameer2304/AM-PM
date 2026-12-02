@@ -1,6 +1,6 @@
 # Routine Rules
 
-`RoutineEngine.generate` (`lib/features/routine/domain/routine_engine.dart`) is pure Dart logic (no Flutter imports) that converts the current shelf (`List<SkinCareProduct>`) into a deterministic Monday–Sunday `RoutinePlan` on demand. Plans are never saved to disk; they are recomputed whenever the shelf changes.
+`RoutineEngine.generate` (`lib/features/routine/domain/routine_engine.dart`) is pure Dart logic (no Flutter imports) that converts the current shelf (`List<SkinCareProduct>`) and `RoutineConfig` into a deterministic Monday–Sunday `RoutinePlan` on demand. Plans are never saved to disk; `routinePlanProvider` recomputes them whenever the shelf or `RoutineConfig` changes, and when invalidated at local midnight.
 
 > **General guidelines notice:** These rules reflect common, conservative skincare layering and active-separation guidelines for personal organization. They are not medical or dermatological advice.
 
@@ -25,12 +25,12 @@ Users can adjust weekly counts in **Settings -> Routine** (persisted under `am_p
 3. **Layering order:**
    - **Morning (AM):** `Cleanser` -> `Toner` -> `Serum` -> `Treatment` -> `Moisturizer` -> `Sunscreen`
    - **Night (PM):** `Cleanser` -> `Mask` -> `Toner` -> `Serum` -> `Treatment` -> `Moisturizer`
-4. **Sunscreen is AM-only and always last:** Any product with `ProductType.sunscreen` is always placed in the AM routine (at the end) and never appears in PM, regardless of its `useTime`.
+4. **Sunscreen is AM-only and always last:** Any product with `ProductType.sunscreen` is always placed in the AM routine (at the end) and never appears in PM, regardless of its `useTime`. This check runs before strong-active classification, so a sunscreen stays AM-only even if strong actives are ticked.
 5. **Strong actives (Retinol and AHA) are PM-only:**
-   - Any product whose `actives` set contains `ActiveIngredient.retinol` or `ActiveIngredient.aha` is never placed in AM.
+   - Any non-sunscreen product whose `actives` set contains `ActiveIngredient.retinol` or `ActiveIngredient.aha` is never placed in AM. This check runs before `ProductType.mask`, so a mask containing Retinol or AHA is scheduled as a strong active in the Treatment slot rather than as a rest-night mask.
    - If its `useTime` is `UseTime.am` or `UseTime.both`, it is moved to PM-only and emits `RoutineWarningCode.strongActiveMovedToNight`.
    - If a single product contains **both** Retinol and AHA, it is treated as a Retinol product and emits `RoutineWarningCode.retinolAndAhaInSameProduct`.
-   - On its scheduled night, the strong-active product is placed in the **Treatment** layering slot (after Serums, before Moisturizer) regardless of its declared `ProductType` (for example, an AHA Toner is placed in the Treatment position on AHA nights).
+   - On its scheduled night, the strong-active product is placed in the **Treatment** layering slot (after Serums, before Moisturizer) regardless of its declared `ProductType` (for example, an AHA Toner is placed in the Treatment position on AHA nights). If a non-strong Treatment product is also in PM, both are ordered by `product.id` ascending.
 6. **Never Retinol and AHA on the same night:** Each strong-active night gets at most one strong-active ingredient—either Retinol or AHA, never both.
 7. **Even spreading across the week (`(k * 7) ~/ S`):**
    - Let `S = retinolNights + ahaNights` (where `retinolNights` and `ahaNights` are each clamped to `0..3` when their pools are non-empty).
@@ -45,25 +45,31 @@ Users can adjust weekly counts in **Settings -> Routine** (persisted under `am_p
      - `k = 2` -> `((2 * 7) ~/ 3) + 1 = 5` (Friday: **Retinol night**)
 8. **Rotation of multiple strong-active products:** If the shelf contains more than one Retinol product (or more than one AHA product), they rotate round-robin in `id` order across that active's scheduled nights (`products[index % products.length]`).
 9. **Daily non-strong products:** Products without Retinol/AHA (including `Niacinamide`, `Alpha arbutin`, `Centella`, or no actives) that are not sunscreens or masks appear every day according to `useTime` (`am`, `pm`, or `both`).
-10. **Mask nights:** Products with `ProductType.mask` (and no Retinol/AHA) are PM-only and scheduled on the first `maskNightsPerWeek` **rest nights** (weekdays without Retinol or AHA), placed directly after Cleanser.
+10. **Mask nights:** Products with `ProductType.mask` (and no Retinol/AHA) are PM-only and scheduled on the first `maskNightsPerWeek` **rest nights** (weekdays without Retinol or AHA), placed directly after Cleanser. If the shelf has multiple non-strong masks, all of them are scheduled together on each mask night in `product.id` ascending order (masks do not rotate round-robin).
 11. **Night labels (`pmLabel`):**
     - `"Retinol night"` — weekday has a Retinol product scheduled.
     - `"AHA night"` — weekday has an AHA product scheduled.
     - `"Mask night"` — weekday is a rest night assigned to masks.
     - `"Rest night"` — all other nights.
 
-## Warnings (`RoutineWarningCode`)
+## Warnings Decision Table (`RoutineWarningCode`)
 
-| Code | Trigger Condition | Message |
-|---|---|---|
-| `expiredProduct` | `expiryDate` calendar day is before `today`. | `<name> is expired and was excluded from your routine.` |
-| `retinolAndAhaInSameProduct` | A valid product lists both `retinol` and `aha`. | `<name> contains both Retinol and AHA; treating it as a Retinol product.` |
-| `strongActiveMovedToNight` | A valid Retinol or AHA product has `useTime` set to `am` or `both`. | `<name> contains a strong active and was moved to PM only.` |
-| `multipleSunscreens` | More than 1 non-expired sunscreen in AM. | `Multiple sunscreens are scheduled in the AM routine.` |
-| `multipleCleansers` | More than 1 non-expired cleanser in AM, PM, or both. | `Multiple cleansers are scheduled in the AM [and PM / PM] routine(s).` |
-| `missingSunscreen` | 0 non-expired sunscreens scheduled in AM. | `Add a sunscreen: it matters for dark marks` |
-| `missingCleanser` | 0 non-expired cleansers on the shelf. | `No cleanser on your shelf.` |
-| `missingMoisturizer` | 0 non-expired moisturizers on the shelf. | `No moisturizer on your shelf.` |
+`RoutineEngine.generate` collects non-fatal `RoutineWarning` items in the table below. On an empty shelf, the engine still emits the three `missing*` warnings, but the Routine tab hides the warning card while `products.isEmpty` and shows the empty-shelf prompt instead.
+
+| Warning (`RoutineWarningCode`) | Trigger | Exact Message | Shown Where |
+|---|---|---|---|
+| `expiredProduct` | `expiryDate` local calendar day is strictly before `today`. | `<name> is expired and was excluded from your routine.` | Routine tab top warning card (also shown as an `Expired` chip on Shelf product cards) |
+| `retinolAndAhaInSameProduct` | A valid non-sunscreen product lists both `retinol` and `aha`. | `<name> contains both Retinol and AHA; treating it as a Retinol product.` | Routine tab top warning card |
+| `strongActiveMovedToNight` | A valid non-sunscreen Retinol or AHA product has `useTime` set to `am` or `both`. | `<name> contains a strong active and was moved to PM only.` | Routine tab top warning card |
+| `multipleSunscreens` | More than 1 non-expired sunscreen in AM. | `Multiple sunscreens are scheduled in the AM routine.` | Routine tab top warning card |
+| `multipleCleansers` | More than 1 non-expired, non-strong cleanser in AM, PM, or both. | `Multiple cleansers are scheduled in the AM [and PM / PM] routine(s).` | Routine tab top warning card |
+| `missingSunscreen` | 0 non-expired sunscreens scheduled in AM. | `Add a sunscreen: it matters for dark marks` | Routine tab top warning card |
+| `missingCleanser` | 0 non-expired cleansers on the shelf (including strong-active cleansers). | `No cleanser on your shelf.` | Routine tab top warning card |
+| `missingMoisturizer` | 0 non-expired moisturizers on the shelf (including strong-active moisturizers). | `No moisturizer on your shelf.` | Routine tab top warning card |
+
+Related non-engine notices shown elsewhere in the UI:
+- **Shelf (`Expires soon` chip):** Shown on a product card when `expiryDate` is `0..30` calendar days from today (`lib/features/track_product/presentation/ui/views/track_product_view.dart`).
+- **Settings (max frequency note):** Shown inline under the Routine steppers when `retinolNightsPerWeek == 3` or `ahaNightsPerWeek == 3` (`lib/features/reminders/presentation/views/reminders_view.dart`).
 
 ## Sample 6-Product Shelf Example
 
