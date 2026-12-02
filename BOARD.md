@@ -2,15 +2,15 @@
 
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
-- **Last updated:** 2026-12-01
-- **Current version:** `1.1.1` (`1.1.1+4`)
-- **Current focus:** Reliable reminders shipped in `1.1.1`; next up is the home screen widget (`AMPM-001`).
+- **Last updated:** 2026-12-02
+- **Current version:** `1.1.2` (`1.1.2+5`)
+- **Current focus:** Expiry reminder validation fix shipped in `1.1.2`; next up is the home screen widget (`AMPM-001`).
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 33 |
+| Done | 34 |
 | In progress | 0 |
 | Next up | 3 |
 | Backlog | 37 |
@@ -102,6 +102,10 @@ Nothing in progress.
 
 ## Done
 
+### 1.1.2 (`1.1.2+5`)
+
+- Fixed off-by-one expiry reminder validation (`isReminderValid`) by sharing `LocalNotificationService.computeExpiryFireTime` and `ExpiryReminder.period`, added boundary unit tests, and bumped version to `1.1.2+5` (`687d8aa`, 2026-12-02)
+
 ### 1.1.1 (`1.1.1+4`)
 
 - `AMPM-027`: Requested `POST_NOTIFICATIONS` when saving an expiry reminder and after restoring a backup with reminders enabled, skipping the prompt when already granted and warning if denied (`70c2552`, 2026-12-01)
@@ -173,9 +177,10 @@ Nothing in progress.
 
 ## Release status
 
-- **Current version:** `1.1.1` (`1.1.1+4`)
+- **Current version:** `1.1.2` (`1.1.2+5`)
 - **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.1.1-arm64.apk` — **install this on your arm64 phone**
+  - `dist/AM-PM-1.1.2-arm64.apk` — **install this on your arm64 phone**
+  - `dist/AM-PM-1.1.1-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.0-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.0.1-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.0.1-x86_64.apk` — old emulator build (delete by hand)
@@ -184,7 +189,7 @@ Nothing in progress.
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.1.1-arm64.apk
+  adb install -r dist\AM-PM-1.1.2-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 

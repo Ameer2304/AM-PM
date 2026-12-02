@@ -2,6 +2,11 @@
 
 All notable changes to AM/PM are documented below, derived from the repository git history.
 
+## 1.1.2 (`1.1.2+5`) — 2026-12-02
+
+- Fixed an off-by-one bug in product expiry reminder validation (`isReminderValid`) by delegating to `LocalNotificationService.computeExpiryFireTime` (calendar-date comparison with the `09:00` fire time) via `ExpiryReminder.period`, so validation and scheduling always agree (`687d8aa`).
+- Added unit tests covering all `1 week before`, `2 weeks before`, and `1 month before` expiry validation boundaries (`test/cores/utils/notification_service_test.dart`) and bumped version to `1.1.2+5` (`687d8aa`).
+
 ## 1.1.1 (`1.1.1+4`) — 2026-12-01
 
 - Requested Android notification permission (`POST_NOTIFICATIONS`) when saving a product with an expiry reminder and after restoring a backup with reminders enabled, skipping the prompt when already granted and showing a warning toast/snackbar if denied (`70c2552`).
