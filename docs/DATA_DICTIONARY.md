@@ -1,6 +1,6 @@
 # AM/PM Data Dictionary
 
-- **Version:** `1.6.0` (`1.6.0+13`)
+- **Version:** `1.6.1` (`1.6.1+14`)
 - **Last updated:** 2026-12-02
 - **Backup schema companion:** [BACKUP_FORMAT.md](BACKUP_FORMAT.md) (`schemaVersion: 1`)
 
@@ -123,8 +123,9 @@ AM/PM uses two disjoint notification ID ranges and never calls `cancelAllNotific
 | Product expiry reminders | `am_pm_expiry_reminder_channel` | `AM/PM Expiry Reminders` | `1..2147482999` (`product.id`) | `product:expiry` | `ProductNotifier` |
 | Weekly routine reminders | `am_pm_reminders` | `Routine reminders` | `2147483002..2147483015` (`2147483000 + weekday*2 + slot`, `weekday` `1..7`, `slot` `0`=AM / `1`=PM) | `routine:morning`, `routine:night` | `RoutineReminderService` |
 | One-shot routine snoozes | `am_pm_reminders` | `Routine reminders` | `2147483100` (Morning), `2147483101` (Night) | `routine:morning`, `routine:night` | `routine_notification_action_handler` / `DailyLogNotifier` / `RoutineReminderService` |
+| Today-only override one-shots | `am_pm_reminders` | `Routine reminders` | `2147483102` (Morning), `2147483103` (Night) | `routine:morning`, `routine:night` | `RoutineReminderService` / `DailyLogNotifier` / `DayOverridesNotifier` / `routine_notification_action_handler` / `HomeWidgetService` |
 
-Reserved band: `2147483000..2147483647` is reserved for system/routine reminders and snoozes; product IDs are strictly capped at `2147482999`. Morning and Night routine notifications (and snoozes) reuse the `routine:morning` / `routine:night` payloads so `1.4.1`, `1.5.0`, and `1.5.1` notifications remain compatible; notification actions use action IDs `routine_done` and `routine_snooze`.
+Reserved band: `2147483000..2147483647` is reserved for system/routine reminders, snoozes, and today-only override one-shots; product IDs are strictly capped at `2147482999`. Morning and Night routine notifications (weekly, snoozes, and override one-shots) reuse the `routine:morning` / `routine:night` payloads so `1.4.1`, `1.5.0`, `1.5.1`, `1.6.0`, and `1.6.1` notifications remain compatible; notification actions use action IDs `routine_done` and `routine_snooze`.
 
 ## 5. Android Widget Cache (`SharedPreferences`: `am_pm_widget_prefs`)
 

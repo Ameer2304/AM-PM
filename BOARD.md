@@ -3,15 +3,15 @@
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
 - **Last updated:** 2026-12-02
-- **Current version:** `1.6.0` (`1.6.0+13`)
-- **Current focus:** Shipped `1.6.0+13` (`AMPM-004`: single-day skip active, skip routine, and swap tonight on Today with Undo, streak-neutral History, reminder suppression/restore, widget sync, and optional `dayOverrides` backup; 151 unit tests across 13 files, signed APK and emulator checks verified); ready to pick the next item from Backlog.
+- **Current version:** `1.6.1` (`1.6.1+14`)
+- **Current focus:** Shipped `1.6.1+14` (fixed stale swapped/active-skipped reminder text by keeping weekly alarms `2147483002..2147483015` strictly planned and scheduling today-only override one-shots `2147483102`/`2147483103` via pure `decideSlotSchedule`; 158 unit tests across 13 files, signed APK and emulator T1–T4 verified); ready to pick the next item from Backlog.
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 50 |
+| Done | 51 |
 | In progress | 0 |
 | Next up | 0 |
 | Backlog | 65 |
@@ -145,6 +145,10 @@ Nothing queued yet — pick the next item from **Backlog**.
 
 ## Done
 
+### 1.6.1 (`1.6.1+14`)
+
+- Fixed stale swapped and active-skipped reminder text: kept repeating weekly alarms (`2147483002..2147483015`) strictly on planned `RoutinePlan` text and used today-only override one-shots (`2147483102` Morning / `2147483103` Night, same Done/Snooze actions & payloads) via pure-Dart `RoutineNotificationActions.decideSlotSchedule(...)` while delaying today's weekly alarm to next week (`delayFirstFire: true`); cancelled override one-shots on Undo, Skip, Done (Today/widget/notification), Pause, Disable, and midnight rollover; removed the stale-text risk from `docs/RISKS.md`; 158 unit tests across 13 files, emulator T1–T4 verified, signed APK verified, and version bump to `1.6.1+14` (`b4531c0`, 2026-12-02)
+
 ### 1.6.0 (`1.6.0+13`)
 
 - `AMPM-004`: Added single-day routine overrides for today only (**Skip tonight's/today's active**, **Skip this routine**, and Night-only **Swap tonight** to `Rest`, `Retinol`, `AHA`, or `Mask` night) with neutral inline banners and one-tap **Undo**, without editing `RoutinePlan` or `RoutineConfig`. Added pure-Dart `DayOverrideResolver` reusing `RoutineEngine.buildPmSteps`, Hive storage `am_pm_day_overrides` with 60-day pruning and corrupt-value preservation, streak-neutral History (`"Skipped by you"`), today-only reminder suppression (`delayFirstFire: true`) and Undo restore, home screen widget skipped/swapped rendering, optional `dayOverrides` in `schemaVersion: 1` backups (atomic 6-key restore), 151 passing unit tests across 13 files, signed APK + emulator verification, and version bump to `1.6.0+13` (postponing, automatic rescheduling of later nights, and skip-reason tags `AMPM-050` remain out of scope / backlog) (`3887186`, 2026-12-02)
@@ -265,12 +269,13 @@ Nothing queued yet — pick the next item from **Backlog**.
 | 2026-12-02 | Routine notification **Done** and **Snooze 15 min** reuse `routine:morning`/`routine:night` payloads, assign snooze IDs `2147483100`/`2147483101`, hand off to the live UI isolate via `IsolateNameServer` (with headless Hive fallback when killed), and re-arm the single weekly ID after **Done** dismisses it. | Preserves `1.4.1` notification compatibility, avoids new permissions/dependencies, keeps notification visible if Hive write fails, and works around `flutter_local_notifications` `cancel(id)` wiping next week's recurring alarm. |
 | 2026-12-02 | Move `com.example.am_pm/widget` `MethodChannel` into local Android path plugin `packages/am_pm_widget_bridge` and coordinate live/headless notification actions through pure-Dart `NotificationActionCoordinator` (immediate sync ack, 5 s timeout, FIFO UI queue). | `GeneratedPluginRegistrant` attaches the widget channel to every Flutter engine (including `ActionBroadcastReceiver`'s headless engine) with zero pub.dev dependencies or permissions, while ack-first handoff and FIFO queuing prevent dual-Hive opens and duplicate writes. |
 | 2026-12-02 | Single-day overrides (`AMPM-004`) live in a separate date-keyed Hive map (`am_pm_day_overrides`, pruned at 60 days) resolved at read time via `DayOverrideResolver` + `RoutineEngine.buildPmSteps`, leaving `RoutinePlan` and `RoutineConfig` immutable and using `delayFirstFire: true` to skip today's reminder while preserving weekly alarms. | Keeps the weekly schedule untouched, reuses every layering and Retinol/AHA separation rule without duplicating engine logic, avoids new permissions or dependencies, and stays backwards compatible in `schemaVersion: 1` backups. |
+| 2026-12-02 | Keep weekly routine alarms (`2147483002..2147483015`) strictly on planned text and route today-only swaps (`swap_*`) and active skips (`skip_active`) through non-repeating override one-shots (`2147483102` Morning / `2147483103` Night) decided by pure `RoutineNotificationActions.decideSlotSchedule`. | Eliminates the `1.6.0` stale-text hazard where a swapped or active-skipped notification repeated next week if the app was not opened, while preserving **Done** / **Snooze 15 min** actions and adding zero permissions or dependencies. |
 
 ## Release status
 
-- **Current version:** `1.6.0` (`1.6.0+13`)
+- **Current version:** `1.6.1` (`1.6.1+14`)
 - **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.6.0-arm64.apk` — **install this on your arm64 phone**
+  - `dist/AM-PM-1.6.1-arm64.apk` — **install this on your arm64 phone**
   - `dist/AM-PM-1.1.2-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.1-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.0-arm64.apk` — old release (delete by hand)
@@ -281,7 +286,7 @@ Nothing queued yet — pick the next item from **Backlog**.
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.6.0-arm64.apk
+  adb install -r dist\AM-PM-1.6.1-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 

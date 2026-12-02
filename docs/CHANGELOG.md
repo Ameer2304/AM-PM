@@ -2,6 +2,12 @@
 
 All notable changes to AM/PM are documented below, derived from the repository git history.
 
+## 1.6.1 (`1.6.1+14`) — 2026-12-02
+
+- **Fix stale swapped & active-skipped reminder text (`AMPM-004`):** Stopped writing swapped or active-skipped text into repeating weekly alarms (`2147483002..2147483015`). Weekly alarms now always carry the planned `RoutinePlan` text; when a today-only swap (`swap_*`) or active skip (`skip_active`) changes today's text before fire time (and the slot is enabled, unpaused, and not yet done), `RoutineReminderService` delays that single weekly alarm (`delayFirstFire: true`) to next week and schedules one non-repeating one-shot notification for today under reserved ID **`2147483102`** (Morning) or **`2147483103`** (Night) with the same **Done** / **Snooze 15 min** actions and `routine:morning` / `routine:night` payload (`b4531c0`).
+- **Pure scheduling decision & complete cancellation paths:** Extracted `RoutineNotificationActions.decideSlotSchedule(...)` (`lib/features/reminders/domain/routine_notification_actions.dart`) and ensured Undo, tapping the planned type, skipping after a swap, marking the slot done (Today, widget, or notification), pausing, disabling, and midnight rollover all cancel `2147483102`/`2147483103` while keeping next week's planned weekly alarm intact (`b4531c0`).
+- **Tests, verification & release:** Added 7 unit tests covering the full `decideSlotSchedule` matrix and expanded `day_override_test.dart` (`158` passing across `13` files), verified T1–T4 on `emulator-5554` (T5 cross-midnight marked manual on non-root emulator), verified signed APK (`dist/AM-PM-1.6.1-arm64.apk`, 0 new permissions), and bumped version to `1.6.1+14` (`b4531c0`).
+
 ## 1.6.0 (`1.6.0+13`) — 2026-12-02
 
 - **Single-day routine overrides (`AMPM-004`):** Added per-date, per-slot overrides for today only on the Today screen without modifying the weekly schedule (`RoutinePlan` or `RoutineConfig`). For any unfinished slot, users can **Skip tonight's / today's active** (when a removable strong active or mask is present), **Skip this routine**, or **Swap tonight** (Night-only: `Rest night`, `Retinol night`, `AHA night`, or `Mask night`, offered only when supported by non-expired shelf products), with a neutral inline banner and one-tap **Undo** (`3887186`).
