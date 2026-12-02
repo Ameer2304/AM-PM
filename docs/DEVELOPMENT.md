@@ -37,18 +37,31 @@ flutter pub get
 # Static analysis (expect 0 errors, 0 warnings, 1 known material_ui info)
 flutter analyze
 
-# Unit tests (routine engine, streak calculator, reminder messages/scheduling, backup_codec_test.dart)
+# Unit tests (10 test files under test/, listed below)
 flutter test
 
 # Run on connected Android device or emulator
 flutter run
 
-# Build debug APK
+# Build debug APK (does not require android/key.properties)
 flutter build apk --debug
 
-# Build signed split-per-ABI release APKs (see docs/RELEASE.md)
+# Build signed split-per-abi release APKs (requires android/key.properties; see docs/RELEASE.md)
 flutter build apk --release --split-per-abi
 ```
+
+Test files under `test/` (10 files):
+
+- `test/cores/utils/notification_service_test.dart` — Notification tap payload routing, `09:00` expiry fire-time computation, and expiry lead-time validation boundaries.
+- `test/cores/utils/safe_storage_test.dart` — Storage write failure rollback across notifiers, `am_pm_corrupt_*` preservation, and safe product ID generation.
+- `test/features/backup/data/backup_service_test.dart` — Atomic backup restore rollback on mid-restore write failure and post-write refresh ordering.
+- `test/features/backup/domain/backup_codec_test.dart` — `schemaVersion: 1` backup JSON encode/decode, invalid/corrupt rejection, legacy compatibility, and product ID validation.
+- `test/features/daily_log/domain/history_calendar_test.dart` — Monday-first History calendar grid generation, day status precedence, future days, and monthly stats.
+- `test/features/daily_log/domain/streak_calculator_test.dart` — Date-key parsing/formatting, current streak, longest streak, and paused-day skipping.
+- `test/features/reminders/domain/reminder_message_builder_test.dart` — Routine reminder IDs (`2147483002..2147483015`), message formatting, and next-fire calculations with pause floors.
+- `test/features/routine/domain/routine_config_test.dart` — Weekly active/mask frequency limits (`0..3` retinol/AHA, dynamic mask ceiling), JSON parsing, and `1.3.0` storage clamping.
+- `test/features/routine/domain/routine_engine_test.dart` — Layering order, strong-active separation/rotation, masks, warnings, and 80-combination config regression matrix.
+- `test/features/widget/domain/widget_summary_test.dart` — Widget `15:00` slot switching, step previews, snapshot JSON round-trip, and one-tap `markSlotDone`.
 
 ## 4. Common Problems Seen in This Repo
 
@@ -73,7 +86,7 @@ flutter build apk --release --split-per-abi
    & $adb shell dumpsys alarm | Select-String -Pattern "com.example.am_pm" -Context 0,3
    ```
 5. **`flutter_local_notifications` 17.2.4 weekly repeat + pause quirk:**
-   Passing `DateTimeComponents.dayOfWeekAndTime` on Android anchors the alarm to the current week and ignores a future pause date. `RoutineReminderService` passes `repeatWeekly: scheduledDate == normalDate` so paused alarms fire only on/after `pausedUntil`.
+   Passing `DateTimeComponents.dayOfWeekAndTime` on Android anchors the alarm to the current week and ignores a future pause date. Since `1.1.1`, `RoutineReminderService` passes `repeatWeekly: true` and `delayFirstFire: scheduledDate != normalDate`; when `delayFirstFire` is `true` on Android, `LocalNotificationService._scheduleDelayedWeeklyAndroid` schedules via the plugin's Android `MethodChannel` with `scheduledNotificationRepeatFrequency: 1` (`Weekly`) so alarms wait until on or after `pausedUntil` and resume weekly automatically without opening the app.
 6. **Single `flutter analyze` info notice (`material_ui`):**
    Flutter 3.47+ flags `export 'package:flutter/material.dart';` in `lib/cores/cores.dart:3:1` as deprecated in favor of `package:material_ui/material_ui.dart`. That package is not bundled in the Flutter SDK, so this single `info` is intentionally left alone until `material_ui` ships or is adopted.
 7. **Testing the home screen widget:**

@@ -163,7 +163,7 @@
 - **NFR-006 (Color-blind-safe status cues):** History calendar day statuses (`Done`, `Partial`, `Missed`, `Paused`, `Empty`) shall be distinguishable by both shape and color. — `Implemented`.
 - **NFR-007 (Accessibility text scaling):** App text shall respect Android system font scale settings. — `Partly` (`lib/app/am_pm_app.dart` currently clamps `MediaQuery.textScaler` to `0.85..0.99`, preventing large-font scaling; tracked in `AMPM-033` and `AMPM-011`).
 - **NFR-008 (Supported Android versions):** The app shall support Android `minSdk 24` (Android 7.0) through `targetSdk 36` (`compileSdk 36`, Android 16). — `Implemented` (resolved from Flutter Gradle plugin and verified via `aapt2 dump badging` on `1.4.1+10`).
-- **NFR-009 (Release build configuration):** Release APKs shall enable R8 code shrinking and resource shrinking (`minifyEnabled true`, `shrinkResources true`) with keep rules for `flutter_local_notifications` and fail fast if signing credentials are missing. — `Partly` (R8 shrinking and keep rules are active; missing `android/key.properties` currently skips release signing silently instead of failing fast, tracked in `AMPM-031`).
+- **NFR-009 (Release build configuration):** Release APKs shall enable R8 code shrinking and resource shrinking (`minifyEnabled true`, `shrinkResources true`) with keep rules for `flutter_local_notifications` and fail fast if `android/key.properties` or any required signing key is missing. — `Implemented` (validated at release task start in `android/app/build.gradle`; debug builds unaffected).
 
 ## 5. Assumptions & Constraints
 
@@ -223,4 +223,4 @@ Note: Automated coverage currently consists of domain and data unit tests; widge
 | `NFR-006` | `lib/features/daily_log/presentation/history_view.dart` | none | `Implemented` |
 | `NFR-007` | `lib/app/am_pm_app.dart` | none | `Partly` (`AMPM-033`) |
 | `NFR-008` | `android/app/build.gradle` | none | `Implemented` |
-| `NFR-009` | `android/app/build.gradle` | none | `Partly` (`AMPM-031`) |
+| `NFR-009` | `android/app/build.gradle` | none | `Implemented` |

@@ -2,30 +2,40 @@
 
 Current version in `pubspec.yaml`: **`1.4.1+10`** (personal Android sideload, no Play Store).
 
-## Keystore Location
+## Keystore Location & Safety
 
-The personal release signing keystore is stored outside the repository at:
-
-```text
-C:\Users\ameer\keystores\am_pm.jks
-```
+Keep the personal release signing keystore (`am_pm.jks`) **outside the repository** (for example in a dedicated keystores folder outside your workspace).
 
 - Algorithm: RSA 2048-bit
 - Validity: 10,000 days
 - Key alias: `am_pm`
 
-Keep a secure backup of this `.jks` file and its passwords. Future updates installed over an existing release build must be signed with the same key. Never commit the keystore or `android/key.properties` to git.
+**Important:**
+- **Never commit** `android/key.properties` or any `.jks` keystore file to git (both are listed in `.gitignore`).
+- **Keep an encrypted copy** of the `.jks` file and its passwords off this PC (for example in a password manager or encrypted drive).
+- **Losing the keystore breaks in-place upgrades:** Android rejects updates signed with a different key, so losing the keystore forces a full uninstall and reinstall, which wipes all local Hive app data unless you exported a JSON backup beforehand.
 
 ## Local Signing Configuration (`android/key.properties`)
 
-Create `android/key.properties` (git-ignored) with the following fields:
+Copy the tracked template [`android/key.properties.example`](../android/key.properties.example) to `android/key.properties` (gitignored) and replace the placeholder values:
 
 ```properties
-storePassword=<your-keystore-password>
-keyPassword=<your-key-password>
+storeFile=/path/outside/repo/am_pm.jks
+storePassword=YOUR_KEYSTORE_PASSWORD
 keyAlias=am_pm
-storeFile=C:/Users/ameer/keystores/am_pm.jks
+keyPassword=YOUR_KEY_PASSWORD
 ```
+
+| Key | Meaning |
+|---|---|
+| `storeFile` | Path to the `.jks` keystore file stored outside the repository (forward slashes work on Windows and Unix). |
+| `storePassword` | Password protecting the keystore file. |
+| `keyAlias` | Alias of the signing key inside the keystore (`am_pm`). |
+| `keyPassword` | Password protecting that key alias. |
+
+`android/app/build.gradle` validates `android/key.properties` at the start of any release Gradle task:
+- If `android/key.properties` is missing, any of the four keys is blank/missing, or `storeFile` does not exist, release builds fail early with a clear error pointing to this guide.
+- Debug builds (`flutter build apk --debug`), `flutter analyze`, and `flutter test` do **not** require `android/key.properties`.
 
 ## Build Signed Split-ABI Release APKs
 
@@ -40,7 +50,7 @@ flutter build apk --release --split-per-abi
 Output APKs:
 
 ```text
-build\app\outputs\flutter-apk\app-arm64-v8a-release.apk   # For arm64 phones (e.g. Galaxy S26 Ultra)
+build\app\outputs\flutter-apk\app-arm64-v8a-release.apk   # For arm64 phones
 build\app\outputs\flutter-apk\app-x86_64-release.apk      # For x86_64 Android emulators (not kept in dist/ unless needed)
 ```
 

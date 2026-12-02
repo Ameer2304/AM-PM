@@ -125,13 +125,13 @@ Because product IDs are strictly capped at `2147482999`, routine IDs start at `2
 4. Computes `notBeforeDate = settings.isPausedOn(now) ? settings.pausedUntil : null`.
 5. For each weekday `1..7` and each enabled slot with non-empty steps:
    - Computes both `normalDate` (unpaused next fire) and `scheduledDate` (respecting `notBeforeDate`).
-   - Passes `repeatWeekly: scheduledDate == normalDate` to `zonedSchedule`. This works around `flutter_local_notifications` 17.2.4 anchoring `DateTimeComponents.dayOfWeekAndTime` to `now` (which would otherwise ignore a future pause date). Once the pause ends, `clearExpiredPauseIfNeeded()` clears `pausedUntil` and restores weekly repetition for all 7 days.
+   - Schedules with `repeatWeekly: true` and `delayFirstFire: scheduledDate != normalDate`. Since `1.1.1` (`AMPM-028`), when `delayFirstFire` is `true` on Android, `LocalNotificationService._scheduleDelayedWeeklyAndroid` invokes `flutter_local_notifications`'s Android `MethodChannel` with `scheduledNotificationRepeatFrequency: 1` (`Weekly`) so the first fire waits until on or after `pausedUntil` and then repeats weekly automatically without opening the app.
 
 **What triggers a reschedule:**
 - App startup (`AmPmApp` watches `reminderSchedulerProvider`).
 - Any Shelf or Routine config change (`ProductNotifier` or `RoutineConfigNotifier` updates `routinePlanProvider`).
 - Any Settings reminder change (toggling Morning/Night, changing times, pausing, or resuming).
-- App resume, midnight timer, or returning to Today once a pause has expired (`DailyLogView._refreshTodayIfNeeded()` -> `clearExpiredPauseIfNeeded()`).
+- App resume, midnight timer, or returning to Today once a pause has expired (`DailyLogView._refreshTodayIfNeeded()` -> `clearExpiredPauseIfNeeded()`, which clears the expired `pausedUntil` field from stored settings).
 - Device reboot: `AndroidManifest.xml` registers `ScheduledNotificationReceiver` and `ScheduledNotificationBootReceiver` with `RECEIVE_BOOT_COMPLETED` and `USE_EXACT_ALARM` so Android restores pending alarms automatically.
 
 ## 7. App Start Flow & Notification-Tap Routing

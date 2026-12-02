@@ -219,7 +219,7 @@ AM-PM/
 - **Status:** Succeeded (exit code `0`) — built `build\app\outputs\flutter-apk\app-debug.apk` in 49.3s.
 - **Build Warning (stderr):**
   ```text
-  WARNING: Your Android app project: app located at: C:\Users\ameer\Projects\AM-PM\android\app\build.gradle
+  WARNING: Your Android app project: app located at: <repo-root>\android\app\build.gradle
   applies the Kotlin Gradle Plugin, which will cause build failures in future versions of Flutter.
   Please migrate your app to Built-in Kotlin using this guide: https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-app-developers
   ```

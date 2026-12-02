@@ -2,6 +2,10 @@
 
 All notable changes to AM/PM are documented below, derived from the repository git history.
 
+## Unreleased
+
+- **Release signing hygiene (`AMPM-031`, tooling only — no app code or version change):** Validated `android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`, and keystore file existence) early on release Gradle tasks in `android/app/build.gradle` without affecting debug builds, added tracked `android/key.properties.example`, updated `docs/RELEASE.md`, fixed stale reminder-pause docs (`docs/ARCHITECTURE.md`, `docs/DEVELOPMENT.md`), listed all 10 unit test files in `docs/DEVELOPMENT.md`, and removed local paths from tracked files.
+
 ## 1.4.1 (`1.4.1+10`) — 2026-12-02
 
 - **Safe storage writes (`AMPM-029a`):** Propagated Hive write failures from `SessionManager` (including `storeObjectList`) via rethrow backed by a minimal `KeyValueStore` interface; updated `ProductNotifier`, `DailyLogNotifier`, `ReminderSettingsNotifier`, `RoutineConfigNotifier`, and `ThemeModeNotifier` to persist before mutating state (or roll back to storage) and return failure status so UI actions show `"Could not save changes. Please try again."` once per failed action without leaving unsaved state on screen (`9572d4a`).
