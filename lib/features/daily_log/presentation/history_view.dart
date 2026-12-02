@@ -1,0 +1,875 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
+import 'package:am_pm/features/daily_log/domain/history_calendar.dart';
+import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
+import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
+import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
+import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
+
+class HistoryView extends ConsumerStatefulWidget {
+  const HistoryView({super.key});
+
+  static const String route = '/history';
+
+  @override
+  ConsumerState<HistoryView> createState() => _HistoryViewState();
+}
+
+class _HistoryViewState extends ConsumerState<HistoryView> {
+  static const List<String> _weekdayLabels = [
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
+
+  late DateTime _displayedMonth;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _displayedMonth = DateTime(now.year, now.month, 1);
+  }
+
+  void _shiftMonth(int delta) {
+    setState(() {
+      _displayedMonth = DateTime(
+        _displayedMonth.year,
+        _displayedMonth.month + delta,
+        1,
+      );
+    });
+  }
+
+  void _showDaySheet(
+    BuildContext context, {
+    required HistoryDayCell cell,
+    required bool isDark,
+    required DayRoutine? todayRoutine,
+  }) {
+    final record = cell.record;
+    final dateTitle = DateFormat('EEEE, d MMM yyyy').format(cell.date);
+
+    final String morningText;
+    final String nightText;
+    if (cell.isToday && todayRoutine != null) {
+      morningText = _todaySlotText(
+        planIds: todayRoutine.am.map((s) => s.product.id).toSet(),
+        checkedIds: record?.amCheckedIds ?? const {},
+      );
+      nightText = _todaySlotText(
+        planIds: todayRoutine.pm.map((s) => s.product.id).toSet(),
+        checkedIds: record?.pmCheckedIds ?? const {},
+      );
+    } else {
+      // Historical plan step counts are not stored in DailyLogRecord, so only
+      // report recorded check counts and overall completion status.
+      morningText = _pastSlotText(
+        record: record,
+        checkedCount: record?.amCheckedIds.length ?? 0,
+      );
+      nightText = _pastSlotText(
+        record: record,
+        checkedCount: record?.pmCheckedIds.length ?? 0,
+      );
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: isDark ? Palette.text2 : Palette.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              kGlobalPadding,
+              16.h,
+              kGlobalPadding,
+              24.h,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: isDark ? Palette.darkGrey : Palette.dividerColor,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                14.h.verticalSpace,
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextWidget(
+                        dateTitle,
+                        fontSize: kfsMedium,
+                        fontWeight: w600,
+                        textColor: isDark ? Colors.white : Palette.text2,
+                      ),
+                    ),
+                    _StatusBadge(status: cell.status, isDark: isDark),
+                  ],
+                ),
+                if (cell.isPaused) ...[
+                  8.h.verticalSpace,
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.pause_circle_outline,
+                        size: 16,
+                        color: _pausedColor(isDark),
+                      ),
+                      6.w.horizontalSpace,
+                      TextWidget(
+                        'Paused',
+                        fontSize: kfsVeryTiny,
+                        fontWeight: w600,
+                        textColor: _pausedColor(isDark),
+                      ),
+                    ],
+                  ),
+                ],
+                16.h.verticalSpace,
+                _SheetSlotRow(
+                  icon: Icons.wb_sunny_outlined,
+                  label: 'Morning',
+                  statusText: morningText,
+                  isDark: isDark,
+                ),
+                10.h.verticalSpace,
+                _SheetSlotRow(
+                  icon: Icons.nightlight_outlined,
+                  label: 'Night',
+                  statusText: nightText,
+                  isDark: isDark,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  static String _todaySlotText({
+    required Set<int> planIds,
+    required Set<int> checkedIds,
+  }) {
+    if (planIds.isEmpty) return 'Nothing scheduled';
+    final completed = checkedIds.intersection(planIds).length;
+    return '$completed of ${planIds.length} '
+        '${planIds.length == 1 ? 'step' : 'steps'}';
+  }
+
+  static String _pastSlotText({
+    required DailyLogRecord? record,
+    required int checkedCount,
+  }) {
+    if (record != null && record.done) {
+      if (checkedCount > 0) {
+        return 'Done ($checkedCount ${checkedCount == 1 ? 'step' : 'steps'})';
+      }
+      return 'Done';
+    }
+    if (checkedCount > 0) {
+      return '$checkedCount ${checkedCount == 1 ? 'step' : 'steps'} checked';
+    }
+    return 'Not completed';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final logs = ref.watch(dailyLogProvider);
+    final reminderSettings = ref.watch(reminderSettingsProvider);
+    final plan = ref.watch(routinePlanProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final currentMonth = DateTime(today.year, today.month, 1);
+    final isCurrentMonth = _displayedMonth.year == currentMonth.year &&
+        _displayedMonth.month == currentMonth.month;
+    final hasHistory = HistoryCalendarBuilder.hasAnyHistory(logs, today);
+
+    final doneDates = {
+      for (final entry in logs.entries)
+        if (entry.value.done) entry.key,
+    };
+    final currentStreak = StreakCalculator.current(
+      doneDates,
+      today,
+      skippedDates: reminderSettings.pausedDates,
+    );
+    final bestStreak = StreakCalculator.longestStreak(
+      doneDates,
+      today,
+      skippedDates: reminderSettings.pausedDates,
+    );
+    final monthData = HistoryCalendarBuilder.buildMonth(
+      year: _displayedMonth.year,
+      month: _displayedMonth.month,
+      logs: logs,
+      pausedDates: reminderSettings.pausedDates,
+      today: today,
+    );
+
+    final monthTitle = DateFormat('MMMM yyyy').format(_displayedMonth);
+    final monthStatsPrefix = isCurrentMonth
+        ? 'This month'
+        : DateFormat('MMM yyyy').format(_displayedMonth);
+    final monthStatsText =
+        '$monthStatsPrefix: ${monthData.stats.doneDays} of '
+        '${monthData.stats.totalDays} '
+        '${monthData.stats.totalDays == 1 ? 'day' : 'days'} done';
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: Icon(
+            Icons.arrow_back,
+            color: isDark ? Colors.white : Palette.text2,
+          ),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: TextWidget(
+          'History',
+          fontSize: kfsExtraLarge,
+          fontWeight: w600,
+          textColor: isDark ? Colors.white : Palette.text2,
+        ),
+        centerTitle: false,
+        elevation: 0,
+      ),
+      body: !hasHistory
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: kGlobalPadding),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.calendar_month_outlined,
+                      size: 44,
+                      color: Palette.text1.withValues(alpha: 0.7),
+                    ),
+                    12.h.verticalSpace,
+                    const TextWidget(
+                      'Complete a routine on Today and your history will show up here.',
+                      fontSize: kfsTiny,
+                      fontWeight: w500,
+                      textAlign: TextAlign.center,
+                      textColor: Palette.text1,
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                kGlobalPadding,
+                12.h,
+                kGlobalPadding,
+                24.h,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _StatCard(
+                          icon: currentStreak > 0
+                              ? Icons.local_fire_department_rounded
+                              : Icons.local_fire_department_outlined,
+                          iconColor: currentStreak > 0
+                              ? Palette.primaryColor
+                              : Palette.text1,
+                          value:
+                              '$currentStreak ${currentStreak == 1 ? 'day' : 'days'}',
+                          label: 'Current streak',
+                          isDark: isDark,
+                        ),
+                      ),
+                      10.w.horizontalSpace,
+                      Expanded(
+                        child: _StatCard(
+                          icon: Icons.emoji_events_outlined,
+                          iconColor: bestStreak > 0
+                              ? Palette.primaryColor
+                              : Palette.text1,
+                          value:
+                              '$bestStreak ${bestStreak == 1 ? 'day' : 'days'}',
+                          label: 'Best streak',
+                          isDark: isDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                  10.h.verticalSpace,
+                  Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 14.w,
+                      vertical: 10.h,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark ? Palette.text2 : Palette.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isDark ? Palette.darkGrey : Palette.borderColor,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.check_circle_outline,
+                          size: 18,
+                          color: Palette.primaryColor,
+                        ),
+                        8.w.horizontalSpace,
+                        Expanded(
+                          child: TextWidget(
+                            monthStatsText,
+                            fontSize: kfsTiny,
+                            fontWeight: w500,
+                            textColor: isDark ? Colors.white : Palette.text2,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  14.h.verticalSpace,
+                  Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.all(14.h),
+                    decoration: BoxDecoration(
+                      color: isDark ? Palette.text2 : Palette.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isDark ? Palette.darkGrey : Palette.borderColor,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            IconButton(
+                              tooltip: 'Previous month',
+                              icon: Icon(
+                                Icons.chevron_left,
+                                color: isDark ? Colors.white : Palette.text2,
+                              ),
+                              onPressed: () => _shiftMonth(-1),
+                            ),
+                            Expanded(
+                              child: TextWidget(
+                                monthTitle,
+                                fontSize: kfsMedium,
+                                fontWeight: w600,
+                                textAlign: TextAlign.center,
+                                textColor:
+                                    isDark ? Colors.white : Palette.text2,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Next month',
+                              icon: Icon(
+                                Icons.chevron_right,
+                                color: isCurrentMonth
+                                    ? Palette.text1.withValues(alpha: 0.35)
+                                    : (isDark ? Colors.white : Palette.text2),
+                              ),
+                              onPressed:
+                                  isCurrentMonth ? null : () => _shiftMonth(1),
+                            ),
+                          ],
+                        ),
+                        8.h.verticalSpace,
+                        Row(
+                          children: [
+                            for (final label in _weekdayLabels)
+                              Expanded(
+                                child: TextWidget(
+                                  label,
+                                  fontSize: kfsVeryTiny,
+                                  fontWeight: w600,
+                                  textAlign: TextAlign.center,
+                                  textColor: Palette.text1,
+                                ),
+                              ),
+                          ],
+                        ),
+                        8.h.verticalSpace,
+                        _MonthGrid(
+                          monthData: monthData,
+                          isDark: isDark,
+                          onTapDay: (cell) => _showDaySheet(
+                            context,
+                            cell: cell,
+                            isDark: isDark,
+                            todayRoutine:
+                                cell.isToday ? plan.forDate(today) : null,
+                          ),
+                        ),
+                        14.h.verticalSpace,
+                        Divider(
+                          height: 1,
+                          color: isDark ? Palette.darkGrey : Palette.borderColor,
+                        ),
+                        12.h.verticalSpace,
+                        _CalendarLegend(isDark: isDark),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+Color _partialColor(bool isDark) =>
+    isDark ? const Color(0xFFF59E0B) : const Color(0xFFB45309);
+
+Color _missedColor(bool isDark) =>
+    isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280);
+
+Color _pausedColor(bool isDark) =>
+    isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+
+String _statusLabel(HistoryDayStatus status) {
+  switch (status) {
+    case HistoryDayStatus.done:
+      return 'Done';
+    case HistoryDayStatus.partial:
+      return 'Partial';
+    case HistoryDayStatus.missed:
+      return 'Missed';
+    case HistoryDayStatus.paused:
+      return 'Paused';
+    case HistoryDayStatus.empty:
+      return 'No log';
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String value;
+  final String label;
+  final bool isDark;
+
+  const _StatCard({
+    required this.icon,
+    required this.iconColor,
+    required this.value,
+    required this.label,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+      decoration: BoxDecoration(
+        color: isDark ? Palette.text2 : Palette.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? Palette.darkGrey : Palette.borderColor,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: iconColor),
+              6.w.horizontalSpace,
+              Expanded(
+                child: TextWidget(
+                  value,
+                  fontSize: kfsMedium,
+                  fontWeight: w600,
+                  textColor: isDark ? Colors.white : Palette.text2,
+                ),
+              ),
+            ],
+          ),
+          4.h.verticalSpace,
+          TextWidget(
+            label,
+            fontSize: kfsVeryTiny,
+            fontWeight: w400,
+            textColor: Palette.text1,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MonthGrid extends StatelessWidget {
+  final HistoryMonthData monthData;
+  final bool isDark;
+  final ValueChanged<HistoryDayCell> onTapDay;
+
+  const _MonthGrid({
+    required this.monthData,
+    required this.isDark,
+    required this.onTapDay,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final slots = <HistoryDayCell?>[
+      for (var i = 0; i < monthData.leadingEmptyCells; i++) null,
+      ...monthData.days,
+    ];
+    while (slots.length % 7 != 0) {
+      slots.add(null);
+    }
+
+    final rowCount = slots.length ~/ 7;
+    return Column(
+      children: [
+        for (var r = 0; r < rowCount; r++) ...[
+          if (r > 0) 6.h.verticalSpace,
+          Row(
+            children: [
+              for (var c = 0; c < 7; c++)
+                Expanded(
+                  child: slots[r * 7 + c] == null
+                      ? const SizedBox(height: 48)
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: _DayCellTile(
+                            cell: slots[r * 7 + c]!,
+                            isDark: isDark,
+                            onTap: slots[r * 7 + c]!.isFuture
+                                ? null
+                                : () => onTapDay(slots[r * 7 + c]!),
+                          ),
+                        ),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _DayCellTile extends StatelessWidget {
+  final HistoryDayCell cell;
+  final bool isDark;
+  final VoidCallback? onTap;
+
+  const _DayCellTile({
+    required this.cell,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final Color bgColor;
+    switch (cell.status) {
+      case HistoryDayStatus.done:
+        bgColor = Palette.primaryColor.withValues(alpha: isDark ? 0.28 : 0.14);
+      case HistoryDayStatus.partial:
+        bgColor = _partialColor(isDark).withValues(alpha: isDark ? 0.22 : 0.12);
+      case HistoryDayStatus.missed:
+        bgColor = _missedColor(isDark).withValues(alpha: isDark ? 0.14 : 0.08);
+      case HistoryDayStatus.paused:
+        bgColor = _pausedColor(isDark).withValues(alpha: isDark ? 0.22 : 0.12);
+      case HistoryDayStatus.empty:
+        bgColor = Colors.transparent;
+    }
+
+    final Color textColor;
+    if (cell.isFuture) {
+      textColor = Palette.text1.withValues(alpha: 0.35);
+    } else if (cell.status == HistoryDayStatus.empty) {
+      textColor = isDark ? Colors.white70 : Palette.text2;
+    } else {
+      textColor = isDark ? Colors.white : Palette.text2;
+    }
+
+    final semanticLabel = StringBuffer(
+      '${DateFormat('d MMM yyyy').format(cell.date)}, '
+      '${cell.isFuture ? 'Future' : _statusLabel(cell.status)}',
+    );
+    if (cell.isToday) semanticLabel.write(', Today');
+    if (cell.isPaused && cell.status != HistoryDayStatus.paused) {
+      semanticLabel.write(', Paused');
+    }
+
+    return Semantics(
+      button: !cell.isFuture,
+      enabled: !cell.isFuture,
+      label: semanticLabel.toString(),
+      child: Material(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            height: 48,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: cell.isToday
+                  ? Border.all(color: Palette.primaryColor, width: 2)
+                  : null,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                TextWidget(
+                  '${cell.date.day}',
+                  fontSize: kfsVeryTiny,
+                  fontWeight: cell.isToday || cell.status == HistoryDayStatus.done
+                      ? w600
+                      : w500,
+                  textColor: textColor,
+                ),
+                2.h.verticalSpace,
+                _StatusGlyph(status: cell.status, isDark: isDark),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusGlyph extends StatelessWidget {
+  final HistoryDayStatus status;
+  final bool isDark;
+
+  const _StatusGlyph({
+    required this.status,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    switch (status) {
+      case HistoryDayStatus.done:
+        return Container(
+          width: 15,
+          height: 15,
+          decoration: const BoxDecoration(
+            color: Palette.primaryColor,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(Icons.check, size: 11, color: Colors.white),
+        );
+      case HistoryDayStatus.partial:
+        return Icon(
+          Icons.contrast,
+          size: 14,
+          color: _partialColor(isDark),
+        );
+      case HistoryDayStatus.missed:
+        return Icon(
+          Icons.close,
+          size: 13,
+          color: _missedColor(isDark),
+        );
+      case HistoryDayStatus.paused:
+        return Icon(
+          Icons.pause,
+          size: 14,
+          color: _pausedColor(isDark),
+        );
+      case HistoryDayStatus.empty:
+        return const SizedBox(height: 14);
+    }
+  }
+}
+
+class _CalendarLegend extends StatelessWidget {
+  final bool isDark;
+
+  const _CalendarLegend({required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 14.w,
+      runSpacing: 8.h,
+      alignment: WrapAlignment.center,
+      children: [
+        _LegendItem(
+          glyph: _StatusGlyph(status: HistoryDayStatus.done, isDark: isDark),
+          label: 'Done',
+          isDark: isDark,
+        ),
+        _LegendItem(
+          glyph: _StatusGlyph(status: HistoryDayStatus.partial, isDark: isDark),
+          label: 'Partial',
+          isDark: isDark,
+        ),
+        _LegendItem(
+          glyph: _StatusGlyph(status: HistoryDayStatus.missed, isDark: isDark),
+          label: 'Missed',
+          isDark: isDark,
+        ),
+        _LegendItem(
+          glyph: _StatusGlyph(status: HistoryDayStatus.paused, isDark: isDark),
+          label: 'Paused',
+          isDark: isDark,
+        ),
+        _LegendItem(
+          glyph: Container(
+            width: 14,
+            height: 14,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: Palette.primaryColor, width: 2),
+            ),
+          ),
+          label: 'Today',
+          isDark: isDark,
+        ),
+      ],
+    );
+  }
+}
+
+class _LegendItem extends StatelessWidget {
+  final Widget glyph;
+  final String label;
+  final bool isDark;
+
+  const _LegendItem({
+    required this.glyph,
+    required this.label,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        glyph,
+        5.w.horizontalSpace,
+        TextWidget(
+          label,
+          fontSize: kfsVeryTiny,
+          fontWeight: w400,
+          textColor: isDark ? Colors.white70 : Palette.text1,
+        ),
+      ],
+    );
+  }
+}
+
+class _StatusBadge extends StatelessWidget {
+  final HistoryDayStatus status;
+  final bool isDark;
+
+  const _StatusBadge({
+    required this.status,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final Color accent;
+    switch (status) {
+      case HistoryDayStatus.done:
+        accent = Palette.primaryColor;
+      case HistoryDayStatus.partial:
+        accent = _partialColor(isDark);
+      case HistoryDayStatus.missed:
+        accent = _missedColor(isDark);
+      case HistoryDayStatus.paused:
+        accent = _pausedColor(isDark);
+      case HistoryDayStatus.empty:
+        accent = Palette.text1;
+    }
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: isDark ? 0.25 : 0.14),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: TextWidget(
+        _statusLabel(status),
+        fontSize: kfsVeryTiny,
+        fontWeight: w600,
+        textColor: accent,
+      ),
+    );
+  }
+}
+
+class _SheetSlotRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String statusText;
+  final bool isDark;
+
+  const _SheetSlotRow({
+    required this.icon,
+    required this.label,
+    required this.statusText,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+      decoration: BoxDecoration(
+        color: isDark
+            ? Palette.grey.withValues(alpha: 0.6)
+            : Palette.backgroundColor,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: isDark ? Palette.darkGrey : Palette.borderColor,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: Palette.primaryColor),
+          10.w.horizontalSpace,
+          TextWidget(
+            label,
+            fontSize: kfsTiny,
+            fontWeight: w600,
+            textColor: isDark ? Colors.white : Palette.text2,
+          ),
+          const Spacer(),
+          TextWidget(
+            statusText,
+            fontSize: kfsTiny,
+            fontWeight: w400,
+            textColor: isDark ? Colors.white70 : Palette.text1,
+          ),
+        ],
+      ),
+    );
+  }
+}

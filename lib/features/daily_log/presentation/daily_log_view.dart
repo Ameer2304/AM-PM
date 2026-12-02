@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
+import 'package:am_pm/features/daily_log/presentation/history_view.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/nav_bar/nav_bar_notifier.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
@@ -151,6 +152,20 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
         centerTitle: false,
         elevation: 0,
         actions: [
+          IconButton(
+            tooltip: 'History',
+            icon: Icon(
+              Icons.calendar_month_outlined,
+              color: isDark ? Colors.white : Palette.text2,
+            ),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const HistoryView(),
+                ),
+              );
+            },
+          ),
           IconButton(
             tooltip: 'Settings',
             icon: Icon(

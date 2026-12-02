@@ -173,6 +173,119 @@ void main() {
     });
   });
 
+  group('StreakCalculator.longestStreak', () {
+    test('returns 0 when empty or only skipped dates exist', () {
+      final today = DateTime(2026, 12, 2);
+      expect(StreakCalculator.longestStreak(<String>{}, today), 0);
+      expect(
+        StreakCalculator.longestStreak(
+          <String>{},
+          today,
+          skippedDates: {'2026-12-01', '2026-12-02'},
+        ),
+        0,
+      );
+    });
+
+    test('returns 1 for a single completed day', () {
+      expect(
+        StreakCalculator.longestStreak({'2026-11-10'}, DateTime(2026, 12, 2)),
+        1,
+      );
+    });
+
+    test('returns best past run when it is longer than current streak', () {
+      final today = DateTime(2026, 12, 2);
+      final doneDates = {
+        // Past 5-day run
+        '2026-10-10',
+        '2026-10-11',
+        '2026-10-12',
+        '2026-10-13',
+        '2026-10-14',
+        // Gap -> current 2-day run
+        '2026-12-01',
+        '2026-12-02',
+      };
+      expect(StreakCalculator.current(doneDates, today), 2);
+      expect(StreakCalculator.longestStreak(doneDates, today), 5);
+    });
+
+    test('paused days inside a run bridge it without adding to count', () {
+      final today = DateTime(2026, 12, 2);
+      final doneDates = {
+        '2026-11-01',
+        '2026-11-02',
+        // 3 and 4 paused
+        '2026-11-05',
+        '2026-11-06',
+        // 7 missed (gap)
+        '2026-11-08',
+      };
+      final skippedDates = {'2026-11-03', '2026-11-04'};
+      expect(
+        StreakCalculator.longestStreak(
+          doneDates,
+          today,
+          skippedDates: skippedDates,
+        ),
+        4,
+      );
+    });
+
+    test('day that is both done and paused counts as done', () {
+      final today = DateTime(2026, 12, 2);
+      expect(
+        StreakCalculator.longestStreak(
+          {'2026-11-10', '2026-11-11', '2026-11-12'},
+          today,
+          skippedDates: {'2026-11-11'},
+        ),
+        3,
+      );
+    });
+
+    test('today unfinished does not break a run ending yesterday', () {
+      final today = DateTime(2026, 12, 2);
+      final doneDates = {'2026-11-29', '2026-11-30', '2026-12-01'};
+      expect(StreakCalculator.current(doneDates, today), 3);
+      expect(StreakCalculator.longestStreak(doneDates, today), 3);
+    });
+
+    test('crosses month, leap-year, and year boundaries accurately', () {
+      // Leap year Feb -> Mar
+      expect(
+        StreakCalculator.longestStreak(
+          {'2024-02-28', '2024-02-29', '2024-03-01', '2024-03-02'},
+          DateTime(2024, 3, 5),
+        ),
+        4,
+      );
+
+      // Year boundary Dec -> Jan with a paused day on Dec 31
+      expect(
+        StreakCalculator.longestStreak(
+          {'2026-12-29', '2026-12-30', '2027-01-01', '2027-01-02'},
+          DateTime(2027, 1, 10),
+          skippedDates: {'2026-12-31'},
+        ),
+        4,
+      );
+    });
+
+    test('ignores future dates and malformed keys', () {
+      final today = DateTime(2026, 12, 2);
+      final doneDates = {
+        '2026-12-01',
+        '2026-12-02',
+        '2026-12-03', // future
+        '2026-02-30', // invalid calendar date
+        'not-a-date',
+      };
+      expect(StreakCalculator.longestStreak(doneDates, today), 2);
+    });
+  });
+
   group('DailyLogRecord', () {
     test('computeDone requires every non-empty section to be fully checked', () {
       expect(
