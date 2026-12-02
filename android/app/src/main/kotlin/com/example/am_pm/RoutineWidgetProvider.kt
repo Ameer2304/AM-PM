@@ -4,7 +4,6 @@ import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -15,6 +14,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
+import com.example.am_pm_widget_bridge.AmPmWidgetBridgePlugin
 import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
@@ -65,10 +65,10 @@ class RoutineWidgetProvider : AppWidgetProvider() {
 
     private fun triggerDartAction(context: Context, method: String, slot: String?) {
         val args = if (slot != null) mapOf("slot" to slot) else null
-        val liveChannel = activeChannel
+        val liveChannel = AmPmWidgetBridgePlugin.activeChannel
         if (liveChannel != null) {
             mainHandler.post {
-                activeChannel?.invokeMethod(method, args)
+                AmPmWidgetBridgePlugin.activeChannel?.invokeMethod(method, args)
             }
             return
         }
@@ -167,51 +167,23 @@ class RoutineWidgetProvider : AppWidgetProvider() {
 
     companion object {
         private const val TAG = "RoutineWidgetProvider"
-        const val PREFS_NAME = "am_pm_widget_prefs"
-        const val KEY_SNAPSHOT = "widget_snapshot"
-        const val KEY_CALLBACK_HANDLE = "widget_callback_handle"
-        const val CHANNEL_NAME = "com.example.am_pm/widget"
-        const val BACKGROUND_CHANNEL_NAME = "com.example.am_pm/widget_background"
-        const val ACTION_OPEN_TODAY = "com.example.am_pm.WIDGET_OPEN_TODAY"
+        const val PREFS_NAME = AmPmWidgetBridgePlugin.PREFS_NAME
+        const val KEY_SNAPSHOT = AmPmWidgetBridgePlugin.KEY_SNAPSHOT
+        const val KEY_CALLBACK_HANDLE = AmPmWidgetBridgePlugin.KEY_CALLBACK_HANDLE
+        const val CHANNEL_NAME = AmPmWidgetBridgePlugin.CHANNEL_NAME
+        const val BACKGROUND_CHANNEL_NAME = AmPmWidgetBridgePlugin.BACKGROUND_CHANNEL_NAME
+        const val ACTION_OPEN_TODAY = AmPmWidgetBridgePlugin.ACTION_OPEN_TODAY
         const val ACTION_MARK_DONE = "com.example.am_pm.WIDGET_MARK_DONE"
         const val EXTRA_SLOT = "widget_slot"
-        const val EXTRA_LAUNCH_PAYLOAD = "widget_payload"
+        const val EXTRA_LAUNCH_PAYLOAD = AmPmWidgetBridgePlugin.EXTRA_LAUNCH_PAYLOAD
         private const val NIGHT_CUTOFF_HOUR = 15
         private const val COMPACT_HEIGHT_DP = 80
         private const val BACKGROUND_TIMEOUT_MS = 8000L
 
         private val mainHandler = Handler(Looper.getMainLooper())
 
-        @Volatile
-        var activeChannel: MethodChannel? = null
-
-        fun saveCallbackHandle(context: Context, handle: Long) {
-            context.applicationContext
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putLong(KEY_CALLBACK_HANDLE, handle)
-                .apply()
-        }
-
         fun saveSnapshot(context: Context, snapshotJson: String) {
-            val appContext = context.applicationContext
-            appContext
-                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putString(KEY_SNAPSHOT, snapshotJson)
-                .commit()
-            updateAllWidgets(appContext)
-        }
-
-        fun updateAllWidgets(context: Context) {
-            val appContext = context.applicationContext
-            val manager = AppWidgetManager.getInstance(appContext)
-            val ids = manager.getAppWidgetIds(
-                ComponentName(appContext, RoutineWidgetProvider::class.java),
-            )
-            for (id in ids) {
-                renderWidget(appContext, manager, id)
-            }
+            AmPmWidgetBridgePlugin.saveSnapshot(context, snapshotJson)
         }
 
         private fun todayDateKey(): String {

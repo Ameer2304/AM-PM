@@ -80,20 +80,6 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
     }
   }
 
-  /// Reopens Hive from disk and refreshes in-memory log state (used after a
-  /// background isolate writes while the UI isolate was unreachable).
-  Future<void> reloadFromStorage() async {
-    try {
-      await _sessionManager.reloadFromDisk();
-      state = _readFromStorage();
-    } catch (e) {
-      AppLogger.logWarning(
-        'Error reloading daily logs from storage: $e',
-        tag: 'DailyLogNotifier',
-      );
-    }
-  }
-
   Future<bool> toggleStep({
     required DateTime date,
     required bool isMorning,

@@ -9,6 +9,7 @@ import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/reminders/data/routine_reminder_service.dart';
+import 'package:am_pm/features/reminders/domain/notification_action_coordinator.dart';
 import 'package:am_pm/features/reminders/domain/reminder_message_builder.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
@@ -18,17 +19,22 @@ import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
+import 'package:am_pm/features/widget/data/home_widget_service.dart';
 import 'package:am_pm/features/widget/domain/widget_summary.dart';
 
-/// Port name registered by the live UI isolate so notification actions tapped
-/// while the app is running in the background can update Riverpod and the
-/// home screen widget directly without opening Hive from a second isolate.
+/// Port name registered by the live UI isolate so notification and widget
+/// background isolates hand off actions to the UI isolate whenever it is alive
+/// in the same process.
+///
+/// WHY: POSIX file locks (`flock`/`fcntl`) on Android/Linux are per-process,
+/// not per-isolate. Two `Hive` instances open simultaneously inside one OS
+/// process do not lock each other and can corrupt or overwrite box frames.
+/// Therefore a background isolate MUST NEVER open Hive while the UI isolate
+/// holds Hive open in the same process.
 const String notificationActionSyncPortName = 'am_pm_notification_action_sync';
 
-/// Maximum time the background isolate waits for the live UI isolate before
-/// falling back to direct headless Hive persistence.
-const int notificationActionSyncTimeoutMs = 1500;
-
+final NotificationActionCoordinator _backgroundCoordinator =
+    NotificationActionCoordinator();
 Future<void> _backgroundActionQueue = Future<void>.value();
 bool _backgroundHiveInitialized = false;
 
@@ -53,50 +59,77 @@ Future<void> _processBackgroundResponse(NotificationResponse response) async {
   final slot = RoutineNotificationActions.slotFromPayload(response.payload);
   if (action == null || slot == null) return;
 
-  // Prefer the live UI isolate when available so Hive stays single-isolate and
-  // Today, History, and the home screen widget refresh immediately.
-  final livePort = IsolateNameServer.lookupPortByName(
-    notificationActionSyncPortName,
-  );
-  if (livePort != null) {
-    final replyPort = ReceivePort();
-    try {
-      livePort.send(<String, Object?>{
-        'actionId': response.actionId,
-        'payload': response.payload,
-        'notificationId': response.id,
-        'sentAtMs': DateTime.now().millisecondsSinceEpoch,
-        'replyPort': replyPort.sendPort,
-      });
-      final handled = await replyPort.first.timeout(
-        const Duration(milliseconds: notificationActionSyncTimeoutMs),
-        onTimeout: () => false,
-      );
-      if (handled == true) {
-        return;
-      }
-    } catch (e) {
-      AppLogger.logWarning(
-        'Live UI isolate handoff failed ($e); falling back to headless Hive',
-        tag: 'NotificationAction',
-      );
-    } finally {
-      replyPort.close();
-    }
-  }
-
-  await _handleActionHeadless(
+  final request = _backgroundCoordinator.createRequest(
     action: action,
     slot: slot,
     notificationId: response.id,
   );
+
+  await _backgroundCoordinator.dispatchFromBackground(
+    request: request,
+    trySendToUi: (req) => _trySendNotificationActionToLiveUi(req),
+    onHeadlessFallback: _handleActionHeadless,
+  );
 }
 
-Future<void> _handleActionHeadless({
-  required RoutineNotificationAction action,
-  required WidgetSlot slot,
-  required int? notificationId,
-}) async {
+Future<bool>? _trySendNotificationActionToLiveUi(
+  NotificationActionRequest request,
+) {
+  final livePort = IsolateNameServer.lookupPortByName(
+    notificationActionSyncPortName,
+  );
+  if (livePort == null) return null;
+
+  final replyPort = ReceivePort();
+  final completer = Completer<bool>();
+  late final StreamSubscription<dynamic> sub;
+  sub = replyPort.listen(
+    (message) {
+      if (!completer.isCompleted) {
+        completer.complete(message == true);
+      }
+      sub.cancel();
+      replyPort.close();
+    },
+    onError: (_) {
+      if (!completer.isCompleted) completer.complete(false);
+      sub.cancel();
+      replyPort.close();
+    },
+    onDone: () {
+      if (!completer.isCompleted) completer.complete(false);
+    },
+  );
+
+  try {
+    livePort.send(<String, Object?>{
+      'kind': 'notification',
+      'actionId': request.actionId,
+      'action': request.action.name,
+      'slot': request.slot.name,
+      'notificationId': request.notificationId,
+      'sentAtMs': request.sentAtMs,
+      'replyPort': replyPort.sendPort,
+    });
+  } catch (e) {
+    AppLogger.logWarning(
+      'Live UI isolate send failed ($e); falling back to headless Hive',
+      tag: 'NotificationAction',
+    );
+    sub.cancel();
+    replyPort.close();
+    return null;
+  }
+
+  return completer.future.whenComplete(() {
+    sub.cancel();
+    replyPort.close();
+  });
+}
+
+Future<void> _handleActionHeadless(NotificationActionRequest request) async {
+  // Never open Hive from this headless isolate if a live UI isolate holds it
+  // open in the same process (per-process POSIX file locking).
   WidgetsFlutterBinding.ensureInitialized();
 
   if (!_backgroundHiveInitialized) {
@@ -108,29 +141,40 @@ Future<void> _handleActionHeadless({
   }
   await Hive.openBox(localCacheBox);
 
+  final now = DateTime.now();
+  late final RoutinePlan plan;
+  late final DayRoutine dayRoutine;
+  late Map<String, DailyLogRecord> logs;
+  late final ReminderSettings reminderSettings;
+  late final String themeMode;
+  var persistFailed = false;
+
   try {
     final session = SessionManager();
-    final now = DateTime.now();
-
     final products = _readProducts(session);
     final routineConfig = _readRoutineConfig(session);
-    final plan = RoutineEngine.generate(
+    plan = RoutineEngine.generate(
       products,
       today: now,
       config: routineConfig,
     );
-    final dayRoutine = plan.forDate(now);
-    final logs = _readLogs(session);
-    final reminderSettings = _readReminderSettings(session);
+    dayRoutine = plan.forDate(now);
+    logs = _readLogs(session);
+    reminderSettings = _readReminderSettings(session);
+    themeMode = readStoredThemeModeName(session);
 
-    final plugin = FlutterLocalNotificationsPlugin();
-
-    switch (action) {
-      case RoutineNotificationAction.done:
+    if (request.action == RoutineNotificationAction.done) {
+      final alreadyDone = RoutineNotificationActions.isSlotDone(
+        logs: logs,
+        date: now,
+        slot: request.slot,
+        dayRoutine: dayRoutine,
+      );
+      if (!alreadyDone) {
         final updatedLogs = WidgetSummaryBuilder.markSlotDone(
           logs: logs,
           date: now,
-          slot: slot,
+          slot: request.slot,
           dayRoutine: dayRoutine,
         );
         if (!identical(updatedLogs, logs)) {
@@ -143,61 +187,81 @@ Future<void> _handleActionHeadless({
                   entry.key: entry.value.toJson(),
               },
             );
+            logs = updatedLogs;
           } catch (e) {
             // Keep the notification visible and show nothing on write failure.
             AppLogger.logError(
               'Failed to persist Done action from notification: $e',
               tag: 'NotificationAction',
             );
-            return;
+            persistFailed = true;
           }
         }
-
-        await dismissNotificationAndPreserveWeekly(
-          plugin: plugin,
-          notificationId: notificationId,
-          slot: slot,
-          settings: reminderSettings,
-          plan: plan,
-        );
-        break;
-
-      case RoutineNotificationAction.snooze:
-        final shouldSnooze = RoutineNotificationActions.shouldScheduleSnooze(
-          settings: reminderSettings,
-          logs: logs,
-          now: now,
-          slot: slot,
-          dayRoutine: dayRoutine,
-        );
-        final snoozeId = RoutineNotificationActions.snoozeNotificationId(slot);
-        if (!shouldSnooze) {
-          await _safeCancel(plugin, snoozeId);
-          return;
-        }
-
-        final message = ReminderMessageBuilder.build(
-          dayRoutine: dayRoutine,
-          isMorning: slot == WidgetSlot.morning,
-        );
-        if (message == null) return;
-
-        await LocalNotificationService.ensureLocalTimezone();
-        final fireTime = tz.TZDateTime.from(
-          RoutineNotificationActions.snoozeFireTime(now),
-          tz.local,
-        );
-        await LocalNotificationService.scheduleRoutineSnoozeWithPlugin(
-          plugin: plugin,
-          slot: slot,
-          title: message.title,
-          body: message.body,
-          scheduledDate: fireTime,
-        );
-        break;
+      }
     }
   } finally {
+    // Close Hive immediately after storage access so writes flush before
+    // notification/widget IPC or a subsequent app launch.
     await Hive.close();
+  }
+
+  if (persistFailed) return;
+
+  final plugin = FlutterLocalNotificationsPlugin();
+  switch (request.action) {
+    case RoutineNotificationAction.done:
+      await dismissNotificationAndPreserveWeekly(
+        plugin: plugin,
+        notificationId: request.notificationId,
+        slot: request.slot,
+        settings: reminderSettings,
+        plan: plan,
+      );
+      final snapshot = WidgetSummaryBuilder.buildDaySnapshot(
+        plan: plan,
+        logs: logs,
+        pausedDates: reminderSettings.pausedDates,
+        themeMode: themeMode,
+        now: now,
+      );
+      // Uses AmPmWidgetBridgePlugin registered on this headless FlutterEngine.
+      await HomeWidgetService.instance.pushSnapshot(snapshot);
+      break;
+
+    case RoutineNotificationAction.snooze:
+      final shouldSnooze = RoutineNotificationActions.shouldScheduleSnooze(
+        settings: reminderSettings,
+        logs: logs,
+        now: now,
+        slot: request.slot,
+        dayRoutine: dayRoutine,
+      );
+      final snoozeId =
+          RoutineNotificationActions.snoozeNotificationId(request.slot);
+      if (!shouldSnooze) {
+        await _safeCancel(plugin, snoozeId);
+        return;
+      }
+
+      final message = ReminderMessageBuilder.build(
+        dayRoutine: dayRoutine,
+        isMorning: request.slot == WidgetSlot.morning,
+      );
+      if (message == null) return;
+
+      await LocalNotificationService.ensureLocalTimezone();
+      final fireTime = tz.TZDateTime.from(
+        RoutineNotificationActions.snoozeFireTime(now),
+        tz.local,
+      );
+      await LocalNotificationService.scheduleRoutineSnoozeWithPlugin(
+        plugin: plugin,
+        slot: request.slot,
+        title: message.title,
+        body: message.body,
+        scheduledDate: fireTime,
+      );
+      break;
   }
 }
 

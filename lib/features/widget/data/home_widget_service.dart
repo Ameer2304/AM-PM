@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:ui';
 
 import 'package:flutter/services.dart';
@@ -8,6 +10,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
+import 'package:am_pm/features/reminders/data/routine_notification_action_handler.dart';
+import 'package:am_pm/features/reminders/domain/notification_action_coordinator.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
@@ -47,7 +51,8 @@ final widgetSyncProvider = Provider<void>((ref) {
   service.pushSnapshot(snapshot);
 });
 
-/// MethodChannel bridge between Flutter and Android's [RoutineWidgetProvider].
+/// MethodChannel bridge between Flutter and Android's [AmPmWidgetBridgePlugin]
+/// / [RoutineWidgetProvider].
 class HomeWidgetService {
   HomeWidgetService._();
 
@@ -124,7 +129,9 @@ class HomeWidgetService {
   }
 
   /// Serializes writes of [snapshot] to native SharedPreferences and triggers
-  /// an immediate Android AppWidget redraw. Never throws.
+  /// an immediate Android AppWidget redraw. Safe to call from UI or headless
+  /// isolates because [AmPmWidgetBridgePlugin] is registered on every engine.
+  /// Never throws.
   Future<void> pushSnapshot(WidgetDaySnapshot snapshot) {
     if (!Platform.isAndroid) return Future<void>.value();
     _pendingPush = _pendingPush.then((_) async {
@@ -167,10 +174,56 @@ void homeWidgetBackgroundEntryPoint() {
   channel.invokeMethod<void>('backgroundReady');
 }
 
+/// Hands off to the live UI isolate if one is already running in this process
+/// (e.g. during an Activity startup/teardown gap when `activeChannel` was null).
+///
+/// WHY: POSIX file locks on Android/Linux are per-process, so opening a second
+/// Hive instance in the same process while the UI isolate holds Hive open would
+/// race on the box file. Returning `''` tells [RoutineWidgetProvider] that the
+/// UI isolate will push the updated snapshot itself.
+Future<bool> _tryForwardWidgetActionToLiveUi({
+  required bool markSlot,
+  WidgetSlot? slotOverride,
+}) async {
+  final livePort = IsolateNameServer.lookupPortByName(
+    notificationActionSyncPortName,
+  );
+  if (livePort == null) return false;
+
+  final replyPort = ReceivePort();
+  try {
+    final now = DateTime.now();
+    final slot = slotOverride ?? WidgetSummaryBuilder.slotForTime(now);
+    livePort.send(<String, Object?>{
+      'kind': markSlot ? 'widget_mark_done' : 'widget_refresh',
+      'slot': slot.name,
+      'actionId': 'widget:${slot.name}:${now.millisecondsSinceEpoch}',
+      'sentAtMs': now.millisecondsSinceEpoch,
+      'replyPort': replyPort.sendPort,
+    });
+    final acked = await replyPort.first.timeout(
+      notificationActionAckTimeout,
+      onTimeout: () => false,
+    );
+    return acked == true;
+  } catch (_) {
+    return false;
+  } finally {
+    replyPort.close();
+  }
+}
+
 Future<String> _runBackgroundAction({
   required bool markSlot,
   WidgetSlot? slotOverride,
 }) async {
+  if (await _tryForwardWidgetActionToLiveUi(
+    markSlot: markSlot,
+    slotOverride: slotOverride,
+  )) {
+    return '';
+  }
+
   await Hive.initFlutter();
   if (!Hive.isBoxOpen(localCacheBox)) {
     await Hive.openBox(localCacheBox);
@@ -257,7 +310,7 @@ Future<String> _runBackgroundAction({
       reminderSettings = const ReminderSettings();
     }
 
-    final themeMode = _readThemeModeName(session);
+    final themeMode = readStoredThemeModeName(session);
 
     final snapshot = WidgetSummaryBuilder.buildDaySnapshot(
       plan: plan,
@@ -273,7 +326,9 @@ Future<String> _runBackgroundAction({
   }
 }
 
-String _readThemeModeName(SessionManager session) {
+/// Reads the persisted theme mode name (`system`, `light`, or `dark`) from
+/// [session], handling legacy bool values.
+String readStoredThemeModeName(SessionManager session) {
   final raw = session.getRaw(themeStorageKey);
   if (raw is String &&
       (raw == 'system' || raw == 'light' || raw == 'dark')) {

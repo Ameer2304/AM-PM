@@ -29,13 +29,6 @@ class _HiveKeyValueStore implements KeyValueStore {
 
   @override
   Future<void> deleteRaw(String key) => _box.delete(key);
-
-  Future<void> reload() async {
-    if (Hive.isBoxOpen(localCacheBox)) {
-      await Hive.box(localCacheBox).close();
-    }
-    await Hive.openBox(localCacheBox);
-  }
 }
 
 final sessionManagerProvider = Provider<SessionManager>(
@@ -47,15 +40,6 @@ class SessionManager {
 
   SessionManager({KeyValueStore? store})
       : _store = store ?? _HiveKeyValueStore();
-
-  /// Reopens the backing Hive box from disk so cross-isolate writes become
-  /// visible in the current isolate. No-op for in-memory test stores.
-  Future<void> reloadFromDisk() async {
-    final store = _store;
-    if (store is _HiveKeyValueStore) {
-      await store.reload();
-    }
-  }
 
   Iterable<dynamic> get keys => _store.keys;
 

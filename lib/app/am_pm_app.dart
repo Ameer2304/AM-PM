@@ -16,6 +16,8 @@ class AmPmApp extends ConsumerStatefulWidget {
 }
 
 class _AmPmAppState extends ConsumerState<AmPmApp> {
+  final NotificationActionCoordinator _actionCoordinator =
+      NotificationActionCoordinator();
   StreamSubscription<String>? _notificationSub;
   ReceivePort? _notificationActionPort;
 
@@ -39,132 +41,206 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
       port.sendPort,
       notificationActionSyncPortName,
     );
-    port.listen(_handleNotificationActionMessage);
+    port.listen(_handleBackgroundPortMessage);
   }
 
-  Future<void> _handleNotificationActionMessage(dynamic raw) async {
+  void _handleBackgroundPortMessage(dynamic raw) {
     if (raw is! Map) return;
     final replyPort = raw['replyPort'] as SendPort?;
-    final sentAtMs = raw['sentAtMs'] as int? ?? 0;
-    final ageMs = DateTime.now().millisecondsSinceEpoch - sentAtMs;
+    final kind = raw['kind'] as String? ?? 'notification';
 
-    // If the background isolate already timed out and wrote Hive directly,
-    // reload from disk instead of re-running the action.
-    if (ageMs > notificationActionSyncTimeoutMs) {
-      await ref.read(dailyLogProvider.notifier).reloadFromStorage();
-      replyPort?.send(false);
+    if (kind == 'widget_refresh') {
+      // Ack synchronously before queueing work so the background isolate never
+      // opens a second Hive instance in the same process.
+      replyPort?.send(true);
+      _handleWidgetRefresh();
       return;
     }
 
-    final action = RoutineNotificationActions.parseActionId(
-      raw['actionId'] as String?,
-    );
-    final slot = RoutineNotificationActions.slotFromPayload(
-      raw['payload'] as String?,
-    );
+    if (kind == 'widget_mark_done') {
+      replyPort?.send(true);
+      final actionId = raw['actionId'] as String?;
+      if (actionId != null && !_actionCoordinator.rememberActionId(actionId)) {
+        return;
+      }
+      final slot = WidgetSlot.fromKey(raw['slot'] as String?);
+      _handleWidgetMarkSlotDone(slot);
+      return;
+    }
+
+    final actionName = raw['action'] as String?;
+    final action = actionName == RoutineNotificationAction.done.name
+        ? RoutineNotificationAction.done
+        : actionName == RoutineNotificationAction.snooze.name
+            ? RoutineNotificationAction.snooze
+            : RoutineNotificationActions.parseActionId(
+                raw['actionId'] as String?,
+              );
+    final slot = WidgetSlot.fromKey(raw['slot'] as String?) ??
+        RoutineNotificationActions.slotFromPayload(raw['payload'] as String?);
     final notificationId = raw['notificationId'] as int?;
+    final sentAtMs = raw['sentAtMs'] as int? ?? 0;
+
     if (action == null || slot == null) {
       replyPort?.send(true);
       return;
     }
 
-    try {
+    final request = NotificationActionRequest(
+      actionId: raw['actionId'] as String? ?? '${slot.name}:$sentAtMs',
+      action: action,
+      slot: slot,
+      notificationId: notificationId,
+      sentAtMs: sentAtMs,
+    );
+
+    unawaited(
+      _actionCoordinator
+          .receiveOnUi(
+        request: request,
+        sendAck: () => replyPort?.send(true),
+        isSlotDone: _isSlotDoneToday,
+        onUiHandle: _executeNotificationActionOnUi,
+        onAlreadyDone: _dismissAlreadyDoneNotificationOnUi,
+      )
+          .catchError((Object e) {
+        AppLogger.logError(
+          'Error handling live notification action: $e',
+          tag: 'AmPmApp',
+        );
+        return NotificationUiOutcome.processed;
+      }),
+    );
+  }
+
+  bool _isSlotDoneToday(WidgetSlot slot) {
+    final now = DateTime.now();
+    final plan = RoutineEngine.generate(
+      ref.read(skinCareProductProvider),
+      today: now,
+      config: ref.read(routineConfigProvider),
+    );
+    return RoutineNotificationActions.isSlotDone(
+      logs: ref.read(dailyLogProvider),
+      date: now,
+      slot: slot,
+      dayRoutine: plan.forDate(now),
+    );
+  }
+
+  Future<void> _dismissAlreadyDoneNotificationOnUi(
+    NotificationActionRequest request,
+  ) async {
+    final now = DateTime.now();
+    final plan = RoutineEngine.generate(
+      ref.read(skinCareProductProvider),
+      today: now,
+      config: ref.read(routineConfigProvider),
+    );
+    await dismissNotificationAndPreserveWeekly(
+      plugin: Setup.notificationService.flutterLocalNotificationsPlugin,
+      notificationId: request.notificationId,
+      slot: request.slot,
+      settings: ref.read(reminderSettingsProvider),
+      plan: plan,
+    );
+  }
+
+  Future<void> _executeNotificationActionOnUi(
+    NotificationActionRequest request,
+  ) async {
+    final now = DateTime.now();
+    final plan = RoutineEngine.generate(
+      ref.read(skinCareProductProvider),
+      today: now,
+      config: ref.read(routineConfigProvider),
+    );
+    final dayRoutine = plan.forDate(now);
+    final settings = ref.read(reminderSettingsProvider);
+
+    switch (request.action) {
+      case RoutineNotificationAction.done:
+        final saved = await ref.read(dailyLogProvider.notifier).markSlotDone(
+              date: now,
+              slot: request.slot,
+              dayRoutine: dayRoutine,
+            );
+        if (saved) {
+          await dismissNotificationAndPreserveWeekly(
+            plugin: Setup.notificationService.flutterLocalNotificationsPlugin,
+            notificationId: request.notificationId,
+            slot: request.slot,
+            settings: settings,
+            plan: plan,
+          );
+          await _pushWidgetSnapshot(now, plan);
+        }
+        break;
+
+      case RoutineNotificationAction.snooze:
+        final logs = ref.read(dailyLogProvider);
+        final shouldSnooze = RoutineNotificationActions.shouldScheduleSnooze(
+          settings: settings,
+          logs: logs,
+          now: now,
+          slot: request.slot,
+          dayRoutine: dayRoutine,
+        );
+        if (!shouldSnooze) {
+          await Setup.notificationService.cancelNotificationById(
+            RoutineNotificationActions.snoozeNotificationId(request.slot),
+          );
+          break;
+        }
+        final message = ReminderMessageBuilder.build(
+          dayRoutine: dayRoutine,
+          isMorning: request.slot == WidgetSlot.morning,
+        );
+        if (message != null) {
+          final fireTime = tz.TZDateTime.from(
+            RoutineNotificationActions.snoozeFireTime(now),
+            tz.local,
+          );
+          await Setup.notificationService.scheduleRoutineSnooze(
+            slot: request.slot,
+            title: message.title,
+            body: message.body,
+            scheduledDate: fireTime,
+          );
+        }
+        break;
+    }
+  }
+
+  Future<void> _handleWidgetMarkSlotDone(WidgetSlot? slotOverride) {
+    return _actionCoordinator.enqueueUiWork(() async {
+      final now = DateTime.now();
+      final slot = slotOverride ?? WidgetSummaryBuilder.slotForTime(now);
+      // Compute directly from RoutineEngine so tapping Done never triggers reminder rescheduling.
+      final plan = RoutineEngine.generate(
+        ref.read(skinCareProductProvider),
+        today: now,
+        config: ref.read(routineConfigProvider),
+      );
+      await ref.read(dailyLogProvider.notifier).markSlotDone(
+            date: now,
+            slot: slot,
+            dayRoutine: plan.forDate(now),
+          );
+      await _pushWidgetSnapshot(now, plan);
+    });
+  }
+
+  Future<void> _handleWidgetRefresh() {
+    return _actionCoordinator.enqueueUiWork(() async {
       final now = DateTime.now();
       final plan = RoutineEngine.generate(
         ref.read(skinCareProductProvider),
         today: now,
         config: ref.read(routineConfigProvider),
       );
-      final dayRoutine = plan.forDate(now);
-      final settings = ref.read(reminderSettingsProvider);
-
-      switch (action) {
-        case RoutineNotificationAction.done:
-          final saved = await ref.read(dailyLogProvider.notifier).markSlotDone(
-                date: now,
-                slot: slot,
-                dayRoutine: dayRoutine,
-              );
-          if (saved) {
-            await dismissNotificationAndPreserveWeekly(
-              plugin: Setup.notificationService.flutterLocalNotificationsPlugin,
-              notificationId: notificationId,
-              slot: slot,
-              settings: settings,
-              plan: plan,
-            );
-            await _pushWidgetSnapshot(now, plan);
-          }
-          break;
-
-        case RoutineNotificationAction.snooze:
-          final logs = ref.read(dailyLogProvider);
-          final shouldSnooze = RoutineNotificationActions.shouldScheduleSnooze(
-            settings: settings,
-            logs: logs,
-            now: now,
-            slot: slot,
-            dayRoutine: dayRoutine,
-          );
-          if (!shouldSnooze) {
-            await Setup.notificationService.cancelNotificationById(
-              RoutineNotificationActions.snoozeNotificationId(slot),
-            );
-            break;
-          }
-          final message = ReminderMessageBuilder.build(
-            dayRoutine: dayRoutine,
-            isMorning: slot == WidgetSlot.morning,
-          );
-          if (message != null) {
-            final fireTime = tz.TZDateTime.from(
-              RoutineNotificationActions.snoozeFireTime(now),
-              tz.local,
-            );
-            await Setup.notificationService.scheduleRoutineSnooze(
-              slot: slot,
-              title: message.title,
-              body: message.body,
-              scheduledDate: fireTime,
-            );
-          }
-          break;
-      }
-      replyPort?.send(true);
-    } catch (e) {
-      AppLogger.logError(
-        'Error handling live notification action: $e',
-        tag: 'AmPmApp',
-      );
-      replyPort?.send(true);
-    }
-  }
-
-  Future<void> _handleWidgetMarkSlotDone(WidgetSlot? slotOverride) async {
-    final now = DateTime.now();
-    final slot = slotOverride ?? WidgetSummaryBuilder.slotForTime(now);
-    // Compute directly from RoutineEngine so tapping Done never triggers reminder rescheduling.
-    final plan = RoutineEngine.generate(
-      ref.read(skinCareProductProvider),
-      today: now,
-      config: ref.read(routineConfigProvider),
-    );
-    await ref.read(dailyLogProvider.notifier).markSlotDone(
-          date: now,
-          slot: slot,
-          dayRoutine: plan.forDate(now),
-        );
-    await _pushWidgetSnapshot(now, plan);
-  }
-
-  Future<void> _handleWidgetRefresh() async {
-    final now = DateTime.now();
-    final plan = RoutineEngine.generate(
-      ref.read(skinCareProductProvider),
-      today: now,
-      config: ref.read(routineConfigProvider),
-    );
-    await _pushWidgetSnapshot(now, plan);
+      await _pushWidgetSnapshot(now, plan);
+    });
   }
 
   Future<void> _pushWidgetSnapshot(DateTime now, RoutinePlan plan) async {
