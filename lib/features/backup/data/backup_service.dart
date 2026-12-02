@@ -11,6 +11,7 @@ import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/reminders/data/routine_reminder_service.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
+import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
@@ -257,11 +258,24 @@ class BackupService {
     await _ref
         .read(skinCareProductProvider.notifier)
         .rescheduleExpiryNotifications();
+    final restoredLogs = _ref.read(dailyLogProvider);
     await _ref.read(routineReminderServiceProvider).reschedule(
           settings: restoredSettings,
           plan: restoredPlan,
           todayOverride: todayOverride,
           todayEffectiveRoutine: todayEffectiveRoutine,
+          isMorningDoneToday: RoutineNotificationActions.isSlotDone(
+            logs: restoredLogs,
+            date: now,
+            slot: WidgetSlot.morning,
+            dayRoutine: todayEffectiveRoutine,
+          ),
+          isNightDoneToday: RoutineNotificationActions.isSlotDone(
+            logs: restoredLogs,
+            date: now,
+            slot: WidgetSlot.night,
+            dayRoutine: todayEffectiveRoutine,
+          ),
         );
 
     final excusedDates = restoredSettings.pausedDates.union(

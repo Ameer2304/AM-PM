@@ -316,16 +316,21 @@ Future<String> _runBackgroundAction({
           },
         );
       }
-      // Cancel any pending snooze for this slot now that it is marked done.
-      try {
-        await FlutterLocalNotificationsPlugin().cancel(
-          RoutineNotificationActions.snoozeNotificationId(slot),
-        );
-      } catch (e) {
-        AppLogger.logWarning(
-          'Error cancelling snooze after widget Done: $e',
-          tag: 'HomeWidgetService',
-        );
+      // Cancel any pending snooze or override one-shot for this slot now that
+      // it is marked done.
+      final notifications = FlutterLocalNotificationsPlugin();
+      for (final id in [
+        RoutineNotificationActions.snoozeNotificationId(slot),
+        RoutineNotificationActions.overrideOneShotNotificationId(slot),
+      ]) {
+        try {
+          await notifications.cancel(id);
+        } catch (e) {
+          AppLogger.logWarning(
+            'Error cancelling notification $id after widget Done: $e',
+            tag: 'HomeWidgetService',
+          );
+        }
       }
     }
 

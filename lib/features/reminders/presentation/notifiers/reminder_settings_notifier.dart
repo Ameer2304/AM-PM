@@ -1,12 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
+import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/reminders/data/routine_reminder_service.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
+import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
+import 'package:am_pm/features/widget/domain/widget_summary.dart';
 
 const String reminderSettingsStorageKey = 'am_pm_reminder_settings';
 
@@ -33,6 +36,10 @@ final reminderSchedulerProvider = Provider<void>((ref) {
   final plan = ref.watch(routinePlanProvider);
   final overrides = ref.watch(dayOverridesProvider);
   final service = ref.read(routineReminderServiceProvider);
+  // Read (not watch) daily logs so checkbox taps never trigger full 14-alarm
+  // reschedules, while unrelated reschedules avoid resurrecting a completed
+  // slot's override one-shot.
+  final logs = ref.read(dailyLogProvider);
 
   final now = DateTime.now();
   final todayOverride = overrides[StreakCalculator.dateKey(now)];
@@ -47,6 +54,18 @@ final reminderSchedulerProvider = Provider<void>((ref) {
     plan: plan,
     todayOverride: todayOverride,
     todayEffectiveRoutine: todayEffectiveRoutine,
+    isMorningDoneToday: RoutineNotificationActions.isSlotDone(
+      logs: logs,
+      date: now,
+      slot: WidgetSlot.morning,
+      dayRoutine: todayEffectiveRoutine,
+    ),
+    isNightDoneToday: RoutineNotificationActions.isSlotDone(
+      logs: logs,
+      date: now,
+      slot: WidgetSlot.night,
+      dayRoutine: todayEffectiveRoutine,
+    ),
   );
 });
 

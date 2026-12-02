@@ -106,6 +106,8 @@ class _FakeRoutineReminderService extends RoutineReminderService {
     required RoutinePlan plan,
     DaySlotOverrides? todayOverride,
     DayRoutine? todayEffectiveRoutine,
+    bool isMorningDoneToday = false,
+    bool isNightDoneToday = false,
   }) async {
     rescheduleCount++;
   }

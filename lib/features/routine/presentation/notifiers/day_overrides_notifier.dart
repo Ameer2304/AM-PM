@@ -105,9 +105,19 @@ class DayOverridesNotifier
     try {
       await _persist(immutableNext);
       state = immutableNext;
-      if (override == SlotOverride.skipSlot &&
-          dateKey == StreakCalculator.dateKey(_now())) {
-        await _cancelPendingSnooze(slot);
+      if (dateKey == StreakCalculator.dateKey(_now())) {
+        if (override == SlotOverride.skipSlot) {
+          await _cancelNotificationSafe(
+            RoutineNotificationActions.snoozeNotificationId(slot),
+          );
+          await _cancelNotificationSafe(
+            RoutineNotificationActions.overrideOneShotNotificationId(slot),
+          );
+        } else if (override == null) {
+          await _cancelNotificationSafe(
+            RoutineNotificationActions.overrideOneShotNotificationId(slot),
+          );
+        }
       }
       return true;
     } catch (e) {
@@ -126,14 +136,14 @@ class DayOverridesNotifier
     return setSlotOverride(date: date, slot: slot, override: null);
   }
 
-  Future<void> _cancelPendingSnooze(WidgetSlot slot) async {
+  Future<void> _cancelNotificationSafe(int id) async {
     final cancel = _cancelNotification;
     if (cancel == null) return;
     try {
-      await cancel(RoutineNotificationActions.snoozeNotificationId(slot));
+      await cancel(id);
     } catch (e) {
       AppLogger.logWarning(
-        'Error cancelling pending snooze for skipped ${slot.name}: $e',
+        'Error cancelling notification $id for day override: $e',
         tag: 'DayOverridesNotifier',
       );
     }

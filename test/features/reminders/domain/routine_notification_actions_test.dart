@@ -7,6 +7,7 @@ import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifi
 import 'package:am_pm/features/reminders/domain/reminder_message_builder.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
+import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/widget/domain/widget_summary.dart';
@@ -148,6 +149,27 @@ void main() {
 
       for (final id in RoutineNotificationActions.allSnoozeIds()) {
         expect(weeklyIds.contains(id), isFalse);
+        expect(id, greaterThan(SkinCareProduct.maxProductId));
+        expect(id, lessThanOrEqualTo(0x7fffffff));
+      }
+
+      final morningOverride =
+          RoutineNotificationActions.overrideOneShotNotificationId(
+        WidgetSlot.morning,
+      );
+      final nightOverride =
+          RoutineNotificationActions.overrideOneShotNotificationId(
+        WidgetSlot.night,
+      );
+      expect(morningOverride, 2147483102);
+      expect(nightOverride, 2147483103);
+      expect(morningOverride, isNot(nightOverride));
+
+      final snoozeIds = RoutineNotificationActions.allSnoozeIds().toSet();
+      for (final id in RoutineNotificationActions.allOverrideOneShotIds()) {
+        expect(weeklyIds.contains(id), isFalse);
+        expect(snoozeIds.contains(id), isFalse);
+        expect(RoutineNotificationActions.parseWeeklyReminderId(id), isNull);
         expect(id, greaterThan(SkinCareProduct.maxProductId));
         expect(id, lessThanOrEqualTo(0x7fffffff));
       }
@@ -313,11 +335,16 @@ void main() {
       );
       expect(
         cancelledIds,
-        [RoutineNotificationActions.snoozeNotificationId(WidgetSlot.morning)],
+        [
+          RoutineNotificationActions.snoozeNotificationId(WidgetSlot.morning),
+          RoutineNotificationActions.overrideOneShotNotificationId(
+            WidgetSlot.morning,
+          ),
+        ],
       );
     });
 
-    test('markSlotDone cancels pending snooze on success and keeps it on write failure', () async {
+    test('markSlotDone cancels pending snooze and override one-shot on success and keeps them on write failure', () async {
       final store = _InMemoryStore();
       final cancelledIds = <int>[];
       final notifier = DailyLogNotifier(
@@ -327,7 +354,7 @@ void main() {
       final today = DateTime.now();
       final dayRoutine = _sampleDayRoutine();
 
-      // Write failure must not cancel snooze or crash.
+      // Write failure must not cancel snooze/one-shot or crash.
       store.throwOnWrite = true;
       final failed = await notifier.markSlotDone(
         date: today,
@@ -337,7 +364,7 @@ void main() {
       expect(failed, isFalse);
       expect(cancelledIds, isEmpty);
 
-      // Successful write cancels night snooze.
+      // Successful write cancels night snooze and override one-shot.
       store.throwOnWrite = false;
       final saved = await notifier.markSlotDone(
         date: today,
@@ -347,7 +374,259 @@ void main() {
       expect(saved, isTrue);
       expect(
         cancelledIds,
-        [RoutineNotificationActions.snoozeNotificationId(WidgetSlot.night)],
+        [
+          RoutineNotificationActions.snoozeNotificationId(WidgetSlot.night),
+          RoutineNotificationActions.overrideOneShotNotificationId(
+            WidgetSlot.night,
+          ),
+        ],
+      );
+    });
+  });
+
+  group('RoutineNotificationActions.decideSlotSchedule', () {
+    const plannedMsg = ReminderMessage(
+      title: 'Night routine: AHA night',
+      body: 'Gentle Cleanser > AHA Toner > Moisturizer',
+    );
+    const swappedMsg = ReminderMessage(
+      title: 'Night routine: Retinol night',
+      body: 'Gentle Cleanser > Retinol Treatment > Moisturizer',
+    );
+    const activeSkippedMsg = ReminderMessage(
+      title: 'Night routine: Rest night',
+      body: 'Gentle Cleanser > Moisturizer',
+    );
+
+    test('disabled slot or empty weekly plan on non-override day schedules nothing', () {
+      expect(
+        RoutineNotificationActions.decideSlotSchedule(
+          slotEnabled: false,
+          isPaused: false,
+          isTodayWeekday: true,
+          timeHasPassedToday: false,
+          todayOverride: SlotOverride.swapRetinol,
+          weeklyMessage: plannedMsg,
+          effectiveTodayMessage: swappedMsg,
+        ),
+        const SlotReminderDecision(weeklyAction: WeeklyAlarmAction.none),
+      );
+
+      expect(
+        RoutineNotificationActions.decideSlotSchedule(
+          slotEnabled: true,
+          isPaused: false,
+          isTodayWeekday: false,
+          timeHasPassedToday: false,
+          todayOverride: null,
+          weeklyMessage: null,
+          effectiveTodayMessage: null,
+        ),
+        const SlotReminderDecision(weeklyAction: WeeklyAlarmAction.none),
+      );
+    });
+
+    test('non-today weekdays and planned/undone today keep normal weekly alarm with no one-shot', () {
+      for (final isToday in [false, true]) {
+        for (final timePassed in [false, true]) {
+          expect(
+            RoutineNotificationActions.decideSlotSchedule(
+              slotEnabled: true,
+              isPaused: false,
+              isTodayWeekday: isToday,
+              timeHasPassedToday: timePassed,
+              todayOverride: null,
+              weeklyMessage: plannedMsg,
+              effectiveTodayMessage: isToday ? plannedMsg : null,
+            ),
+            const SlotReminderDecision(
+              weeklyAction: WeeklyAlarmAction.normal,
+              oneShotMessage: null,
+            ),
+          );
+        }
+      }
+    });
+
+    test('paused reminders never schedule a one-shot for any override state', () {
+      for (final override in [null, ...SlotOverride.values]) {
+        for (final timePassed in [false, true]) {
+          expect(
+            RoutineNotificationActions.decideSlotSchedule(
+              slotEnabled: true,
+              isPaused: true,
+              isTodayWeekday: true,
+              timeHasPassedToday: timePassed,
+              todayOverride: override,
+              weeklyMessage: plannedMsg,
+              effectiveTodayMessage:
+                  override == SlotOverride.skipSlot ? null : swappedMsg,
+            ),
+            const SlotReminderDecision(
+              weeklyAction: WeeklyAlarmAction.normal,
+              oneShotMessage: null,
+            ),
+          );
+        }
+      }
+    });
+
+    test('skipSlot delays weekly alarm before time and leaves normal next-week alarm after time', () {
+      expect(
+        RoutineNotificationActions.decideSlotSchedule(
+          slotEnabled: true,
+          isPaused: false,
+          isTodayWeekday: true,
+          timeHasPassedToday: false,
+          todayOverride: SlotOverride.skipSlot,
+          weeklyMessage: plannedMsg,
+          effectiveTodayMessage: null,
+        ),
+        const SlotReminderDecision(
+          weeklyAction: WeeklyAlarmAction.delayToNextWeek,
+          oneShotMessage: null,
+        ),
+      );
+
+      expect(
+        RoutineNotificationActions.decideSlotSchedule(
+          slotEnabled: true,
+          isPaused: false,
+          isTodayWeekday: true,
+          timeHasPassedToday: true,
+          todayOverride: SlotOverride.skipSlot,
+          weeklyMessage: plannedMsg,
+          effectiveTodayMessage: null,
+        ),
+        const SlotReminderDecision(
+          weeklyAction: WeeklyAlarmAction.normal,
+          oneShotMessage: null,
+        ),
+      );
+    });
+
+    test('swaps and skipActive before time delay planned weekly alarm and emit one-shot when text differs', () {
+      for (final override in [
+        SlotOverride.swapRest,
+        SlotOverride.swapRetinol,
+        SlotOverride.swapAha,
+        SlotOverride.swapMask,
+        SlotOverride.skipActive,
+      ]) {
+        final effective =
+            override == SlotOverride.skipActive ? activeSkippedMsg : swappedMsg;
+        expect(
+          RoutineNotificationActions.decideSlotSchedule(
+            slotEnabled: true,
+            isPaused: false,
+            isTodayWeekday: true,
+            timeHasPassedToday: false,
+            todayOverride: override,
+            weeklyMessage: plannedMsg,
+            effectiveTodayMessage: effective,
+          ),
+          SlotReminderDecision(
+            weeklyAction: WeeklyAlarmAction.delayToNextWeek,
+            oneShotMessage: effective,
+          ),
+        );
+      }
+    });
+
+    test('swaps and skipActive after time passed do nothing extra (normal weekly alarm, no one-shot)', () {
+      for (final override in [
+        SlotOverride.swapRest,
+        SlotOverride.swapRetinol,
+        SlotOverride.swapAha,
+        SlotOverride.swapMask,
+        SlotOverride.skipActive,
+      ]) {
+        expect(
+          RoutineNotificationActions.decideSlotSchedule(
+            slotEnabled: true,
+            isPaused: false,
+            isTodayWeekday: true,
+            timeHasPassedToday: true,
+            todayOverride: override,
+            weeklyMessage: plannedMsg,
+            effectiveTodayMessage: swappedMsg,
+          ),
+          const SlotReminderDecision(
+            weeklyAction: WeeklyAlarmAction.normal,
+            oneShotMessage: null,
+          ),
+        );
+      }
+    });
+
+    test('edge cases: identical text uses normal weekly; empty effective delays weekly without one-shot; done today suppresses one-shot; empty weekly with non-empty swap emits only one-shot', () {
+      // Identical effective message -> normal weekly alarm suffices.
+      expect(
+        RoutineNotificationActions.decideSlotSchedule(
+          slotEnabled: true,
+          isPaused: false,
+          isTodayWeekday: true,
+          timeHasPassedToday: false,
+          todayOverride: SlotOverride.swapAha,
+          weeklyMessage: plannedMsg,
+          effectiveTodayMessage: plannedMsg,
+        ),
+        const SlotReminderDecision(
+          weeklyAction: WeeklyAlarmAction.normal,
+          oneShotMessage: null,
+        ),
+      );
+
+      // Active-only slot where skipActive leaves 0 steps -> delay weekly, no one-shot.
+      expect(
+        RoutineNotificationActions.decideSlotSchedule(
+          slotEnabled: true,
+          isPaused: false,
+          isTodayWeekday: true,
+          timeHasPassedToday: false,
+          todayOverride: SlotOverride.skipActive,
+          weeklyMessage: plannedMsg,
+          effectiveTodayMessage: null,
+        ),
+        const SlotReminderDecision(
+          weeklyAction: WeeklyAlarmAction.delayToNextWeek,
+          oneShotMessage: null,
+        ),
+      );
+
+      // Already completed today -> keep weekly delayed to next week, do not fire one-shot.
+      expect(
+        RoutineNotificationActions.decideSlotSchedule(
+          slotEnabled: true,
+          isPaused: false,
+          isTodayWeekday: true,
+          timeHasPassedToday: false,
+          todayOverride: SlotOverride.swapRetinol,
+          weeklyMessage: plannedMsg,
+          effectiveTodayMessage: swappedMsg,
+          isSlotDoneToday: true,
+        ),
+        const SlotReminderDecision(
+          weeklyAction: WeeklyAlarmAction.delayToNextWeek,
+          oneShotMessage: null,
+        ),
+      );
+
+      // Planned rest night had 0 steps, user swapped to Retinol -> no weekly alarm, one-shot fires today.
+      expect(
+        RoutineNotificationActions.decideSlotSchedule(
+          slotEnabled: true,
+          isPaused: false,
+          isTodayWeekday: true,
+          timeHasPassedToday: false,
+          todayOverride: SlotOverride.swapRetinol,
+          weeklyMessage: null,
+          effectiveTodayMessage: swappedMsg,
+        ),
+        const SlotReminderDecision(
+          weeklyAction: WeeklyAlarmAction.none,
+          oneShotMessage: swappedMsg,
+        ),
       );
     });
   });

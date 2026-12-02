@@ -300,9 +300,16 @@ Future<void> dismissNotificationAndPreserveWeekly({
   required RoutinePlan plan,
 }) async {
   final snoozeId = RoutineNotificationActions.snoozeNotificationId(slot);
+  final overrideOneShotId =
+      RoutineNotificationActions.overrideOneShotNotificationId(slot);
   await _safeCancel(plugin, snoozeId);
+  await _safeCancel(plugin, overrideOneShotId);
 
-  if (notificationId == null || notificationId == snoozeId) return;
+  if (notificationId == null ||
+      notificationId == snoozeId ||
+      notificationId == overrideOneShotId) {
+    return;
+  }
 
   await _safeCancel(plugin, notificationId);
 

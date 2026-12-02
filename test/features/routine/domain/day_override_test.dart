@@ -41,6 +41,7 @@ class _ScheduledAlarmCall {
   final int id;
   final String title;
   final String body;
+  final String? payload;
   final tz.TZDateTime scheduledDate;
   final bool repeatWeekly;
   final bool delayFirstFire;
@@ -49,6 +50,7 @@ class _ScheduledAlarmCall {
     required this.id,
     required this.title,
     required this.body,
+    required this.payload,
     required this.scheduledDate,
     required this.repeatWeekly,
     required this.delayFirstFire,
@@ -83,6 +85,7 @@ class _RecordingNotificationService extends LocalNotificationService {
         id: id,
         title: title,
         body: body,
+        payload: payload,
         scheduledDate: scheduledDate,
         repeatWeekly: repeatWeekly,
         delayFirstFire: delayFirstFire,
@@ -780,7 +783,8 @@ void main() {
       expect(restoredAlarm.repeatWeekly, isTrue);
     });
 
-    test('swap before fire time updates only today text; swap after fire time keeps weekly text for next week',
+    test(
+        'swap and skip_active before fire time keep weekly alarm planned on next week and schedule one-shot today; undo/skip/time-passed/pause/midnight cancel one-shot',
         () async {
       final utc = tz.getLocation('UTC');
       final shelf = _fullShelf();
@@ -792,7 +796,7 @@ void main() {
       );
 
       const swapRetinol = DaySlotOverrides(night: SlotOverride.swapRetinol);
-      final effective = DayOverrideResolver.apply(
+      final swappedEffective = DayOverrideResolver.apply(
         planned: plan.days[DateTime.wednesday]!,
         products: shelf,
         date: DateTime(2026, 12, 2),
@@ -803,8 +807,13 @@ void main() {
         weekday: DateTime.wednesday,
         slot: ReminderMessageBuilder.nightSlot,
       );
+      final nightOneShotId =
+          RoutineNotificationActions.overrideOneShotNotificationId(
+        WidgetSlot.night,
+      );
 
-      // Before 21:30 -> today's notification shows swapped Retinol night.
+      // 1. Swap before 21:30 -> weekly alarm moves to next week with PLANNED
+      //    AHA text, and one-shot 2147483103 fires today with SWAPPED Retinol text.
       final beforeNotifications = _RecordingNotificationService();
       final beforeService = RoutineReminderService(
         beforeNotifications,
@@ -814,15 +823,114 @@ void main() {
         settings: settings,
         plan: plan,
         todayOverride: swapRetinol,
-        todayEffectiveRoutine: effective,
+        todayEffectiveRoutine: swappedEffective,
       );
-      final beforeWed = beforeNotifications.scheduledAlarms
+      expect(beforeNotifications.scheduledAlarms.length, 8); // 7 weekly + 1 one-shot
+      final weeklyWed = beforeNotifications.scheduledAlarms
           .singleWhere((a) => a.id == wedNightId);
-      expect(beforeWed.scheduledDate, tz.TZDateTime(utc, 2026, 12, 2, 21, 30));
-      expect(beforeWed.title, 'Night routine: Retinol night');
-      expect(beforeWed.body, contains('Retinol Treatment'));
+      expect(weeklyWed.scheduledDate, tz.TZDateTime(utc, 2026, 12, 9, 21, 30));
+      expect(weeklyWed.repeatWeekly, isTrue);
+      expect(weeklyWed.delayFirstFire, isTrue);
+      expect(weeklyWed.title, 'Night routine: AHA night');
+      expect(weeklyWed.body, contains('AHA Toner'));
 
-      // After 21:30 -> next fire is next Wednesday (Dec 9), so weekly AHA night text stays intact.
+      final oneShotWed = beforeNotifications.scheduledAlarms
+          .singleWhere((a) => a.id == nightOneShotId);
+      expect(oneShotWed.scheduledDate, tz.TZDateTime(utc, 2026, 12, 2, 21, 30));
+      expect(oneShotWed.repeatWeekly, isFalse);
+      expect(oneShotWed.delayFirstFire, isFalse);
+      expect(oneShotWed.payload, RoutineNotificationActions.payloadRoutineNight);
+      expect(oneShotWed.title, 'Night routine: Retinol night');
+      expect(oneShotWed.body, contains('Retinol Treatment'));
+
+      // 2. Skip active before 21:30 -> same one-shot protection (weekly stays AHA).
+      const skipActive = DaySlotOverrides(night: SlotOverride.skipActive);
+      final skipActiveEffective = DayOverrideResolver.apply(
+        planned: plan.days[DateTime.wednesday]!,
+        products: shelf,
+        date: DateTime(2026, 12, 2),
+        override: skipActive,
+      );
+      beforeNotifications.scheduledAlarms.clear();
+      beforeNotifications.canceledIds.clear();
+      await beforeService.reschedule(
+        settings: settings,
+        plan: plan,
+        todayOverride: skipActive,
+        todayEffectiveRoutine: skipActiveEffective,
+      );
+      expect(beforeNotifications.canceledIds, contains(nightOneShotId));
+      final weeklyAfterSkipActive = beforeNotifications.scheduledAlarms
+          .singleWhere((a) => a.id == wedNightId);
+      expect(
+        weeklyAfterSkipActive.scheduledDate,
+        tz.TZDateTime(utc, 2026, 12, 9, 21, 30),
+      );
+      expect(weeklyAfterSkipActive.title, 'Night routine: AHA night');
+      final skipActiveOneShot = beforeNotifications.scheduledAlarms
+          .singleWhere((a) => a.id == nightOneShotId);
+      expect(skipActiveOneShot.title, 'Night routine: Rest night');
+      expect(skipActiveOneShot.body, isNot(contains('AHA Toner')));
+      expect(skipActiveOneShot.repeatWeekly, isFalse);
+
+      // 3. Undo before 21:30 -> cancels one-shot and restores today's weekly alarm.
+      beforeNotifications.scheduledAlarms.clear();
+      beforeNotifications.canceledIds.clear();
+      await beforeService.reschedule(
+        settings: settings,
+        plan: plan,
+        todayOverride: null,
+        todayEffectiveRoutine: plan.days[DateTime.wednesday]!,
+      );
+      expect(beforeNotifications.canceledIds, contains(nightOneShotId));
+      expect(beforeNotifications.scheduledAlarms.length, 7);
+      expect(
+        beforeNotifications.scheduledAlarms.any((a) => a.id == nightOneShotId),
+        isFalse,
+      );
+      final restoredWed = beforeNotifications.scheduledAlarms
+          .singleWhere((a) => a.id == wedNightId);
+      expect(restoredWed.scheduledDate, tz.TZDateTime(utc, 2026, 12, 2, 21, 30));
+      expect(restoredWed.delayFirstFire, isFalse);
+      expect(restoredWed.title, 'Night routine: AHA night');
+
+      // 4. Swap then skip before 21:30 -> cancels one-shot, weekly stays next week.
+      beforeNotifications.scheduledAlarms.clear();
+      beforeNotifications.canceledIds.clear();
+      await beforeService.reschedule(
+        settings: settings,
+        plan: plan,
+        todayOverride: const DaySlotOverrides(night: SlotOverride.skipSlot),
+        todayEffectiveRoutine: DayOverrideResolver.apply(
+          planned: plan.days[DateTime.wednesday]!,
+          products: shelf,
+          date: DateTime(2026, 12, 2),
+          override: const DaySlotOverrides(night: SlotOverride.skipSlot),
+        ),
+      );
+      expect(beforeNotifications.canceledIds, contains(nightOneShotId));
+      expect(beforeNotifications.scheduledAlarms.length, 7);
+      final skippedWed = beforeNotifications.scheduledAlarms
+          .singleWhere((a) => a.id == wedNightId);
+      expect(skippedWed.scheduledDate, tz.TZDateTime(utc, 2026, 12, 9, 21, 30));
+      expect(skippedWed.delayFirstFire, isTrue);
+
+      // 5. Paused -> cancels one-shot and schedules none.
+      beforeNotifications.scheduledAlarms.clear();
+      beforeNotifications.canceledIds.clear();
+      await beforeService.reschedule(
+        settings: settings.copyWith(pausedUntil: DateTime(2026, 12, 5)),
+        plan: plan,
+        todayOverride: swapRetinol,
+        todayEffectiveRoutine: swappedEffective,
+      );
+      expect(beforeNotifications.canceledIds, contains(nightOneShotId));
+      expect(
+        beforeNotifications.scheduledAlarms.any((a) => a.id == nightOneShotId),
+        isFalse,
+      );
+
+      // 6. After 21:30 -> next fire is next Wednesday (Dec 9), planned AHA text, no one-shot.
       final afterNotifications = _RecordingNotificationService();
       final afterService = RoutineReminderService(
         afterNotifications,
@@ -832,13 +940,36 @@ void main() {
         settings: settings,
         plan: plan,
         todayOverride: swapRetinol,
-        todayEffectiveRoutine: effective,
+        todayEffectiveRoutine: swappedEffective,
       );
+      expect(afterNotifications.canceledIds, contains(nightOneShotId));
+      expect(afterNotifications.scheduledAlarms.length, 7);
       final afterWed = afterNotifications.scheduledAlarms
           .singleWhere((a) => a.id == wedNightId);
       expect(afterWed.scheduledDate, tz.TZDateTime(utc, 2026, 12, 9, 21, 30));
+      expect(afterWed.delayFirstFire, isFalse);
       expect(afterWed.title, 'Night routine: AHA night');
       expect(afterWed.body, contains('AHA Toner'));
+
+      // 7. Cross-midnight (Thursday 00:01) -> cancels stale one-shots and schedules none.
+      final nextDayNotifications = _RecordingNotificationService();
+      final nextDayNow = tz.TZDateTime(utc, 2026, 12, 3, 0, 1);
+      final nextDayService = RoutineReminderService(
+        nextDayNotifications,
+        nowProvider: () => nextDayNow,
+      );
+      await nextDayService.reschedule(
+        settings: settings,
+        plan: plan,
+        todayOverride: null,
+        todayEffectiveRoutine: plan.forDate(nextDayNow),
+      );
+      expect(nextDayNotifications.canceledIds, contains(nightOneShotId));
+      expect(nextDayNotifications.scheduledAlarms.length, 7);
+      expect(
+        nextDayNotifications.scheduledAlarms.any((a) => a.id == nightOneShotId),
+        isFalse,
+      );
     });
   });
 

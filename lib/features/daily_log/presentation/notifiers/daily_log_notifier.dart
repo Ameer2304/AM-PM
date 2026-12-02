@@ -250,13 +250,18 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
   Future<void> _cancelPendingSnooze(WidgetSlot slot) async {
     final cancel = _cancelNotification;
     if (cancel == null) return;
-    try {
-      await cancel(RoutineNotificationActions.snoozeNotificationId(slot));
-    } catch (e) {
-      AppLogger.logWarning(
-        'Error cancelling pending snooze for ${slot.name}: $e',
-        tag: 'DailyLogNotifier',
-      );
+    for (final id in [
+      RoutineNotificationActions.snoozeNotificationId(slot),
+      RoutineNotificationActions.overrideOneShotNotificationId(slot),
+    ]) {
+      try {
+        await cancel(id);
+      } catch (e) {
+        AppLogger.logWarning(
+          'Error cancelling pending notification $id for ${slot.name}: $e',
+          tag: 'DailyLogNotifier',
+        );
+      }
     }
   }
 
