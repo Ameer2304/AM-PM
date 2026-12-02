@@ -3,16 +3,16 @@
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
 - **Last updated:** 2026-12-02
-- **Current version:** `1.2.0` (`1.2.0+6`)
-- **Current focus:** Home screen widget with one-tap check-off (`AMPM-001`) shipped in `1.2.0`; next up is the History screen (`AMPM-002`).
+- **Current version:** `1.3.0` (`1.3.0+7`)
+- **Current focus:** Routine frequency settings (`AMPM-003`) shipped in `1.3.0`; next up is the History screen (`AMPM-002`).
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 35 |
+| Done | 36 |
 | In progress | 0 |
-| Next up | 2 |
+| Next up | 1 |
 | Backlog | 37 |
 | Not planned | 3 |
 
@@ -25,7 +25,6 @@ Nothing in progress.
 | ID | Item | Notes |
 |---|---|---|
 | `AMPM-002` | History screen (calendar of completed days and best streak) | Visual calendar over `am_pm_daily_logs` plus longest-streak stat. |
-| `AMPM-003` | Set retinol/AHA/mask nights per week from the app | Expose existing `RoutineConfig` frequency knobs in Settings and persist in Hive. |
 
 ## Backlog
 
@@ -100,6 +99,10 @@ Nothing in progress.
 | AI detection of skin conditions from photos | Out of scope; accuracy and safety cannot be guaranteed. |
 
 ## Done
+
+### 1.3.0 (`1.3.0+7`)
+
+- `AMPM-003`: Added **Routine** frequency steppers (Retinol, AHA, Mask nights/week, `0..7`, defaults `2/1/1`) in Settings with `retinol + AHA <= 7` blocking, soft irritation note (`retinol > 4` or `AHA > 3`), live `RoutineEngine` preview, Reset to defaults, Hive persistence (`am_pm_routine_config`), optional `routineConfig` in `schemaVersion: 1` backups, unit & 288-combo engine regression tests, and version bump to `1.3.0+7` (`289b841`, 2026-12-02)
 
 ### 1.2.0 (`1.2.0+6`)
 
@@ -181,9 +184,10 @@ Nothing in progress.
 
 ## Release status
 
-- **Current version:** `1.2.0` (`1.2.0+6`)
+- **Current version:** `1.3.0` (`1.3.0+7`)
 - **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.2.0-arm64.apk` — **install this on your arm64 phone**
+  - `dist/AM-PM-1.3.0-arm64.apk` — **install this on your arm64 phone**
+  - `dist/AM-PM-1.2.0-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.2-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.1-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.0-arm64.apk` — old release (delete by hand)
@@ -194,7 +198,7 @@ Nothing in progress.
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.2.0-arm64.apk
+  adb install -r dist\AM-PM-1.3.0-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 

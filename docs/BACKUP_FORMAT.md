@@ -10,8 +10,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 {
   "app": "am_pm",
   "schemaVersion": 1,
-  "exportedAt": "2026-11-28T20:30:15.000",
-  "appVersion": "1.1.0+3",
+  "exportedAt": "2026-12-02T14:30:00.000",
+  "appVersion": "1.3.0+7",
   "data": {
     "products": [
       {
@@ -40,7 +40,12 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
       "pausedUntil": "2026-12-02"
     },
     "pausedDates": ["2026-11-29", "2026-11-30", "2026-12-01"],
-    "themeMode": "dark"
+    "themeMode": "dark",
+    "routineConfig": {
+      "retinolNights": 2,
+      "ahaNights": 1,
+      "maskNights": 1
+    }
   }
 }
 ```
@@ -52,8 +57,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 | `app` | `String` | Yes | Must be `"am_pm"`. |
 | `schemaVersion` | `int` | Yes | Format version. Supported value: `1`. |
 | `exportedAt` | `String` | Yes | ISO-8601 timestamp when the backup was generated. |
-| `appVersion` | `String` | Yes | Constant (`backupAppVersion`) in `backup_codec.dart`, updated at each release (not read from `pubspec.yaml`; e.g. `"1.1.0+3"`). |
-| `data` | `Object` | Yes | Container for all five persisted data sections. |
+| `appVersion` | `String` | Yes | Constant (`backupAppVersion`) in `backup_codec.dart`, updated at each release (not read from `pubspec.yaml`; e.g. `"1.3.0+7"`). |
+| `data` | `Object` | Yes | Container for persisted data sections (`products`, `dailyLogs`, `reminderSettings`, `pausedDates`, `themeMode`, and optional `routineConfig`). |
 
 ### `data` Sections
 
@@ -76,13 +81,20 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
    - `pausedUntil` (`String?`, optional): Local resume date `"yyyy-MM-dd"` when paused.
 4. **`pausedDates`** (`Array<String>`): Sorted list of `"yyyy-MM-dd"` dates covered by reminder pauses so streaks remain protected.
 5. **`themeMode`** (`String`): One of `"system"`, `"light"`, or `"dark"`.
+6. **`routineConfig`** (`Object`, optional — added in `1.3.0`, still `schemaVersion: 1`):
+   - `retinolNights` (`int`, required when section present): `0..7`.
+   - `ahaNights` (`int`, required when section present): `0..7`.
+   - `maskNights` (`int`, required when section present): `0..7`.
+   - Combined rule: `retinolNights + ahaNights <= 7`.
+   - Backwards compatibility: older `schemaVersion: 1` backups without `routineConfig` import cleanly and set routine frequency to defaults (`2`, `1`, `1`). If `routineConfig` is present but invalid (wrong type, missing field, out of `0..7`, or `retinolNights + ahaNights > 7`), the entire import is rejected with `invalidSection`.
 
 ### Excluded Data
 
-UI-only flags and local metadata are intentionally excluded:
+UI-only flags, local metadata, and widget cache preferences are intentionally excluded:
 - `am_pm_hint_today_dismissed`
 - `am_pm_hint_shelf_dismissed`
 - `am_pm_last_backup_at`
+- `am_pm_widget_prefs` (Android `SharedPreferences`)
 
 ## 2. Validation & Failure Cases
 
@@ -94,13 +106,13 @@ UI-only flags and local metadata are intentionally excluded:
 | `wrongApp` | Valid JSON object, but `"app"` is missing or not `"am_pm"` (e.g. a JSON file from another app). | `This file is not an AM/PM backup` |
 | `unsupportedSchemaVersion` | `"schemaVersion"` is missing, not an integer, or `< 1`. | `The file is damaged` |
 | `newerSchemaVersion` | `"schemaVersion"` is an integer `> 1` (e.g. `2`). | `This backup was made by a newer version` |
-| `invalidSection` | Invalid `exportedAt`/`appVersion`, missing `data`, missing or wrongly typed `products`/`dailyLogs`/`reminderSettings`/`pausedDates`/`themeMode`, invalid calendar date keys (e.g. `2026-02-30`), or out-of-range reminder times. | `The file is damaged` |
+| `invalidSection` | Invalid `exportedAt`/`appVersion`, missing `data`, missing or wrongly typed `products`/`dailyLogs`/`reminderSettings`/`pausedDates`/`themeMode`, invalid calendar date keys (e.g. `2026-02-30`), out-of-range reminder times, or invalid `routineConfig` (`0..7` / `retinolNights + ahaNights <= 7`). | `The file is damaged` |
 | `invalidProduct` | Any product entry is not an object, has a non-int `id`, empty `name`, unknown enum value (`type`, `useTime`, `actives`, `expiryReminder`), or non-int date timestamp. | `The file is damaged` |
 
 ## 3. Restore Ordering
 
 When the user confirms **Replace**:
 1. Cancel expiry notifications of all **current** products by their IDs.
-2. Write every restored Hive key (`am_pm_theme_mode`, `am_pm_reminder_settings`, `am_pm_daily_logs`, and `am_pm_products_list` **last**).
-3. Invalidate all Riverpod state providers (`themeModeProvider`, `reminderSettingsProvider`, `dailyLogProvider`, `skinCareProductProvider`, `routinePlanProvider`) so every tab and the theme update immediately without restarting.
+2. Write every restored Hive key (`am_pm_theme_mode`, `am_pm_routine_config`, `am_pm_reminder_settings`, `am_pm_daily_logs`, and `am_pm_products_list` **last**).
+3. Invalidate all Riverpod state providers (`themeModeProvider`, `routineConfigProvider`, `reminderSettingsProvider`, `dailyLogProvider`, `skinCareProductProvider`, `routinePlanProvider`) so every tab, the widget, and the theme update immediately without restarting.
 4. Reschedule expiry notifications for the restored products and reschedule all weekday routine reminders.

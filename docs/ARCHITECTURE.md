@@ -38,7 +38,8 @@ All state is managed with `flutter_riverpod` (`^2.6.1`). The dependency graph is
 | `themeModeProvider` | `StateNotifierProvider<ThemeModeNotifier, ThemeMode>` | watches `sessionManagerProvider` | Holds and persists `ThemeMode` (`system`, `light`, `dark`). |
 | `navNotifier` | `NotifierProvider<NavBarNotifier, int>` | reads `Setup.notificationService` on build | Active bottom-nav tab index (`0` Today, `1` Routine, `2` Shelf). |
 | `skinCareProductProvider` | `StateNotifierProvider<ProductNotifier, List<SkinCareProduct>>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Product shelf CRUD, Hive persistence, and expiry notification scheduling. |
-| `routinePlanProvider` | `Provider<RoutinePlan>` | watches `skinCareProductProvider` | Recomputes the 7-day `RoutinePlan` via `RoutineEngine.generate` whenever the shelf changes (and when invalidated at midnight). |
+| `routineConfigProvider` | `StateNotifierProvider<RoutineConfigNotifier, RoutineConfig>` | reads `sessionManagerProvider` | Persists weekly retinol, AHA, and mask night counts (`am_pm_routine_config`) with `0..7` and `retinol + AHA <= 7` validation. |
+| `routinePlanProvider` | `Provider<RoutinePlan>` | watches `skinCareProductProvider`, `routineConfigProvider` | Recomputes the 7-day `RoutinePlan` via `RoutineEngine.generate` whenever the shelf or routine config changes (and when invalidated at midnight). |
 | `dailyLogProvider` | `StateNotifierProvider<DailyLogNotifier, Map<String, DailyLogRecord>>` | reads `sessionManagerProvider` | Stores daily checked product IDs and completion flags keyed by `"yyyy-MM-dd"`. |
 | `routineReminderServiceProvider` | `Provider<RoutineReminderService>` | reads `notificationServiceProvider` | Serializes canceling and scheduling the 14 weekday routine alarms. |
 | `reminderSettingsProvider` | `StateNotifierProvider<ReminderSettingsNotifier, ReminderSettings>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Morning/Night enable flags, times, and pause windows (`pausedUntil`, `pausedDates`). |
@@ -54,7 +55,7 @@ UI bindings:
 - `DailyLogView` watches `skinCareProductProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, and listens to `navNotifier`.
 - `RoutineView` watches `skinCareProductProvider` and `routinePlanProvider`.
 - `TrackProductView` watches `skinCareProductProvider`.
-- `RemindersView` (Settings) watches `reminderSettingsProvider`, `themeModeProvider`, and `lastBackupProvider`.
+- `RemindersView` (Settings) watches `reminderSettingsProvider`, `routineConfigProvider`, `routinePlanProvider`, `themeModeProvider`, and `lastBackupProvider`.
 
 ## 3. Local Storage (Hive)
 
@@ -65,6 +66,7 @@ All persisted data lives in a single Hive box named **`am_pm_local_cache`** (ope
 | `am_pm_products_list` | `String` (JSON array) | `ProductNotifier` | `[{"id": 123456, "name": "Gentle Cleanser", "type": "cleanser", "useTime": "both", "actives": ["niacinamide"], "openedDate": 1764288000000, "expiryDate": 1795824000000, "expiryReminder": "1 week before"}]` (`openedDate`, `expiryDate`, `expiryReminder` omitted when null) |
 | `am_pm_daily_logs` | `String` (JSON object) | `DailyLogNotifier` | `{"2026-11-28": {"am": [1, 4, 5, 6], "pm": [1, 3, 4, 5], "done": true}}` |
 | `am_pm_reminder_settings` | `String` (JSON object) | `ReminderSettingsNotifier` | `{"morningEnabled": true, "morningTime": {"hour": 7, "minute": 30}, "nightEnabled": true, "nightTime": {"hour": 21, "minute": 30}, "pausedUntil": "2026-11-29", "pausedDates": ["2026-11-28"]}` (`pausedUntil` and `pausedDates` omitted when empty/null) |
+| `am_pm_routine_config` | `String` (JSON object) | `RoutineConfigNotifier` | `{"retinolNights": 2, "ahaNights": 1, "maskNights": 1}` (corrupt/missing falls back to defaults without overwriting until changed) |
 | `am_pm_theme_mode` | `String` | `ThemeModeNotifier` | `"system"`, `"light"`, or `"dark"` (legacy `bool` values are also tolerated on read) |
 | `am_pm_hint_today_dismissed` | `bool` | `DailyLogView` | `true` once the Today first-run tip card has been dismissed |
 | `am_pm_hint_shelf_dismissed` | `bool` | `TrackProductView` | `true` once the Shelf first-run tip card has been dismissed |
@@ -91,6 +93,10 @@ All persisted data lives in a single Hive box named **`am_pm_local_cache`** (ope
 - `nightEnabled` (`bool`, default `false`), `nightTime` (`ReminderTime`, default `21:30`).
 - `pausedUntil` (`DateTime?`): first local midnight when reminders resume (`yyyy-MM-dd` in JSON).
 - `pausedDates` (`Set<String>`): `"yyyy-MM-dd"` keys covered by pauses; passed as `skippedDates` to `StreakCalculator.current` so paused days neither increment nor break a streak.
+
+### `RoutineConfig` (`lib/features/routine/domain/routine_models.dart`)
+- `retinolNightsPerWeek` (`int`, default `2`, range `0..7`), `ahaNightsPerWeek` (`int`, default `1`, range `0..7`), `maskNightsPerWeek` (`int`, default `1`, range `0..7`).
+- Invariant: `retinolNightsPerWeek + ahaNightsPerWeek <= 7` (enforced on stepper changes and backup decode). Serialized with keys `retinolNights`, `ahaNights`, `maskNights`.
 
 ## 5. Notification ID Scheme & Collision Safety
 
@@ -119,7 +125,7 @@ Because the 14 routine IDs sit in a tiny dedicated band at the top of 31-bit int
 
 **What triggers a reschedule:**
 - App startup (`AmPmApp` watches `reminderSchedulerProvider`).
-- Any Shelf change (`ProductNotifier` add/edit/delete updates `skinCareProductProvider` and `routinePlanProvider`).
+- Any Shelf or Routine config change (`ProductNotifier` or `RoutineConfigNotifier` updates `routinePlanProvider`).
 - Any Settings reminder change (toggling Morning/Night, changing times, pausing, or resuming).
 - App resume, midnight timer, or returning to Today once a pause has expired (`DailyLogView._refreshTodayIfNeeded()` -> `clearExpiredPauseIfNeeded()`).
 - Device reboot: `AndroidManifest.xml` registers `ScheduledNotificationReceiver` and `ScheduledNotificationBootReceiver` with `RECEIVE_BOOT_COMPLETED` and `USE_EXACT_ALARM` so Android restores pending alarms automatically.

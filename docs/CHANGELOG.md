@@ -2,6 +2,13 @@
 
 All notable changes to AM/PM are documented below, derived from the repository git history.
 
+## 1.3.0 (`1.3.0+7`) — 2026-12-02
+
+- Added a **Routine** section in Settings with steppers for Retinol, AHA, and Mask nights per week (`0..7`, defaults `2 / 1 / 1`), a **Reset to defaults** action, blocking validation for `retinol + AHA <= 7` with an inline message, a soft irritation note when retinol `> 4` or AHA `> 3`, and a one-line live preview taken directly from `RoutineEngine` (`289b841`).
+- Persisted routine frequency settings under Hive key `am_pm_routine_config` via `RoutineConfigNotifier` (corrupt/missing JSON falls back to defaults without overwriting) and wired `routinePlanProvider`, Routine tab, Today checklist, routine reminders, and the home screen widget (live and headless background callback) through the existing provider flow (`289b841`).
+- Added optional `routineConfig` (`retinolNights`, `ahaNights`, `maskNights`) to `schemaVersion: 1` offline backups with full validation on restore and backwards compatibility for older backups (`289b841`).
+- Added unit tests for `RoutineConfig`, an exhaustive 288-combination `RoutineEngine` regression test, and `BackupCodec` tests (including legacy backups without `routineConfig` and invalid configs); bumped version to `1.3.0+7` (`289b841`).
+
 ## 1.2.0 (`1.2.0+6`) — 2026-12-02
 
 - Added a resizable Android home screen widget (minimum 2×1) backed by a native `AppWidgetProvider` + `MethodChannel` + `SharedPreferences` JSON bridge with zero new dependencies or permissions (`0cd831f`).
