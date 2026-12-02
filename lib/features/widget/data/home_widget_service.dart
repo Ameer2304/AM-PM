@@ -2,12 +2,14 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
+import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
 import 'package:am_pm/features/routine/domain/routine_engine.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
@@ -229,6 +231,17 @@ Future<String> _runBackgroundAction({
           (map) => {
             for (final entry in map.entries) entry.key: entry.value.toJson(),
           },
+        );
+      }
+      // Cancel any pending snooze for this slot now that it is marked done.
+      try {
+        await FlutterLocalNotificationsPlugin().cancel(
+          RoutineNotificationActions.snoozeNotificationId(slot),
+        );
+      } catch (e) {
+        AppLogger.logWarning(
+          'Error cancelling snooze after widget Done: $e',
+          tag: 'HomeWidgetService',
         );
       }
     }

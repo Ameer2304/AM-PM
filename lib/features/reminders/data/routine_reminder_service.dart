@@ -4,7 +4,9 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/reminders/domain/reminder_message_builder.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
+import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/widget/domain/widget_summary.dart';
 
 final routineReminderServiceProvider = Provider<RoutineReminderService>((ref) {
   final notificationService = ref.read(notificationServiceProvider);
@@ -91,6 +93,21 @@ class RoutineReminderService {
         await _notificationService.cancelNotificationById(id);
       }
 
+      final now = tz.TZDateTime.now(tz.local);
+      final isPaused = settings.isPausedOn(now);
+      // Cancel pending one-shot snoozes whenever reminders are paused or the
+      // slot is disabled, without disturbing an active snooze on normal open.
+      if (!settings.morningEnabled || isPaused) {
+        await _notificationService.cancelNotificationById(
+          RoutineNotificationActions.snoozeNotificationId(WidgetSlot.morning),
+        );
+      }
+      if (!settings.nightEnabled || isPaused) {
+        await _notificationService.cancelNotificationById(
+          RoutineNotificationActions.snoozeNotificationId(WidgetSlot.night),
+        );
+      }
+
       if (!settings.morningEnabled && !settings.nightEnabled) {
         return;
       }
@@ -99,9 +116,7 @@ class RoutineReminderService {
       final scheduleMode = canExact
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle;
-      final now = tz.TZDateTime.now(tz.local);
-      final notBeforeDate =
-          settings.isPausedOn(now) ? settings.pausedUntil : null;
+      final notBeforeDate = isPaused ? settings.pausedUntil : null;
 
       for (var weekday = 1; weekday <= 7; weekday++) {
         final dayRoutine = plan.days[weekday];

@@ -30,7 +30,8 @@
 -keep,allowobfuscation,allowshrinking class com.google.gson.reflect.TypeToken
 -keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
 
-# Keep flutter_local_notifications models and scheduled receivers used via Gson/reflection
+# Keep flutter_local_notifications models and scheduled/action receivers used via Gson/reflection
 -keep class com.dexterous.flutterlocalnotifications.models.** { *; }
+-keep class com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver { *; }
 -keep class com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver { *; }
 -keep class com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver { *; }

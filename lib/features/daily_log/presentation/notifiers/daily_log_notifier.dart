@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
+import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/widget/domain/widget_summary.dart';
 
@@ -10,13 +11,22 @@ const String dailyLogStorageKey = 'am_pm_daily_logs';
 final dailyLogProvider =
     StateNotifierProvider<DailyLogNotifier, Map<String, DailyLogRecord>>((ref) {
   final sessionManager = ref.read(sessionManagerProvider);
-  return DailyLogNotifier(sessionManager);
+  final notificationService = ref.read(notificationServiceProvider);
+  return DailyLogNotifier(
+    sessionManager,
+    cancelNotification: notificationService.cancelNotificationById,
+  );
 });
 
 class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
   final SessionManager _sessionManager;
+  final Future<void> Function(int id)? _cancelNotification;
 
-  DailyLogNotifier(this._sessionManager) : super(const {}) {
+  DailyLogNotifier(
+    this._sessionManager, {
+    Future<void> Function(int id)? cancelNotification,
+  })  : _cancelNotification = cancelNotification,
+        super(const {}) {
     _load();
   }
 
@@ -70,6 +80,20 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
     }
   }
 
+  /// Reopens Hive from disk and refreshes in-memory log state (used after a
+  /// background isolate writes while the UI isolate was unreachable).
+  Future<void> reloadFromStorage() async {
+    try {
+      await _sessionManager.reloadFromDisk();
+      state = _readFromStorage();
+    } catch (e) {
+      AppLogger.logWarning(
+        'Error reloading daily logs from storage: $e',
+        tag: 'DailyLogNotifier',
+      );
+    }
+  }
+
   Future<bool> toggleStep({
     required DateTime date,
     required bool isMorning,
@@ -116,6 +140,12 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
     try {
       await _persist(updated);
       state = Map<String, DailyLogRecord>.unmodifiable(updated);
+      if (allowedIds.isNotEmpty &&
+          targetSet.length == allowedIds.length &&
+          dateKey == StreakCalculator.dateKey(DateTime.now())) {
+        final slot = isMorning ? WidgetSlot.morning : WidgetSlot.night;
+        await _cancelPendingSnooze(slot);
+      }
       return true;
     } catch (e) {
       AppLogger.logError(
@@ -141,12 +171,20 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
       slot: slot,
       dayRoutine: dayRoutine,
     );
+    final isToday =
+        StreakCalculator.dateKey(date) == StreakCalculator.dateKey(DateTime.now());
     if (identical(updated, latest)) {
+      if (isToday) {
+        await _cancelPendingSnooze(slot);
+      }
       return true;
     }
     try {
       await _persist(updated);
       state = updated;
+      if (isToday) {
+        await _cancelPendingSnooze(slot);
+      }
       return true;
     } catch (e) {
       AppLogger.logError(
@@ -155,6 +193,19 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
       );
       state = latest;
       return false;
+    }
+  }
+
+  Future<void> _cancelPendingSnooze(WidgetSlot slot) async {
+    final cancel = _cancelNotification;
+    if (cancel == null) return;
+    try {
+      await cancel(RoutineNotificationActions.snoozeNotificationId(slot));
+    } catch (e) {
+      AppLogger.logWarning(
+        'Error cancelling pending snooze for ${slot.name}: $e',
+        tag: 'DailyLogNotifier',
+      );
     }
   }
 

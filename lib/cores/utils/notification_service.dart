@@ -6,6 +6,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
+import 'package:am_pm/features/widget/domain/widget_summary.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest.dart' as tz;
 
@@ -19,9 +21,86 @@ class LocalNotificationService {
   static const MethodChannel _androidNotificationsChannel =
       MethodChannel('dexterous.com/flutter/local_notifications');
 
-  static const String payloadRoutineMorning = 'routine:morning';
-  static const String payloadRoutineNight = 'routine:night';
+  static const String payloadRoutineMorning =
+      RoutineNotificationActions.payloadRoutineMorning;
+  static const String payloadRoutineNight =
+      RoutineNotificationActions.payloadRoutineNight;
   static const String payloadProductExpiry = 'product:expiry';
+
+  /// Action buttons attached to Morning and Night routine reminder
+  /// notifications (and their one-shot snoozes). Expiry reminders have none.
+  ///
+  /// `Done` uses `cancelNotification: false` so the notification stays visible
+  /// if the Hive write fails; the handler dismisses it after a successful save.
+  static const List<AndroidNotificationAction> routineReminderActions = [
+    AndroidNotificationAction(
+      RoutineNotificationActions.doneActionId,
+      RoutineNotificationActions.doneActionLabel,
+      showsUserInterface: false,
+      cancelNotification: false,
+    ),
+    AndroidNotificationAction(
+      RoutineNotificationActions.snoozeActionId,
+      RoutineNotificationActions.snoozeActionLabel,
+      showsUserInterface: false,
+      cancelNotification: true,
+    ),
+  ];
+
+  static bool _timezoneInitialized = false;
+  static String? _cachedTimezoneName;
+
+  /// Initializes the timezone database and sets [tz.local] to the device's
+  /// current timezone (falling back to [_fallbackTimezone]). Safe to call from
+  /// both the UI isolate and headless background isolates.
+  static Future<String> ensureLocalTimezone() async {
+    if (!_timezoneInitialized) {
+      tz.initializeTimeZones();
+      _timezoneInitialized = true;
+    }
+    try {
+      final timezoneInfo = await FlutterTimezone.getLocalTimezone();
+      final timezoneName = timezoneInfo.identifier;
+      tz.setLocalLocation(tz.getLocation(timezoneName));
+      _cachedTimezoneName = timezoneName;
+      AppLogger.log(
+        'Resolved device timezone: $timezoneName',
+        tag: 'NotificationService',
+      );
+      debugPrint('[NotificationService] Resolved timezone: $timezoneName');
+      return timezoneName;
+    } catch (e) {
+      tz.setLocalLocation(tz.getLocation(_fallbackTimezone));
+      _cachedTimezoneName = _fallbackTimezone;
+      AppLogger.logWarning(
+        'Failed to resolve device timezone ($e); falling back to $_fallbackTimezone',
+        tag: 'NotificationService',
+      );
+      debugPrint(
+        '[NotificationService] Failed to resolve device timezone ($e); falling back to $_fallbackTimezone',
+      );
+      return _fallbackTimezone;
+    }
+  }
+
+  /// Resolves exact vs inexact Android alarm mode for [plugin].
+  static Future<AndroidScheduleMode> resolveAndroidScheduleMode(
+    FlutterLocalNotificationsPlugin plugin,
+  ) async {
+    try {
+      if (!Platform.isAndroid) {
+        return AndroidScheduleMode.exactAllowWhileIdle;
+      }
+      final android = plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      final canExact = await android?.canScheduleExactNotifications() ?? false;
+      return canExact
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle;
+    } catch (_) {
+      return AndroidScheduleMode.inexactAllowWhileIdle;
+    }
+  }
 
   /// Maps a notification payload to a bottom-nav tab index:
   /// 0 = Today, 2 = Shelf.
@@ -60,7 +139,8 @@ class LocalNotificationService {
   String? _resolvedTimezoneName;
   String? _pendingLaunchPayload;
 
-  String get resolvedTimezoneName => _resolvedTimezoneName ?? tz.local.name;
+  String get resolvedTimezoneName =>
+      _resolvedTimezoneName ?? _cachedTimezoneName ?? tz.local.name;
 
   Stream<String> get notificationPayloadStream => _payloadController.stream;
 
@@ -89,31 +169,13 @@ class LocalNotificationService {
     }
   }
 
-  Future<void> initializeNotifications() async {
+  Future<void> initializeNotifications({
+    DidReceiveBackgroundNotificationResponseCallback?
+        onBackgroundNotificationResponse,
+  }) async {
     if (_initialized) return;
 
-    tz.initializeTimeZones();
-    try {
-      final timezoneInfo = await FlutterTimezone.getLocalTimezone();
-      final timezoneName = timezoneInfo.identifier;
-      tz.setLocalLocation(tz.getLocation(timezoneName));
-      _resolvedTimezoneName = timezoneName;
-      AppLogger.log(
-        'Resolved device timezone: $timezoneName',
-        tag: 'NotificationService',
-      );
-      debugPrint('[NotificationService] Resolved timezone: $timezoneName');
-    } catch (e) {
-      tz.setLocalLocation(tz.getLocation(_fallbackTimezone));
-      _resolvedTimezoneName = _fallbackTimezone;
-      AppLogger.logWarning(
-        'Failed to resolve device timezone ($e); falling back to $_fallbackTimezone',
-        tag: 'NotificationService',
-      );
-      debugPrint(
-        '[NotificationService] Failed to resolve device timezone ($e); falling back to $_fallbackTimezone',
-      );
-    }
+    _resolvedTimezoneName = await ensureLocalTimezone();
 
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@drawable/ic_launcher_monochrome');
@@ -127,6 +189,8 @@ class LocalNotificationService {
     await flutterLocalNotificationsPlugin.initialize(
       initializationSettings,
       onDidReceiveNotificationResponse: _onNotificationResponse,
+      onDidReceiveBackgroundNotificationResponse:
+          onBackgroundNotificationResponse,
     );
 
     try {
@@ -197,6 +261,32 @@ class LocalNotificationService {
     bool repeatWeekly = true,
     bool delayFirstFire = false,
   }) async {
+    await scheduleWeeklyRoutineReminderWithPlugin(
+      plugin: flutterLocalNotificationsPlugin,
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: scheduledDate,
+      scheduleMode: scheduleMode,
+      payload: payload,
+      repeatWeekly: repeatWeekly,
+      delayFirstFire: delayFirstFire,
+    );
+  }
+
+  /// Shared routine reminder scheduler usable from both the UI isolate and
+  /// headless background isolates.
+  static Future<void> scheduleWeeklyRoutineReminderWithPlugin({
+    required FlutterLocalNotificationsPlugin plugin,
+    required int id,
+    required String title,
+    required String body,
+    required tz.TZDateTime scheduledDate,
+    required AndroidScheduleMode scheduleMode,
+    String payload = payloadRoutineMorning,
+    bool repeatWeekly = true,
+    bool delayFirstFire = false,
+  }) async {
     try {
       if (repeatWeekly && delayFirstFire && Platform.isAndroid) {
         await _scheduleDelayedWeeklyAndroid(
@@ -210,7 +300,7 @@ class LocalNotificationService {
         return;
       }
 
-      await flutterLocalNotificationsPlugin.zonedSchedule(
+      await plugin.zonedSchedule(
         id,
         title,
         body,
@@ -222,6 +312,7 @@ class LocalNotificationService {
             channelDescription: 'Daily morning and night routine reminders',
             importance: Importance.high,
             priority: Priority.high,
+            actions: routineReminderActions,
           ),
         ),
         payload: payload,
@@ -239,10 +330,69 @@ class LocalNotificationService {
     }
   }
 
+  /// Schedules ONE one-shot snooze reminder for [slot] using its dedicated
+  /// snooze ID (`2147483100` morning / `2147483101` night), replacing any
+  /// previous pending snooze for that slot.
+  Future<void> scheduleRoutineSnooze({
+    required WidgetSlot slot,
+    required String title,
+    required String body,
+    required tz.TZDateTime scheduledDate,
+  }) async {
+    await scheduleRoutineSnoozeWithPlugin(
+      plugin: flutterLocalNotificationsPlugin,
+      slot: slot,
+      title: title,
+      body: body,
+      scheduledDate: scheduledDate,
+    );
+  }
+
+  /// Shared one-shot snooze scheduler usable from both the UI isolate and
+  /// headless background isolates.
+  static Future<void> scheduleRoutineSnoozeWithPlugin({
+    required FlutterLocalNotificationsPlugin plugin,
+    required WidgetSlot slot,
+    required String title,
+    required String body,
+    required tz.TZDateTime scheduledDate,
+  }) async {
+    final snoozeId = RoutineNotificationActions.snoozeNotificationId(slot);
+    try {
+      await plugin.cancel(snoozeId);
+      final scheduleMode = await resolveAndroidScheduleMode(plugin);
+      await plugin.zonedSchedule(
+        snoozeId,
+        title,
+        body,
+        scheduledDate,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'am_pm_reminders',
+            'Routine reminders',
+            channelDescription: 'Daily morning and night routine reminders',
+            importance: Importance.high,
+            priority: Priority.high,
+            actions: routineReminderActions,
+          ),
+        ),
+        payload: RoutineNotificationActions.payloadForSlot(slot),
+        androidScheduleMode: scheduleMode,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (e) {
+      AppLogger.logError(
+        'Error scheduling snooze reminder $snoozeId: $e',
+        tag: 'NotificationService',
+      );
+    }
+  }
+
   // shortcut: uses flutter_local_notifications 17.x Android MethodChannel payload
   // for scheduledNotificationRepeatFrequency=Weekly because the Dart API omits it;
   // replace if upgrading the plugin.
-  Future<void> _scheduleDelayedWeeklyAndroid({
+  static Future<void> _scheduleDelayedWeeklyAndroid({
     required int id,
     required String title,
     required String body,
@@ -256,6 +406,24 @@ class LocalNotificationService {
         '${two(scheduledDate.month)}-${two(scheduledDate.day)}T'
         '${two(scheduledDate.hour)}:${two(scheduledDate.minute)}:'
         '${two(scheduledDate.second)}';
+
+    final serializedActions = routineReminderActions
+        .map(
+          (a) => <String, Object?>{
+            'id': a.id,
+            'title': a.title,
+            'titleColorAlpha': null,
+            'titleColorRed': null,
+            'titleColorGreen': null,
+            'titleColorBlue': null,
+            'contextual': a.contextual,
+            'showsUserInterface': a.showsUserInterface,
+            'allowGeneratedReplies': a.allowGeneratedReplies,
+            'inputs': const <Map<String, Object?>>[],
+            'cancelNotification': a.cancelNotification,
+          },
+        )
+        .toList();
 
     await _androidNotificationsChannel.invokeMethod<void>(
       'zonedSchedule',
@@ -297,6 +465,7 @@ class LocalNotificationService {
           'setAsGroupSummary': false,
           'groupAlertBehavior': GroupAlertBehavior.all.index,
           'audioAttributesUsage': AudioAttributesUsage.notification.value,
+          'actions': serializedActions,
           'style': 0,
           'styleInformation': <String, Object>{
             'htmlFormatContent': false,
