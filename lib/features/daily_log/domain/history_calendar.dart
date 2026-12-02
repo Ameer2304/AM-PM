@@ -18,6 +18,7 @@ class HistoryDayCell {
   final bool isToday;
   final bool isFuture;
   final bool isPaused;
+  final bool isSkippedByUser;
   final DailyLogRecord? record;
 
   const HistoryDayCell({
@@ -27,6 +28,7 @@ class HistoryDayCell {
     required this.isToday,
     required this.isFuture,
     required this.isPaused,
+    this.isSkippedByUser = false,
     this.record,
   });
 }
@@ -89,21 +91,34 @@ class HistoryCalendarBuilder {
     return earliest;
   }
 
-  /// Returns true when at least one day on or before [today] has logged data.
+  /// Returns true when at least one day on or before [today] has logged data
+  /// or was fully skipped by the user.
   static bool hasAnyHistory(
     Map<String, DailyLogRecord> logs,
-    DateTime today,
-  ) =>
-      firstLoggedDate(logs, today) != null;
+    DateTime today, {
+    Set<String> skippedDates = const {},
+  }) {
+    if (firstLoggedDate(logs, today) != null) return true;
+    final todayDate = DateTime(today.year, today.month, today.day);
+    for (final key in skippedDates) {
+      final parsed = StreakCalculator.parseDateKey(key);
+      if (parsed != null && !parsed.isAfter(todayDate)) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   /// Builds Monday-first calendar cells and monthly completion stats for
-  /// [year]/[month] using the in-memory [logs] and [pausedDates].
+  /// [year]/[month] using the in-memory [logs], [pausedDates], and
+  /// user-skipped [skippedDates].
   static HistoryMonthData buildMonth({
     required int year,
     required int month,
     required Map<String, DailyLogRecord> logs,
     required Set<String> pausedDates,
     required DateTime today,
+    Set<String> skippedDates = const {},
   }) {
     final todayDate = DateTime(today.year, today.month, today.day);
     final firstLogged = firstLoggedDate(logs, todayDate);
@@ -120,16 +135,17 @@ class HistoryCalendarBuilder {
       final isToday = date == todayDate;
       final isFuture = date.isAfter(todayDate);
       final isPaused = pausedDates.contains(key);
+      final isSkippedByUser = skippedDates.contains(key);
       final record = logs[key];
 
       final HistoryDayStatus status;
       if (isFuture) {
         status = HistoryDayStatus.empty;
       } else if (record != null && record.done) {
-        // Done takes precedence over paused, matching StreakCalculator.current.
+        // Done takes precedence over paused/skipped, matching StreakCalculator.
         status = HistoryDayStatus.done;
         doneDays++;
-      } else if (isPaused) {
+      } else if (isPaused || isSkippedByUser) {
         status = HistoryDayStatus.paused;
       } else if (record != null && _hasActivity(record)) {
         status = HistoryDayStatus.partial;
@@ -149,6 +165,7 @@ class HistoryCalendarBuilder {
           isToday: isToday,
           isFuture: isFuture,
           isPaused: isPaused,
+          isSkippedByUser: isSkippedByUser,
           record: isFuture ? null : record,
         ),
       );

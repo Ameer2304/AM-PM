@@ -8,7 +8,9 @@ import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifi
 import 'package:am_pm/features/reminders/data/routine_reminder_service.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
+import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
@@ -102,6 +104,8 @@ class _FakeRoutineReminderService extends RoutineReminderService {
   Future<void> reschedule({
     required ReminderSettings settings,
     required RoutinePlan plan,
+    DaySlotOverrides? todayOverride,
+    DayRoutine? todayEffectiveRoutine,
   }) async {
     rescheduleCount++;
   }
@@ -136,6 +140,11 @@ Map<String, dynamic> _initialStoreMap() {
         done: true,
       ).toJson(),
     }),
+    dayOverridesStorageKey: jsonEncode(
+      DayOverrideCodec.toJsonMap(const {
+        '2026-12-01': DaySlotOverrides(night: SlotOverride.skipActive),
+      }),
+    ),
     productsStorageKey: jsonEncode([originalProduct.toJson()]),
   };
 }
@@ -170,12 +179,18 @@ BackupData _incomingBackup() {
       ahaNightsPerWeek: 2,
       maskNightsPerWeek: 0,
     ),
+    dayOverrides: const {
+      '2026-12-02': DaySlotOverrides(
+        morning: SlotOverride.skipSlot,
+        night: SlotOverride.swapRest,
+      ),
+    },
   );
 }
 
 void main() {
   group('BackupService.applyBackup atomic restore', () {
-    for (final failOnWrite in [1, 3, 5]) {
+    for (final failOnWrite in [1, 3, 5, 6]) {
       test('rolls back all keys when write #$failOnWrite throws', () async {
         final initialData = _initialStoreMap();
         final store = _FakeKeyValueStore(initialData);
@@ -224,6 +239,12 @@ void main() {
         expect(
           container.read(dailyLogProvider).keys,
           {'2026-11-02'},
+        );
+        expect(
+          container.read(dayOverridesProvider),
+          const {
+            '2026-12-01': DaySlotOverrides(night: SlotOverride.skipActive),
+          },
         );
         expect(container.read(skinCareProductProvider).single.id, 11);
 
@@ -305,6 +326,15 @@ void main() {
         {'2026-11-29'},
       );
       expect(container.read(dailyLogProvider).keys, {'2026-12-01'});
+      expect(
+        container.read(dayOverridesProvider),
+        const {
+          '2026-12-02': DaySlotOverrides(
+            morning: SlotOverride.skipSlot,
+            night: SlotOverride.swapRest,
+          ),
+        },
+      );
       expect(container.read(skinCareProductProvider).single.id, 22);
 
       expect(notifications.canceledIds, [11]);

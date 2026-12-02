@@ -4,10 +4,13 @@ import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
+import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
+import 'package:am_pm/features/widget/domain/widget_summary.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _ControllableKeyValueStore implements KeyValueStore {
@@ -161,6 +164,26 @@ void main() {
       expect(await notifier.toggleTheme(ThemeMode.dark), isFalse);
       expect(notifier.state, ThemeMode.system);
     });
+
+    test('DayOverridesNotifier returns false and keeps prior state', () async {
+      final store = _ControllableKeyValueStore();
+      final notifier = DayOverridesNotifier(
+        SessionManager(store: store),
+        now: () => DateTime(2026, 12, 2),
+      );
+
+      store.throwOnWrite = true;
+      expect(
+        await notifier.setSlotOverride(
+          date: DateTime(2026, 12, 2),
+          slot: WidgetSlot.night,
+          override: SlotOverride.skipSlot,
+        ),
+        isFalse,
+      );
+      expect(notifier.state, isEmpty);
+      expect(store.data[dayOverridesStorageKey], isNull);
+    });
   });
 
   group('Corrupt stored values are preserved under am_pm_corrupt_<name>_<ts>',
@@ -174,6 +197,7 @@ void main() {
         dailyLogStorageKey: corruptPayload,
         reminderSettingsStorageKey: corruptPayload,
         routineConfigStorageKey: corruptPayload,
+        dayOverridesStorageKey: corruptPayload,
         themeStorageKey: 'invalid-theme',
       });
       final session = SessionManager(store: store);
@@ -183,6 +207,10 @@ void main() {
       final reminders =
           ReminderSettingsNotifier(session, _StubNotificationService());
       final routine = RoutineConfigNotifier(session);
+      final overrides = DayOverridesNotifier(
+        session,
+        now: () => DateTime(2026, 12, 2),
+      );
       final theme = ThemeModeNotifier(session);
 
       // Flush microtasks from best-effort preserveCorruptValue calls.
@@ -192,6 +220,7 @@ void main() {
       expect(logs.state, isEmpty);
       expect(reminders.state, const ReminderSettings());
       expect(routine.state, RoutineConfig.defaults);
+      expect(overrides.state, isEmpty);
       expect(theme.state, ThemeMode.system);
 
       // Each corrupt key has exactly one preserved backup holding the raw value.
@@ -200,6 +229,7 @@ void main() {
         'daily_logs': corruptPayload,
         'reminder_settings': corruptPayload,
         'routine_config': corruptPayload,
+        'day_overrides': corruptPayload,
         'theme_mode': 'invalid-theme',
       }.entries) {
         final matchingKeys = store.data.keys

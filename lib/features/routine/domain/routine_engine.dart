@@ -312,6 +312,23 @@ class RoutineEngine {
     return steps;
   }
 
+  /// Builds ordered PM steps using the engine's layering order (`_pmLayerOrder`)
+  /// and deterministic `id` tie-breaking. Reused by single-day overrides so
+  /// swaps obey the exact same layering rules as weekly plan generation.
+  static List<RoutineStep> buildPmSteps({
+    required List<SkinCareProduct> pmBaseProducts,
+    required List<SkinCareProduct> masks,
+    required SkinCareProduct? strongActiveProduct,
+  }) {
+    return List<RoutineStep>.unmodifiable(
+      _buildPmSteps(
+        pmBaseProducts: pmBaseProducts,
+        masks: masks,
+        strongActiveProduct: strongActiveProduct,
+      ),
+    );
+  }
+
   static List<RoutineStep> _buildPmSteps({
     required List<SkinCareProduct> pmBaseProducts,
     required List<SkinCareProduct> masks,

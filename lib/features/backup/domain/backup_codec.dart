@@ -2,13 +2,14 @@ import 'dart:convert';
 
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
+import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 
 const String backupAppId = 'am_pm';
 const int backupSchemaVersion = 1;
-const String backupAppVersion = '1.5.1+12';
+const String backupAppVersion = '1.6.0+13';
 const Set<String> validBackupThemeModes = {'system', 'light', 'dark'};
 
 /// Full offline snapshot of AM/PM user data for export and restore.
@@ -21,6 +22,7 @@ class BackupData {
   final ReminderSettings reminderSettings;
   final String themeMode;
   final RoutineConfig routineConfig;
+  final Map<String, DaySlotOverrides> dayOverrides;
 
   BackupData({
     this.schemaVersion = backupSchemaVersion,
@@ -31,8 +33,10 @@ class BackupData {
     required this.reminderSettings,
     required this.themeMode,
     this.routineConfig = RoutineConfig.defaults,
+    Map<String, DaySlotOverrides> dayOverrides = const {},
   })  : products = List<SkinCareProduct>.unmodifiable(products),
-        dailyLogs = Map<String, DailyLogRecord>.unmodifiable(dailyLogs);
+        dailyLogs = Map<String, DailyLogRecord>.unmodifiable(dailyLogs),
+        dayOverrides = Map<String, DaySlotOverrides>.unmodifiable(dayOverrides);
 
   Set<String> get pausedDates => reminderSettings.pausedDates;
 
@@ -47,7 +51,8 @@ class BackupData {
         other.reminderSettings == reminderSettings &&
         other.routineConfig == routineConfig &&
         _productsEqual(other.products, products) &&
-        _dailyLogsEqual(other.dailyLogs, dailyLogs);
+        _dailyLogsEqual(other.dailyLogs, dailyLogs) &&
+        _dayOverridesEqual(other.dayOverrides, dayOverrides);
   }
 
   @override
@@ -60,7 +65,19 @@ class BackupData {
         routineConfig,
         products.length,
         dailyLogs.length,
+        dayOverrides.length,
       );
+
+  static bool _dayOverridesEqual(
+    Map<String, DaySlotOverrides> a,
+    Map<String, DaySlotOverrides> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (b[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
 
   static bool _productsEqual(
     List<SkinCareProduct> a,
@@ -197,6 +214,7 @@ class BackupCodec {
         'pausedDates': sortedPausedDates,
         'themeMode': data.themeMode,
         'routineConfig': data.routineConfig.toJson(),
+        'dayOverrides': DayOverrideCodec.toJsonMap(data.dayOverrides),
       },
     };
 
@@ -453,6 +471,22 @@ class BackupCodec {
         routineConfig = parsedConfig;
       }
 
+      // 7. Validate optional dayOverrides (omitted in pre-1.6.0 backups -> empty)
+      var dayOverrides = const <String, DaySlotOverrides>{};
+      if (data.containsKey('dayOverrides')) {
+        final parsedOverrides =
+            DayOverrideCodec.tryFromJsonMap(data['dayOverrides']);
+        if (parsedOverrides == null) {
+          return const BackupDecodeError(
+            BackupDecodeFailure(
+              BackupDecodeFailureType.invalidSection,
+              'Invalid dayOverrides section',
+            ),
+          );
+        }
+        dayOverrides = parsedOverrides;
+      }
+
       return BackupDecodeSuccess(
         BackupData(
           schemaVersion: rawVersion,
@@ -463,6 +497,7 @@ class BackupCodec {
           reminderSettings: reminderSettings,
           themeMode: rawThemeMode,
           routineConfig: routineConfig,
+          dayOverrides: dayOverrides,
         ),
       );
     } catch (e) {

@@ -26,9 +26,11 @@ class WidgetSlotSummary {
   final List<String> stepNames;
   final bool isDone;
   final bool isBlocked;
+  final bool isSkipped;
   final int streak;
   final String streakText;
   final String? emptyMessage;
+  final String? nightLabel;
 
   WidgetSlotSummary({
     required this.slot,
@@ -37,9 +39,11 @@ class WidgetSlotSummary {
     required List<String> stepNames,
     required this.isDone,
     required this.isBlocked,
+    this.isSkipped = false,
     required this.streak,
     required this.streakText,
     this.emptyMessage,
+    this.nightLabel,
   }) : stepNames = List<String>.unmodifiable(stepNames);
 
   String get stepCountText => '$stepCount ${stepCount == 1 ? 'step' : 'steps'}';
@@ -53,9 +57,11 @@ class WidgetSlotSummary {
       'stepNames': stepNames,
       'isDone': isDone,
       'isBlocked': isBlocked,
+      'isSkipped': isSkipped,
       'streak': streak,
       'streakText': streakText,
       if (emptyMessage != null) 'emptyMessage': emptyMessage,
+      if (nightLabel != null) 'nightLabel': nightLabel,
     };
   }
 
@@ -74,10 +80,12 @@ class WidgetSlotSummary {
       stepNames: stepNames,
       isDone: json['isDone'] == true,
       isBlocked: json['isBlocked'] == true,
+      isSkipped: json['isSkipped'] == true,
       streak: streak,
       streakText: (json['streakText'] as String?) ??
           WidgetSummaryBuilder.formatStreakText(streak),
       emptyMessage: json['emptyMessage'] as String?,
+      nightLabel: json['nightLabel'] as String?,
     );
   }
 }
@@ -164,6 +172,8 @@ class WidgetSummaryBuilder {
     required DateTime now,
     Set<String> pausedDates = const {},
     WidgetSlot? slotOverride,
+    DayRoutine? effectiveDayRoutine,
+    bool isSkipped = false,
   }) {
     final slot = slotOverride ?? slotForTime(now);
     final doneDates = {
@@ -177,7 +187,21 @@ class WidgetSummaryBuilder {
     );
     final streakText = formatStreakText(streak);
 
-    final dayRoutine = plan.days[now.weekday];
+    if (isSkipped) {
+      return WidgetSlotSummary(
+        slot: slot,
+        slotName: slot.displayName,
+        stepCount: 0,
+        stepNames: const [],
+        isDone: false,
+        isBlocked: false,
+        isSkipped: true,
+        streak: streak,
+        streakText: streakText,
+      );
+    }
+
+    final dayRoutine = effectiveDayRoutine ?? plan.days[now.weekday];
     if (dayRoutine == null) {
       return WidgetSlotSummary(
         slot: slot,
@@ -226,6 +250,9 @@ class WidgetSummaryBuilder {
       isBlocked: false,
       streak: streak,
       streakText: streakText,
+      nightLabel: slot == WidgetSlot.night && dayRoutine.pmLabel.isNotEmpty
+          ? dayRoutine.pmLabel
+          : null,
     );
   }
 
@@ -236,6 +263,9 @@ class WidgetSummaryBuilder {
     required DateTime now,
     Set<String> pausedDates = const {},
     String themeMode = 'system',
+    DayRoutine? effectiveDayRoutine,
+    bool morningSkipped = false,
+    bool nightSkipped = false,
   }) {
     final am = buildSlotSummary(
       plan: plan,
@@ -243,6 +273,8 @@ class WidgetSummaryBuilder {
       now: now,
       pausedDates: pausedDates,
       slotOverride: WidgetSlot.morning,
+      effectiveDayRoutine: effectiveDayRoutine,
+      isSkipped: morningSkipped,
     );
     final pm = buildSlotSummary(
       plan: plan,
@@ -250,6 +282,8 @@ class WidgetSummaryBuilder {
       now: now,
       pausedDates: pausedDates,
       slotOverride: WidgetSlot.night,
+      effectiveDayRoutine: effectiveDayRoutine,
+      isSkipped: nightSkipped,
     );
     return WidgetDaySnapshot(
       dateKey: StreakCalculator.dateKey(now),

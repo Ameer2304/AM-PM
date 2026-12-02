@@ -9,14 +9,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
+import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/reminders/data/routine_notification_action_handler.dart';
 import 'package:am_pm/features/reminders/domain/notification_action_coordinator.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
+import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/domain/routine_engine.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
@@ -34,19 +37,35 @@ final homeWidgetServiceProvider = Provider<HomeWidgetService>(
 /// Watches every piece of app state reflected in the home screen widget and
 /// pushes an updated daily JSON snapshot to Android SharedPreferences.
 final widgetSyncProvider = Provider<void>((ref) {
-  ref.watch(skinCareProductProvider);
+  final products = ref.watch(skinCareProductProvider);
   final plan = ref.watch(routinePlanProvider);
   final logs = ref.watch(dailyLogProvider);
   final settings = ref.watch(reminderSettingsProvider);
+  final overrides = ref.watch(dayOverridesProvider);
   final themeMode = ref.watch(themeModeProvider);
   final service = ref.read(homeWidgetServiceProvider);
+
+  final now = DateTime.now();
+  final todayOverride = overrides[StreakCalculator.dateKey(now)];
+  final effectiveRoutine = DayOverrideResolver.apply(
+    planned: plan.forDate(now),
+    products: products,
+    date: now,
+    override: todayOverride,
+  );
+  final excusedDates = settings.pausedDates.union(
+    DayOverrideCodec.fullySkippedDates(overrides),
+  );
 
   final snapshot = WidgetSummaryBuilder.buildDaySnapshot(
     plan: plan,
     logs: logs,
-    pausedDates: settings.pausedDates,
+    pausedDates: excusedDates,
     themeMode: themeMode.name,
-    now: DateTime.now(),
+    now: now,
+    effectiveDayRoutine: effectiveRoutine,
+    morningSkipped: todayOverride?.isMorningSkipped == true,
+    nightSkipped: todayOverride?.isNightSkipped == true,
   );
   service.pushSnapshot(snapshot);
 });
@@ -255,6 +274,18 @@ Future<String> _runBackgroundAction({
       config: routineConfig,
     );
 
+    final overrides = DayOverrideCodec.tryFromStorageJsonString(
+          session.getRaw(dayOverridesStorageKey),
+        ) ??
+        const <String, DaySlotOverrides>{};
+    final todayOverride = overrides[StreakCalculator.dateKey(now)];
+    final effectiveRoutine = DayOverrideResolver.apply(
+      planned: plan.forDate(now),
+      products: products,
+      date: now,
+      override: todayOverride,
+    );
+
     // Re-read the latest daily logs directly from Hive before any write.
     Map<String, DailyLogRecord> logs;
     try {
@@ -269,12 +300,11 @@ Future<String> _runBackgroundAction({
 
     if (markSlot) {
       final slot = slotOverride ?? WidgetSummaryBuilder.slotForTime(now);
-      final dayRoutine = plan.forDate(now);
       final updatedLogs = WidgetSummaryBuilder.markSlotDone(
         logs: logs,
         date: now,
         slot: slot,
-        dayRoutine: dayRoutine,
+        dayRoutine: effectiveRoutine,
       );
       if (!identical(updatedLogs, logs)) {
         logs = updatedLogs;
@@ -311,13 +341,19 @@ Future<String> _runBackgroundAction({
     }
 
     final themeMode = readStoredThemeModeName(session);
+    final excusedDates = reminderSettings.pausedDates.union(
+      DayOverrideCodec.fullySkippedDates(overrides),
+    );
 
     final snapshot = WidgetSummaryBuilder.buildDaySnapshot(
       plan: plan,
       logs: logs,
-      pausedDates: reminderSettings.pausedDates,
+      pausedDates: excusedDates,
       themeMode: themeMode,
       now: now,
+      effectiveDayRoutine: effectiveRoutine,
+      morningSkipped: todayOverride?.isMorningSkipped == true,
+      nightSkipped: todayOverride?.isNightSkipped == true,
     );
     return snapshot.toJsonString();
   } finally {

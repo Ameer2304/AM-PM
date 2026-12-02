@@ -6,8 +6,11 @@ import 'package:am_pm/features/daily_log/domain/history_calendar.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
+import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
+import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 
 class HistoryView extends ConsumerStatefulWidget {
   const HistoryView({super.key});
@@ -53,20 +56,21 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     required HistoryDayCell cell,
     required bool isDark,
     required DayRoutine? todayRoutine,
+    required DaySlotOverrides? dayOverride,
   }) {
     final record = cell.record;
     final dateTitle = DateFormat('EEEE, d MMM yyyy').format(cell.date);
+    final morningSkipped = dayOverride?.isMorningSkipped == true;
+    final nightSkipped = dayOverride?.isNightSkipped == true;
 
     final String morningText;
     final String nightText;
-    if (cell.isToday && todayRoutine != null) {
+    if (morningSkipped) {
+      morningText = 'Skipped by you';
+    } else if (cell.isToday && todayRoutine != null) {
       morningText = _todaySlotText(
         planIds: todayRoutine.am.map((s) => s.product.id).toSet(),
         checkedIds: record?.amCheckedIds ?? const {},
-      );
-      nightText = _todaySlotText(
-        planIds: todayRoutine.pm.map((s) => s.product.id).toSet(),
-        checkedIds: record?.pmCheckedIds ?? const {},
       );
     } else {
       // Historical plan step counts are not stored in DailyLogRecord, so only
@@ -75,6 +79,16 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         record: record,
         checkedCount: record?.amCheckedIds.length ?? 0,
       );
+    }
+
+    if (nightSkipped) {
+      nightText = 'Skipped by you';
+    } else if (cell.isToday && todayRoutine != null) {
+      nightText = _todaySlotText(
+        planIds: todayRoutine.pm.map((s) => s.product.id).toSet(),
+        checkedIds: record?.pmCheckedIds ?? const {},
+      );
+    } else {
       nightText = _pastSlotText(
         record: record,
         checkedCount: record?.pmCheckedIds.length ?? 0,
@@ -124,7 +138,25 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                     _StatusBadge(status: cell.status, isDark: isDark),
                   ],
                 ),
-                if (cell.isPaused) ...[
+                if (cell.isSkippedByUser) ...[
+                  8.h.verticalSpace,
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.pause_circle_outline,
+                        size: 16,
+                        color: _pausedColor(isDark),
+                      ),
+                      6.w.horizontalSpace,
+                      TextWidget(
+                        'Skipped by you',
+                        fontSize: kfsVeryTiny,
+                        fontWeight: w600,
+                        textColor: _pausedColor(isDark),
+                      ),
+                    ],
+                  ),
+                ] else if (cell.isPaused) ...[
                   8.h.verticalSpace,
                   Row(
                     children: [
@@ -196,6 +228,8 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     final logs = ref.watch(dailyLogProvider);
     final reminderSettings = ref.watch(reminderSettingsProvider);
     final plan = ref.watch(routinePlanProvider);
+    final products = ref.watch(skinCareProductProvider);
+    final overrides = ref.watch(dayOverridesProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final now = DateTime.now();
@@ -203,7 +237,13 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     final currentMonth = DateTime(today.year, today.month, 1);
     final isCurrentMonth = _displayedMonth.year == currentMonth.year &&
         _displayedMonth.month == currentMonth.month;
-    final hasHistory = HistoryCalendarBuilder.hasAnyHistory(logs, today);
+    final fullySkippedDates = DayOverrideCodec.fullySkippedDates(overrides);
+    final excusedDates = reminderSettings.pausedDates.union(fullySkippedDates);
+    final hasHistory = HistoryCalendarBuilder.hasAnyHistory(
+      logs,
+      today,
+      skippedDates: fullySkippedDates,
+    );
 
     final doneDates = {
       for (final entry in logs.entries)
@@ -212,19 +252,26 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     final currentStreak = StreakCalculator.current(
       doneDates,
       today,
-      skippedDates: reminderSettings.pausedDates,
+      skippedDates: excusedDates,
     );
     final bestStreak = StreakCalculator.longestStreak(
       doneDates,
       today,
-      skippedDates: reminderSettings.pausedDates,
+      skippedDates: excusedDates,
     );
     final monthData = HistoryCalendarBuilder.buildMonth(
       year: _displayedMonth.year,
       month: _displayedMonth.month,
       logs: logs,
       pausedDates: reminderSettings.pausedDates,
+      skippedDates: fullySkippedDates,
       today: today,
+    );
+    final todayEffectiveRoutine = DayOverrideResolver.resolveForDate(
+      planned: plan.forDate(today),
+      products: products,
+      date: today,
+      allOverrides: overrides,
     );
 
     final monthTitle = DateFormat('MMMM yyyy').format(_displayedMonth);
@@ -423,7 +470,8 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                             cell: cell,
                             isDark: isDark,
                             todayRoutine:
-                                cell.isToday ? plan.forDate(today) : null,
+                                cell.isToday ? todayEffectiveRoutine : null,
+                            dayOverride: overrides[cell.dateKey],
                           ),
                         ),
                         14.h.verticalSpace,
@@ -615,7 +663,9 @@ class _DayCellTile extends StatelessWidget {
       '${cell.isFuture ? 'Future' : _statusLabel(cell.status)}',
     );
     if (cell.isToday) semanticLabel.write(', Today');
-    if (cell.isPaused && cell.status != HistoryDayStatus.paused) {
+    if (cell.isSkippedByUser) {
+      semanticLabel.write(', Skipped by you');
+    } else if (cell.isPaused && cell.status != HistoryDayStatus.paused) {
       semanticLabel.write(', Paused');
     }
 

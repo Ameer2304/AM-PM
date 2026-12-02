@@ -3,6 +3,8 @@ import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/reminders/data/routine_reminder_service.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
+import 'package:am_pm/features/routine/domain/day_override.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 
@@ -23,13 +25,29 @@ final reminderSettingsProvider =
 });
 
 /// Keeps scheduled daily routine reminders in sync on app start, whenever
-/// reminder settings change, or whenever the Shelf product list changes.
+/// reminder settings change, whenever today's overrides change, or whenever
+/// the Shelf product list changes.
 final reminderSchedulerProvider = Provider<void>((ref) {
   final settings = ref.watch(reminderSettingsProvider);
-  ref.watch(skinCareProductProvider);
+  final products = ref.watch(skinCareProductProvider);
   final plan = ref.watch(routinePlanProvider);
+  final overrides = ref.watch(dayOverridesProvider);
   final service = ref.read(routineReminderServiceProvider);
-  service.reschedule(settings: settings, plan: plan);
+
+  final now = DateTime.now();
+  final todayOverride = overrides[StreakCalculator.dateKey(now)];
+  final todayEffectiveRoutine = DayOverrideResolver.apply(
+    planned: plan.forDate(now),
+    products: products,
+    date: now,
+    override: todayOverride,
+  );
+  service.reschedule(
+    settings: settings,
+    plan: plan,
+    todayOverride: todayOverride,
+    todayEffectiveRoutine: todayEffectiveRoutine,
+  );
 });
 
 class ReminderSettingsNotifier extends StateNotifier<ReminderSettings> {

@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/features.dart';
 
@@ -113,18 +114,42 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
     );
   }
 
-  bool _isSlotDoneToday(WidgetSlot slot) {
-    final now = DateTime.now();
+  ({
+    RoutinePlan plan,
+    DayRoutine effectiveRoutine,
+    DaySlotOverrides? todayOverride,
+    Set<String> fullySkippedDates,
+  }) _resolveTodayState(DateTime now) {
+    final products = ref.read(skinCareProductProvider);
     final plan = RoutineEngine.generate(
-      ref.read(skinCareProductProvider),
+      products,
       today: now,
       config: ref.read(routineConfigProvider),
     );
+    final overrides = ref.read(dayOverridesProvider);
+    final todayOverride = overrides[StreakCalculator.dateKey(now)];
+    final effectiveRoutine = DayOverrideResolver.apply(
+      planned: plan.forDate(now),
+      products: products,
+      date: now,
+      override: todayOverride,
+    );
+    return (
+      plan: plan,
+      effectiveRoutine: effectiveRoutine,
+      todayOverride: todayOverride,
+      fullySkippedDates: DayOverrideCodec.fullySkippedDates(overrides),
+    );
+  }
+
+  bool _isSlotDoneToday(WidgetSlot slot) {
+    final now = DateTime.now();
+    final resolved = _resolveTodayState(now);
     return RoutineNotificationActions.isSlotDone(
       logs: ref.read(dailyLogProvider),
       date: now,
       slot: slot,
-      dayRoutine: plan.forDate(now),
+      dayRoutine: resolved.effectiveRoutine,
     );
   }
 
@@ -132,17 +157,13 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
     NotificationActionRequest request,
   ) async {
     final now = DateTime.now();
-    final plan = RoutineEngine.generate(
-      ref.read(skinCareProductProvider),
-      today: now,
-      config: ref.read(routineConfigProvider),
-    );
+    final resolved = _resolveTodayState(now);
     await dismissNotificationAndPreserveWeekly(
       plugin: Setup.notificationService.flutterLocalNotificationsPlugin,
       notificationId: request.notificationId,
       slot: request.slot,
       settings: ref.read(reminderSettingsProvider),
-      plan: plan,
+      plan: resolved.plan,
     );
   }
 
@@ -150,12 +171,8 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
     NotificationActionRequest request,
   ) async {
     final now = DateTime.now();
-    final plan = RoutineEngine.generate(
-      ref.read(skinCareProductProvider),
-      today: now,
-      config: ref.read(routineConfigProvider),
-    );
-    final dayRoutine = plan.forDate(now);
+    final resolved = _resolveTodayState(now);
+    final dayRoutine = resolved.effectiveRoutine;
     final settings = ref.read(reminderSettingsProvider);
 
     switch (request.action) {
@@ -171,9 +188,9 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
             notificationId: request.notificationId,
             slot: request.slot,
             settings: settings,
-            plan: plan,
+            plan: resolved.plan,
           );
-          await _pushWidgetSnapshot(now, plan);
+          await _pushWidgetSnapshot(now, resolved);
         }
         break;
 
@@ -217,39 +234,46 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
       final now = DateTime.now();
       final slot = slotOverride ?? WidgetSummaryBuilder.slotForTime(now);
       // Compute directly from RoutineEngine so tapping Done never triggers reminder rescheduling.
-      final plan = RoutineEngine.generate(
-        ref.read(skinCareProductProvider),
-        today: now,
-        config: ref.read(routineConfigProvider),
-      );
+      final resolved = _resolveTodayState(now);
       await ref.read(dailyLogProvider.notifier).markSlotDone(
             date: now,
             slot: slot,
-            dayRoutine: plan.forDate(now),
+            dayRoutine: resolved.effectiveRoutine,
           );
-      await _pushWidgetSnapshot(now, plan);
+      await _pushWidgetSnapshot(now, resolved);
     });
   }
 
   Future<void> _handleWidgetRefresh() {
     return _actionCoordinator.enqueueUiWork(() async {
       final now = DateTime.now();
-      final plan = RoutineEngine.generate(
-        ref.read(skinCareProductProvider),
-        today: now,
-        config: ref.read(routineConfigProvider),
-      );
-      await _pushWidgetSnapshot(now, plan);
+      final resolved = _resolveTodayState(now);
+      await _pushWidgetSnapshot(now, resolved);
     });
   }
 
-  Future<void> _pushWidgetSnapshot(DateTime now, RoutinePlan plan) async {
+  Future<void> _pushWidgetSnapshot(
+    DateTime now,
+    ({
+      RoutinePlan plan,
+      DayRoutine effectiveRoutine,
+      DaySlotOverrides? todayOverride,
+      Set<String> fullySkippedDates,
+    }) resolved,
+  ) async {
+    final excusedDates = ref
+        .read(reminderSettingsProvider)
+        .pausedDates
+        .union(resolved.fullySkippedDates);
     final snapshot = WidgetSummaryBuilder.buildDaySnapshot(
-      plan: plan,
+      plan: resolved.plan,
       logs: ref.read(dailyLogProvider),
-      pausedDates: ref.read(reminderSettingsProvider).pausedDates,
+      pausedDates: excusedDates,
       themeMode: ref.read(themeModeProvider).name,
       now: now,
+      effectiveDayRoutine: resolved.effectiveRoutine,
+      morningSkipped: resolved.todayOverride?.isMorningSkipped == true,
+      nightSkipped: resolved.todayOverride?.isNightSkipped == true,
     );
     await ref.read(homeWidgetServiceProvider).pushSnapshot(snapshot);
   }

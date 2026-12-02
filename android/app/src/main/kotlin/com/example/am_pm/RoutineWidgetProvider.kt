@@ -281,6 +281,21 @@ class RoutineWidgetProvider : AppWidgetProvider() {
                 openTodayPendingIntent(context, slotKey),
             )
 
+            val slotName = slotObj?.optString("slotName", if (isMorning) "Morning" else "Night")
+                ?: if (isMorning) "Morning" else "Night"
+            val isSkipped = !isStaleDay && slotObj != null && slotObj.optBoolean("isSkipped", false)
+            if (isSkipped) {
+                views.setTextViewText(R.id.widget_title, slotName)
+                views.setTextColor(R.id.widget_title, titleColor)
+                views.setTextViewText(R.id.widget_subtitle, "Skipped today")
+                views.setTextColor(R.id.widget_subtitle, subtitleColor)
+                views.setViewVisibility(R.id.widget_subtitle, View.VISIBLE)
+                views.setViewVisibility(R.id.widget_done_button, View.GONE)
+                views.setViewVisibility(R.id.widget_steps, View.GONE)
+                appWidgetManager.updateAppWidget(appWidgetId, views)
+                return
+            }
+
             val isBlocked = slotObj == null || slotObj.optBoolean("isBlocked", true)
             if (isBlocked) {
                 val message = slotObj?.optString("emptyMessage")
@@ -304,7 +319,6 @@ class RoutineWidgetProvider : AppWidgetProvider() {
                 return
             }
 
-            val slotName = slotObj.optString("slotName", if (isMorning) "Morning" else "Night")
             val isDone = !isStaleDay && slotObj.optBoolean("isDone", false)
             val streakText = slotObj.optString(
                 "streakText",
@@ -321,9 +335,15 @@ class RoutineWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_steps, View.GONE)
             } else {
                 val stepCountText = slotObj.optString("stepCountText", "")
+                val nightLabel = slotObj.optString("nightLabel", "")
+                val subtitleText = if (!isMorning && nightLabel.isNotEmpty()) {
+                    "$nightLabel · $stepCountText"
+                } else {
+                    stepCountText
+                }
                 views.setTextViewText(R.id.widget_title, slotName)
                 views.setTextColor(R.id.widget_title, titleColor)
-                views.setTextViewText(R.id.widget_subtitle, stepCountText)
+                views.setTextViewText(R.id.widget_subtitle, subtitleText)
                 views.setTextColor(R.id.widget_subtitle, subtitleColor)
                 views.setViewVisibility(R.id.widget_subtitle, View.VISIBLE)
 

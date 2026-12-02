@@ -12,7 +12,9 @@ import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifi
 import 'package:am_pm/features/reminders/data/routine_reminder_service.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
+import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
@@ -78,6 +80,7 @@ class BackupService {
     routineConfigStorageKey,
     reminderSettingsStorageKey,
     dailyLogStorageKey,
+    dayOverridesStorageKey,
     productsStorageKey,
   ];
 
@@ -102,6 +105,7 @@ class BackupService {
       reminderSettings: _ref.read(reminderSettingsProvider),
       themeMode: _ref.read(themeModeProvider).name,
       routineConfig: _ref.read(routineConfigProvider),
+      dayOverrides: _ref.read(dayOverridesProvider),
     );
 
     final jsonString = BackupCodec.encode(backup);
@@ -154,6 +158,7 @@ class BackupService {
     _ref.invalidate(routineConfigProvider);
     _ref.invalidate(reminderSettingsProvider);
     _ref.invalidate(dailyLogProvider);
+    _ref.invalidate(dayOverridesProvider);
     _ref.invalidate(skinCareProductProvider);
     _ref.invalidate(routinePlanProvider);
   }
@@ -195,6 +200,11 @@ class BackupService {
           for (final entry in map.entries) entry.key: entry.value.toJson(),
         },
       );
+      await sessionManager.storeObject<Map<String, DaySlotOverrides>>(
+        dayOverridesStorageKey,
+        backup.dayOverrides,
+        DayOverrideCodec.toJsonMap,
+      );
       await sessionManager.storeObjectList<SkinCareProduct>(
         productsStorageKey,
         backup.products,
@@ -231,20 +241,41 @@ class BackupService {
 
     _reloadProviders();
 
+    final now = DateTime.now();
+    final restoredProducts = _ref.read(skinCareProductProvider);
+    final restoredPlan = _ref.read(routinePlanProvider);
+    final restoredSettings = _ref.read(reminderSettingsProvider);
+    final restoredOverrides = _ref.read(dayOverridesProvider);
+    final todayOverride = restoredOverrides[StreakCalculator.dateKey(now)];
+    final todayEffectiveRoutine = DayOverrideResolver.apply(
+      planned: restoredPlan.forDate(now),
+      products: restoredProducts,
+      date: now,
+      override: todayOverride,
+    );
+
     await _ref
         .read(skinCareProductProvider.notifier)
         .rescheduleExpiryNotifications();
     await _ref.read(routineReminderServiceProvider).reschedule(
-          settings: _ref.read(reminderSettingsProvider),
-          plan: _ref.read(routinePlanProvider),
+          settings: restoredSettings,
+          plan: restoredPlan,
+          todayOverride: todayOverride,
+          todayEffectiveRoutine: todayEffectiveRoutine,
         );
 
+    final excusedDates = restoredSettings.pausedDates.union(
+      DayOverrideCodec.fullySkippedDates(restoredOverrides),
+    );
     final widgetSnapshot = WidgetSummaryBuilder.buildDaySnapshot(
-      plan: _ref.read(routinePlanProvider),
+      plan: restoredPlan,
       logs: _ref.read(dailyLogProvider),
-      pausedDates: _ref.read(reminderSettingsProvider).pausedDates,
+      pausedDates: excusedDates,
       themeMode: _ref.read(themeModeProvider).name,
-      now: DateTime.now(),
+      now: now,
+      effectiveDayRoutine: todayEffectiveRoutine,
+      morningSkipped: todayOverride?.isMorningSkipped == true,
+      nightSkipped: todayOverride?.isNightSkipped == true,
     );
     await _ref.read(homeWidgetServiceProvider).pushSnapshot(widgetSnapshot);
 

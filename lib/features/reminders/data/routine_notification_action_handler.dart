@@ -7,6 +7,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
+import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/reminders/data/routine_reminder_service.dart';
 import 'package:am_pm/features/reminders/domain/notification_action_coordinator.dart';
@@ -14,8 +15,10 @@ import 'package:am_pm/features/reminders/domain/reminder_message_builder.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
+import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/domain/routine_engine.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
@@ -144,6 +147,8 @@ Future<void> _handleActionHeadless(NotificationActionRequest request) async {
   final now = DateTime.now();
   late final RoutinePlan plan;
   late final DayRoutine dayRoutine;
+  late final Map<String, DaySlotOverrides> overrides;
+  late final DaySlotOverrides? todayOverride;
   late Map<String, DailyLogRecord> logs;
   late final ReminderSettings reminderSettings;
   late final String themeMode;
@@ -158,7 +163,17 @@ Future<void> _handleActionHeadless(NotificationActionRequest request) async {
       today: now,
       config: routineConfig,
     );
-    dayRoutine = plan.forDate(now);
+    overrides = DayOverrideCodec.tryFromStorageJsonString(
+          session.getRaw(dayOverridesStorageKey),
+        ) ??
+        const <String, DaySlotOverrides>{};
+    todayOverride = overrides[StreakCalculator.dateKey(now)];
+    dayRoutine = DayOverrideResolver.apply(
+      planned: plan.forDate(now),
+      products: products,
+      date: now,
+      override: todayOverride,
+    );
     logs = _readLogs(session);
     reminderSettings = _readReminderSettings(session);
     themeMode = readStoredThemeModeName(session);
@@ -217,12 +232,18 @@ Future<void> _handleActionHeadless(NotificationActionRequest request) async {
         settings: reminderSettings,
         plan: plan,
       );
+      final excusedDates = reminderSettings.pausedDates.union(
+        DayOverrideCodec.fullySkippedDates(overrides),
+      );
       final snapshot = WidgetSummaryBuilder.buildDaySnapshot(
         plan: plan,
         logs: logs,
-        pausedDates: reminderSettings.pausedDates,
+        pausedDates: excusedDates,
         themeMode: themeMode,
         now: now,
+        effectiveDayRoutine: dayRoutine,
+        morningSkipped: todayOverride?.isMorningSkipped == true,
+        nightSkipped: todayOverride?.isNightSkipped == true,
       );
       // Uses AmPmWidgetBridgePlugin registered on this headless FlutterEngine.
       await HomeWidgetService.instance.pushSnapshot(snapshot);

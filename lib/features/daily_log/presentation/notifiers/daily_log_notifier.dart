@@ -182,6 +182,71 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
     }
   }
 
+  /// Recomputes `done` for [date] against [effectiveRoutine] after a single-day
+  /// override is applied or undone.
+  ///
+  /// Keeps already-checked IDs intact when applying an override so Undo
+  /// restores prior checks; when [pruneToEffective] is `true` (on Undo), drops
+  /// checked IDs that no longer belong to the restored routine.
+  Future<bool> recomputeDoneForDate({
+    required DateTime date,
+    required DayRoutine effectiveRoutine,
+    bool pruneToEffective = false,
+  }) async {
+    final latest = _readFromStorage();
+    final dateKey = StreakCalculator.dateKey(date);
+    final current = latest[dateKey];
+    if (current == null) return true;
+
+    final amPlanIds = effectiveRoutine.am.map((step) => step.product.id).toSet();
+    final pmPlanIds = effectiveRoutine.pm.map((step) => step.product.id).toSet();
+    final effectiveAm = current.amCheckedIds.intersection(amPlanIds);
+    final effectivePm = current.pmCheckedIds.intersection(pmPlanIds);
+
+    final nextAm = pruneToEffective ? effectiveAm : current.amCheckedIds;
+    final nextPm = pruneToEffective ? effectivePm : current.pmCheckedIds;
+    final done = DailyLogRecord.computeDone(
+      amPlanIds: amPlanIds,
+      pmPlanIds: pmPlanIds,
+      amCheckedIds: effectiveAm,
+      pmCheckedIds: effectivePm,
+    );
+
+    if (done == current.done &&
+        nextAm.length == current.amCheckedIds.length &&
+        nextPm.length == current.pmCheckedIds.length) {
+      return true;
+    }
+
+    final updated = Map<String, DailyLogRecord>.from(latest);
+    updated[dateKey] = DailyLogRecord(
+      amCheckedIds: Set<int>.unmodifiable(nextAm),
+      pmCheckedIds: Set<int>.unmodifiable(nextPm),
+      done: done,
+    );
+
+    try {
+      await _persist(updated);
+      state = Map<String, DailyLogRecord>.unmodifiable(updated);
+      if (dateKey == StreakCalculator.dateKey(DateTime.now())) {
+        if (amPlanIds.isNotEmpty && effectiveAm.length == amPlanIds.length) {
+          await _cancelPendingSnooze(WidgetSlot.morning);
+        }
+        if (pmPlanIds.isNotEmpty && effectivePm.length == pmPlanIds.length) {
+          await _cancelPendingSnooze(WidgetSlot.night);
+        }
+      }
+      return true;
+    } catch (e) {
+      AppLogger.logError(
+        'Error recomputing daily log after override: $e',
+        tag: 'DailyLogNotifier',
+      );
+      state = latest;
+      return false;
+    }
+  }
+
   Future<void> _cancelPendingSnooze(WidgetSlot slot) async {
     final cancel = _cancelNotification;
     if (cancel == null) return;
