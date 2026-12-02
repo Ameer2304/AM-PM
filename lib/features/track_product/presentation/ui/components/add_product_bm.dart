@@ -11,20 +11,19 @@ bool isReminderValid(
   ExpiryReminder? expiryReminder,
   DateTime? targetExpiryDate, {
   bool showToast = true,
+  DateTime? now,
 }) {
   if (expiryReminder == null || targetExpiryDate == null) {
     return false;
   }
 
-  final int requiredDays = switch (expiryReminder) {
-    ExpiryReminder.oneWeekBefore => 7,
-    ExpiryReminder.twoWeeksBefore => 14,
-    ExpiryReminder.oneMonthBefore => 30,
-  };
-
-  final int differenceInDays =
-      targetExpiryDate.difference(DateTime.now()).inDays;
-  if (differenceInDays > requiredDays) {
+  // Share the scheduler's fire-time rule so validation and alarms never disagree.
+  if (LocalNotificationService.computeExpiryFireTime(
+        targetDate: targetExpiryDate,
+        reminderPeriod: expiryReminder.period,
+        now: now ?? DateTime.now(),
+      ) !=
+      null) {
     return true;
   }
 

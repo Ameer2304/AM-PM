@@ -1,11 +1,12 @@
 /// Lead-time options for scheduling a product expiry notification.
 enum ExpiryReminder {
-  oneWeekBefore("1 week before"),
-  twoWeeksBefore("2 weeks before"),
-  oneMonthBefore("1 month before");
+  oneWeekBefore("1 week before", Duration(days: 7)),
+  twoWeeksBefore("2 weeks before", Duration(days: 14)),
+  oneMonthBefore("1 month before", Duration(days: 30));
 
   final String value;
-  const ExpiryReminder(this.value);
+  final Duration period;
+  const ExpiryReminder(this.value, this.period);
 
   String toJson() {
     return value;
