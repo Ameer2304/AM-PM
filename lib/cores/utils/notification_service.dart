@@ -75,6 +75,13 @@ class LocalNotificationService {
   void _onNotificationResponse(NotificationResponse response) {
     final payload = response.payload;
     if (payload == null || payload.isEmpty) return;
+    dispatchPayload(payload);
+  }
+
+  /// Dispatches a navigation payload (from a notification or home screen
+  /// widget tap) to the active listener, or buffers it for cold start.
+  void dispatchPayload(String payload) {
+    if (payload.isEmpty) return;
     if (_payloadController.hasListener) {
       _payloadController.add(payload);
     } else {

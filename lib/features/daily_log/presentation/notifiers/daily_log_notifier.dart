@@ -3,6 +3,7 @@ import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/widget/domain/widget_summary.dart';
 
 const String dailyLogStorageKey = 'am_pm_daily_logs';
 
@@ -19,34 +20,45 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
     _load();
   }
 
-  void _load() {
+  /// Parses the persisted JSON object stored under [dailyLogStorageKey].
+  static Map<String, DailyLogRecord> parseLogsMap(Map<String, dynamic> json) {
+    final records = <String, DailyLogRecord>{};
+    for (final entry in json.entries) {
+      if (entry.value is Map<String, dynamic>) {
+        records[entry.key] = DailyLogRecord.fromJson(
+          entry.value as Map<String, dynamic>,
+        );
+      } else if (entry.value is Map) {
+        records[entry.key] = DailyLogRecord.fromJson(
+          Map<String, dynamic>.from(entry.value as Map),
+        );
+      }
+    }
+    return records;
+  }
+
+  Map<String, DailyLogRecord> _readFromStorage() {
     try {
       final loaded = _sessionManager.getCachedObject<Map<String, DailyLogRecord>>(
         dailyLogStorageKey,
-        (json) {
-          final records = <String, DailyLogRecord>{};
-          for (final entry in json.entries) {
-            if (entry.value is Map<String, dynamic>) {
-              records[entry.key] = DailyLogRecord.fromJson(
-                entry.value as Map<String, dynamic>,
-              );
-            } else if (entry.value is Map) {
-              records[entry.key] = DailyLogRecord.fromJson(
-                Map<String, dynamic>.from(entry.value as Map),
-              );
-            }
-          }
-          return records;
-        },
+        parseLogsMap,
       );
-      if (loaded != null && loaded.isNotEmpty) {
-        state = Map<String, DailyLogRecord>.unmodifiable(loaded);
+      if (loaded != null) {
+        return Map<String, DailyLogRecord>.unmodifiable(loaded);
       }
     } catch (e) {
       AppLogger.logWarning(
         'Error loading daily logs: $e',
         tag: 'DailyLogNotifier',
       );
+    }
+    return const {};
+  }
+
+  void _load() {
+    final loaded = _readFromStorage();
+    if (loaded.isNotEmpty) {
+      state = loaded;
     }
   }
 
@@ -56,8 +68,9 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
     required int productId,
     required DayRoutine dayRoutine,
   }) async {
+    final latest = _readFromStorage();
     final dateKey = StreakCalculator.dateKey(date);
-    final current = state[dateKey] ?? const DailyLogRecord();
+    final current = latest[dateKey] ?? const DailyLogRecord();
 
     final amPlanIds = dayRoutine.am.map((step) => step.product.id).toSet();
     final pmPlanIds = dayRoutine.pm.map((step) => step.product.id).toSet();
@@ -85,7 +98,7 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
       pmCheckedIds: nextPm,
     );
 
-    final updated = Map<String, DailyLogRecord>.from(state);
+    final updated = Map<String, DailyLogRecord>.from(latest);
     updated[dateKey] = DailyLogRecord(
       amCheckedIds: Set<int>.unmodifiable(nextAm),
       pmCheckedIds: Set<int>.unmodifiable(nextPm),
@@ -93,6 +106,27 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
     );
 
     state = Map<String, DailyLogRecord>.unmodifiable(updated);
+    await _persist(updated);
+  }
+
+  /// Marks every planned step in [slot] complete for [date], re-reading Hive
+  /// first so concurrent writes never clobber existing log entries.
+  Future<void> markSlotDone({
+    required DateTime date,
+    required WidgetSlot slot,
+    required DayRoutine dayRoutine,
+  }) async {
+    final latest = _readFromStorage();
+    final updated = WidgetSummaryBuilder.markSlotDone(
+      logs: latest,
+      date: date,
+      slot: slot,
+      dayRoutine: dayRoutine,
+    );
+    if (identical(updated, latest)) {
+      return;
+    }
+    state = updated;
     await _persist(updated);
   }
 

@@ -1,0 +1,247 @@
+import 'dart:io';
+import 'dart:ui';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
+import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
+import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
+import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
+import 'package:am_pm/features/routine/domain/routine_engine.dart';
+import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
+import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
+import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
+import 'package:am_pm/features/widget/domain/widget_summary.dart';
+
+const String _widgetChannelName = 'com.example.am_pm/widget';
+const String _widgetBackgroundChannelName =
+    'com.example.am_pm/widget_background';
+
+final homeWidgetServiceProvider = Provider<HomeWidgetService>(
+  (ref) => HomeWidgetService.instance,
+);
+
+/// Watches every piece of app state reflected in the home screen widget and
+/// pushes an updated daily JSON snapshot to Android SharedPreferences.
+final widgetSyncProvider = Provider<void>((ref) {
+  ref.watch(skinCareProductProvider);
+  final plan = ref.watch(routinePlanProvider);
+  final logs = ref.watch(dailyLogProvider);
+  final settings = ref.watch(reminderSettingsProvider);
+  final themeMode = ref.watch(themeModeProvider);
+  final service = ref.read(homeWidgetServiceProvider);
+
+  final snapshot = WidgetSummaryBuilder.buildDaySnapshot(
+    plan: plan,
+    logs: logs,
+    pausedDates: settings.pausedDates,
+    themeMode: themeMode.name,
+    now: DateTime.now(),
+  );
+  service.pushSnapshot(snapshot);
+});
+
+/// MethodChannel bridge between Flutter and Android's [RoutineWidgetProvider].
+class HomeWidgetService {
+  HomeWidgetService._();
+
+  static final HomeWidgetService instance = HomeWidgetService._();
+
+  static const MethodChannel _channel = MethodChannel(_widgetChannelName);
+
+  bool _initialized = false;
+  Future<void> Function(WidgetSlot? slot)? _onMarkSlotDone;
+  Future<void> Function()? _onRefreshWidget;
+  Future<void> _pendingPush = Future<void>.value();
+
+  /// Registers the MethodChannel handler, stores the AOT callback handle for
+  /// cold/force-stopped Done taps, and forwards any cold-start widget launch
+  /// payload into [LocalNotificationService].
+  Future<void> initialize() async {
+    if (_initialized || !Platform.isAndroid) return;
+    _initialized = true;
+
+    _channel.setMethodCallHandler(_handleMethodCall);
+
+    try {
+      final handle =
+          PluginUtilities.getCallbackHandle(homeWidgetBackgroundEntryPoint)
+              ?.toRawHandle();
+      if (handle != null) {
+        await _channel.invokeMethod<void>('registerBackgroundCallback', {
+          'handle': handle,
+        });
+      }
+
+      final launchPayload =
+          await _channel.invokeMethod<String?>('getInitialLaunchPayload');
+      if (launchPayload != null && launchPayload.isNotEmpty) {
+        Setup.notificationService.dispatchPayload(launchPayload);
+      }
+    } catch (e) {
+      AppLogger.logWarning(
+        'Error initializing home widget bridge: $e',
+        tag: 'HomeWidgetService',
+      );
+    }
+  }
+
+  /// Registers live callbacks while the Flutter app is running so widget Done
+  /// taps update Riverpod state directly without spawning a second isolate.
+  void setLiveHandlers({
+    Future<void> Function(WidgetSlot? slot)? onMarkSlotDone,
+    Future<void> Function()? onRefreshWidget,
+  }) {
+    _onMarkSlotDone = onMarkSlotDone;
+    _onRefreshWidget = onRefreshWidget;
+  }
+
+  Future<dynamic> _handleMethodCall(MethodCall call) async {
+    switch (call.method) {
+      case 'openPayload':
+        final payload = call.arguments as String?;
+        if (payload != null && payload.isNotEmpty) {
+          Setup.notificationService.dispatchPayload(payload);
+        }
+        return true;
+      case 'markSlotDone':
+        final args = call.arguments as Map?;
+        final slot = WidgetSlot.fromKey(args?['slot'] as String?);
+        await _onMarkSlotDone?.call(slot);
+        return true;
+      case 'refreshWidget':
+        await _onRefreshWidget?.call();
+        return true;
+      default:
+        return null;
+    }
+  }
+
+  /// Serializes writes of [snapshot] to native SharedPreferences and triggers
+  /// an immediate Android AppWidget redraw. Never throws.
+  Future<void> pushSnapshot(WidgetDaySnapshot snapshot) {
+    if (!Platform.isAndroid) return Future<void>.value();
+    _pendingPush = _pendingPush.then((_) async {
+      try {
+        await _channel.invokeMethod<void>('saveSnapshot', {
+          'snapshotJson': snapshot.toJsonString(),
+        });
+      } catch (e) {
+        AppLogger.logWarning(
+          'Error pushing widget snapshot: $e',
+          tag: 'HomeWidgetService',
+        );
+      }
+    });
+    return _pendingPush;
+  }
+}
+
+/// Top-level background entry point executed by Android's
+/// [RoutineWidgetProvider] via a temporary headless FlutterEngine when the app
+/// is closed or force-stopped.
+@pragma('vm:entry-point')
+void homeWidgetBackgroundEntryPoint() {
+  WidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel(_widgetBackgroundChannelName);
+
+  channel.setMethodCallHandler((call) async {
+    switch (call.method) {
+      case 'markSlotDone':
+        final args = call.arguments as Map?;
+        final slot = WidgetSlot.fromKey(args?['slot'] as String?);
+        return _runBackgroundAction(markSlot: true, slotOverride: slot);
+      case 'refreshWidget':
+        return _runBackgroundAction(markSlot: false);
+      default:
+        return null;
+    }
+  });
+
+  channel.invokeMethod<void>('backgroundReady');
+}
+
+Future<String> _runBackgroundAction({
+  required bool markSlot,
+  WidgetSlot? slotOverride,
+}) async {
+  await Hive.initFlutter();
+  if (!Hive.isBoxOpen(localCacheBox)) {
+    await Hive.openBox(localCacheBox);
+  }
+
+  try {
+    final session = SessionManager();
+    final now = DateTime.now();
+
+    final products = session.getObjectList<SkinCareProduct>(
+          productsStorageKey,
+          SkinCareProduct.fromJson,
+        ) ??
+        const <SkinCareProduct>[];
+
+    final plan = RoutineEngine.generate(products, today: now);
+
+    // Re-read the latest daily logs directly from Hive before any write.
+    var logs = session.getCachedObject<Map<String, DailyLogRecord>>(
+          dailyLogStorageKey,
+          DailyLogNotifier.parseLogsMap,
+        ) ??
+        const <String, DailyLogRecord>{};
+
+    if (markSlot) {
+      final slot = slotOverride ?? WidgetSummaryBuilder.slotForTime(now);
+      final dayRoutine = plan.forDate(now);
+      final updatedLogs = WidgetSummaryBuilder.markSlotDone(
+        logs: logs,
+        date: now,
+        slot: slot,
+        dayRoutine: dayRoutine,
+      );
+      if (!identical(updatedLogs, logs)) {
+        logs = updatedLogs;
+        await session.storeObject<Map<String, DailyLogRecord>>(
+          dailyLogStorageKey,
+          logs,
+          (map) => {
+            for (final entry in map.entries) entry.key: entry.value.toJson(),
+          },
+        );
+      }
+    }
+
+    final reminderSettings = session.getCachedObject<ReminderSettings>(
+          reminderSettingsStorageKey,
+          ReminderSettings.fromJson,
+        ) ??
+        const ReminderSettings();
+
+    final themeMode = _readThemeModeName(session);
+
+    final snapshot = WidgetSummaryBuilder.buildDaySnapshot(
+      plan: plan,
+      logs: logs,
+      pausedDates: reminderSettings.pausedDates,
+      themeMode: themeMode,
+      now: now,
+    );
+    return snapshot.toJsonString();
+  } finally {
+    // Close Hive before the headless engine terminates so writes flush cleanly.
+    await Hive.close();
+  }
+}
+
+String _readThemeModeName(SessionManager session) {
+  final raw = session.getRaw(themeStorageKey);
+  if (raw is String &&
+      (raw == 'system' || raw == 'light' || raw == 'dark')) {
+    return raw;
+  }
+  if (raw is bool) {
+    return raw ? 'dark' : 'light';
+  }
+  return 'system';
+}

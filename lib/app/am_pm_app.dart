@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/features.dart';
 
 class AmPmApp extends ConsumerStatefulWidget {
@@ -19,6 +20,46 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
     super.initState();
     _notificationSub = Setup.notificationService.notificationPayloadStream
         .listen(_handleNotificationPayload);
+    HomeWidgetService.instance.setLiveHandlers(
+      onMarkSlotDone: _handleWidgetMarkSlotDone,
+      onRefreshWidget: _handleWidgetRefresh,
+    );
+  }
+
+  Future<void> _handleWidgetMarkSlotDone(WidgetSlot? slotOverride) async {
+    final now = DateTime.now();
+    final slot = slotOverride ?? WidgetSummaryBuilder.slotForTime(now);
+    // Compute directly from RoutineEngine so tapping Done never triggers reminder rescheduling.
+    final plan = RoutineEngine.generate(
+      ref.read(skinCareProductProvider),
+      today: now,
+    );
+    await ref.read(dailyLogProvider.notifier).markSlotDone(
+          date: now,
+          slot: slot,
+          dayRoutine: plan.forDate(now),
+        );
+    await _pushWidgetSnapshot(now, plan);
+  }
+
+  Future<void> _handleWidgetRefresh() async {
+    final now = DateTime.now();
+    final plan = RoutineEngine.generate(
+      ref.read(skinCareProductProvider),
+      today: now,
+    );
+    await _pushWidgetSnapshot(now, plan);
+  }
+
+  Future<void> _pushWidgetSnapshot(DateTime now, RoutinePlan plan) async {
+    final snapshot = WidgetSummaryBuilder.buildDaySnapshot(
+      plan: plan,
+      logs: ref.read(dailyLogProvider),
+      pausedDates: ref.read(reminderSettingsProvider).pausedDates,
+      themeMode: ref.read(themeModeProvider).name,
+      now: now,
+    );
+    await ref.read(homeWidgetServiceProvider).pushSnapshot(snapshot);
   }
 
   void _handleNotificationPayload(String payload) {
@@ -30,6 +71,7 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
 
   @override
   void dispose() {
+    HomeWidgetService.instance.setLiveHandlers();
     _notificationSub?.cancel();
     super.dispose();
   }
@@ -38,6 +80,7 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
     ref.watch(reminderSchedulerProvider);
+    ref.watch(widgetSyncProvider);
 
     return MaterialApp(
       title: 'AM/PM',

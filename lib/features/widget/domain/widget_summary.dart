@@ -1,0 +1,305 @@
+import 'dart:convert';
+
+import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
+import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
+import 'package:am_pm/features/routine/domain/routine_models.dart';
+
+/// Active routine window displayed by the home screen widget.
+enum WidgetSlot {
+  morning,
+  night;
+
+  String get displayName => this == WidgetSlot.morning ? 'Morning' : 'Night';
+
+  static WidgetSlot? fromKey(String? raw) {
+    if (raw == 'morning') return WidgetSlot.morning;
+    if (raw == 'night') return WidgetSlot.night;
+    return null;
+  }
+}
+
+/// Pure-Dart presentation model for one slot (AM or PM) of the widget.
+class WidgetSlotSummary {
+  final WidgetSlot slot;
+  final String slotName;
+  final int stepCount;
+  final List<String> stepNames;
+  final bool isDone;
+  final bool isBlocked;
+  final int streak;
+  final String streakText;
+  final String? emptyMessage;
+
+  WidgetSlotSummary({
+    required this.slot,
+    required this.slotName,
+    required this.stepCount,
+    required List<String> stepNames,
+    required this.isDone,
+    required this.isBlocked,
+    required this.streak,
+    required this.streakText,
+    this.emptyMessage,
+  }) : stepNames = List<String>.unmodifiable(stepNames);
+
+  String get stepCountText => '$stepCount ${stepCount == 1 ? 'step' : 'steps'}';
+
+  Map<String, dynamic> toJson() {
+    return {
+      'slot': slot.name,
+      'slotName': slotName,
+      'stepCount': stepCount,
+      'stepCountText': stepCountText,
+      'stepNames': stepNames,
+      'isDone': isDone,
+      'isBlocked': isBlocked,
+      'streak': streak,
+      'streakText': streakText,
+      if (emptyMessage != null) 'emptyMessage': emptyMessage,
+    };
+  }
+
+  factory WidgetSlotSummary.fromJson(Map<String, dynamic> json) {
+    final slot = WidgetSlot.fromKey(json['slot'] as String?) ??
+        WidgetSlot.morning;
+    final rawSteps = json['stepNames'];
+    final stepNames = rawSteps is List
+        ? rawSteps.whereType<String>().toList()
+        : const <String>[];
+    final streak = json['streak'] is int ? json['streak'] as int : 0;
+    return WidgetSlotSummary(
+      slot: slot,
+      slotName: (json['slotName'] as String?) ?? slot.displayName,
+      stepCount: json['stepCount'] is int ? json['stepCount'] as int : 0,
+      stepNames: stepNames,
+      isDone: json['isDone'] == true,
+      isBlocked: json['isBlocked'] == true,
+      streak: streak,
+      streakText: (json['streakText'] as String?) ??
+          WidgetSummaryBuilder.formatStreakText(streak),
+      emptyMessage: json['emptyMessage'] as String?,
+    );
+  }
+}
+
+/// Daily snapshot written to Android SharedPreferences so the native widget
+/// can render both AM and PM slots and switch cleanly at 15:00 local time.
+class WidgetDaySnapshot {
+  final String dateKey;
+  final String themeMode;
+  final int streak;
+  final String streakText;
+  final WidgetSlotSummary am;
+  final WidgetSlotSummary pm;
+
+  const WidgetDaySnapshot({
+    required this.dateKey,
+    required this.themeMode,
+    required this.streak,
+    required this.streakText,
+    required this.am,
+    required this.pm,
+  });
+
+  WidgetSlotSummary summaryForTime(DateTime now) {
+    return WidgetSummaryBuilder.slotForTime(now) == WidgetSlot.morning
+        ? am
+        : pm;
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'dateKey': dateKey,
+      'themeMode': themeMode,
+      'streak': streak,
+      'streakText': streakText,
+      'am': am.toJson(),
+      'pm': pm.toJson(),
+    };
+  }
+
+  String toJsonString() => jsonEncode(toJson());
+
+  factory WidgetDaySnapshot.fromJson(Map<String, dynamic> json) {
+    final streak = json['streak'] is int ? json['streak'] as int : 0;
+    return WidgetDaySnapshot(
+      dateKey: (json['dateKey'] as String?) ?? '',
+      themeMode: (json['themeMode'] as String?) ?? 'system',
+      streak: streak,
+      streakText: (json['streakText'] as String?) ??
+          WidgetSummaryBuilder.formatStreakText(streak),
+      am: WidgetSlotSummary.fromJson(
+        Map<String, dynamic>.from(json['am'] as Map),
+      ),
+      pm: WidgetSlotSummary.fromJson(
+        Map<String, dynamic>.from(json['pm'] as Map),
+      ),
+    );
+  }
+}
+
+/// Pure-Dart logic for home screen widget slot selection, summaries, and
+/// one-tap slot completion.
+class WidgetSummaryBuilder {
+  const WidgetSummaryBuilder._();
+
+  /// Local hour (24h) when the widget switches from Morning (AM) to Night (PM).
+  static const int nightCutoffHour = 15;
+  static const int maxPreviewSteps = 3;
+  static const String blockedMessage = 'Add products in the app';
+
+  /// Before 15:00 local time -> Morning (AM); from 15:00 onward -> Night (PM).
+  static WidgetSlot slotForTime(DateTime now) {
+    return now.hour < nightCutoffHour ? WidgetSlot.morning : WidgetSlot.night;
+  }
+
+  static String formatStreakText(int streak) {
+    return 'Streak: $streak ${streak == 1 ? 'day' : 'days'}';
+  }
+
+  /// Builds the summary for the active (or overridden) slot on [now]'s date.
+  static WidgetSlotSummary buildSlotSummary({
+    required RoutinePlan plan,
+    required Map<String, DailyLogRecord> logs,
+    required DateTime now,
+    Set<String> pausedDates = const {},
+    WidgetSlot? slotOverride,
+  }) {
+    final slot = slotOverride ?? slotForTime(now);
+    final doneDates = {
+      for (final entry in logs.entries)
+        if (entry.value.done) entry.key,
+    };
+    final streak = StreakCalculator.current(
+      doneDates,
+      now,
+      skippedDates: pausedDates,
+    );
+    final streakText = formatStreakText(streak);
+
+    final dayRoutine = plan.days[now.weekday];
+    if (dayRoutine == null) {
+      return WidgetSlotSummary(
+        slot: slot,
+        slotName: slot.displayName,
+        stepCount: 0,
+        stepNames: const [],
+        isDone: false,
+        isBlocked: true,
+        streak: streak,
+        streakText: streakText,
+        emptyMessage: blockedMessage,
+      );
+    }
+
+    final steps = slot == WidgetSlot.morning ? dayRoutine.am : dayRoutine.pm;
+    if ((dayRoutine.am.isEmpty && dayRoutine.pm.isEmpty) || steps.isEmpty) {
+      return WidgetSlotSummary(
+        slot: slot,
+        slotName: slot.displayName,
+        stepCount: 0,
+        stepNames: const [],
+        isDone: false,
+        isBlocked: true,
+        streak: streak,
+        streakText: streakText,
+        emptyMessage: blockedMessage,
+      );
+    }
+
+    final todayKey = StreakCalculator.dateKey(now);
+    final record = logs[todayKey] ?? const DailyLogRecord();
+    final checkedIds =
+        slot == WidgetSlot.morning ? record.amCheckedIds : record.pmCheckedIds;
+    final isSlotDone = steps.every((step) => checkedIds.contains(step.product.id));
+    final stepNames = steps
+        .take(maxPreviewSteps)
+        .map((step) => step.product.name)
+        .toList();
+
+    return WidgetSlotSummary(
+      slot: slot,
+      slotName: slot.displayName,
+      stepCount: steps.length,
+      stepNames: stepNames,
+      isDone: isSlotDone,
+      isBlocked: false,
+      streak: streak,
+      streakText: streakText,
+    );
+  }
+
+  /// Builds a full-day snapshot containing both AM and PM summaries for today.
+  static WidgetDaySnapshot buildDaySnapshot({
+    required RoutinePlan plan,
+    required Map<String, DailyLogRecord> logs,
+    required DateTime now,
+    Set<String> pausedDates = const {},
+    String themeMode = 'system',
+  }) {
+    final am = buildSlotSummary(
+      plan: plan,
+      logs: logs,
+      now: now,
+      pausedDates: pausedDates,
+      slotOverride: WidgetSlot.morning,
+    );
+    final pm = buildSlotSummary(
+      plan: plan,
+      logs: logs,
+      now: now,
+      pausedDates: pausedDates,
+      slotOverride: WidgetSlot.night,
+    );
+    return WidgetDaySnapshot(
+      dateKey: StreakCalculator.dateKey(now),
+      themeMode: themeMode,
+      streak: am.streak,
+      streakText: am.streakText,
+      am: am,
+      pm: pm,
+    );
+  }
+
+  /// Returns an updated daily log map with every planned step in [slot]
+  /// marked checked for [date]. Leaves [logs] unchanged if [slot] has no steps.
+  static Map<String, DailyLogRecord> markSlotDone({
+    required Map<String, DailyLogRecord> logs,
+    required DateTime date,
+    required WidgetSlot slot,
+    required DayRoutine dayRoutine,
+  }) {
+    final amPlanIds = dayRoutine.am.map((step) => step.product.id).toSet();
+    final pmPlanIds = dayRoutine.pm.map((step) => step.product.id).toSet();
+    final targetIds = slot == WidgetSlot.morning ? amPlanIds : pmPlanIds;
+    if (targetIds.isEmpty) {
+      return logs;
+    }
+
+    final dateKey = StreakCalculator.dateKey(date);
+    final current = logs[dateKey] ?? const DailyLogRecord();
+
+    final nextAm = current.amCheckedIds.intersection(amPlanIds);
+    final nextPm = current.pmCheckedIds.intersection(pmPlanIds);
+    if (slot == WidgetSlot.morning) {
+      nextAm.addAll(amPlanIds);
+    } else {
+      nextPm.addAll(pmPlanIds);
+    }
+
+    final done = DailyLogRecord.computeDone(
+      amPlanIds: amPlanIds,
+      pmPlanIds: pmPlanIds,
+      amCheckedIds: nextAm,
+      pmCheckedIds: nextPm,
+    );
+
+    final updated = Map<String, DailyLogRecord>.from(logs);
+    updated[dateKey] = DailyLogRecord(
+      amCheckedIds: Set<int>.unmodifiable(nextAm),
+      pmCheckedIds: Set<int>.unmodifiable(nextPm),
+      done: done,
+    );
+    return Map<String, DailyLogRecord>.unmodifiable(updated);
+  }
+}
