@@ -14,8 +14,9 @@ Offline, Android-only personal skincare routine app that turns your product shel
 | Done | 47 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 33 |
-| Not planned | 3 |
+| Backlog | 67 |
+| Future / scope change | 5 |
+| Not planned | 10 |
 
 ## In progress
 
@@ -32,48 +33,83 @@ Nothing queued yet — pick the next item from **Backlog**.
 | ID | Priority | Item | Notes |
 |---|---|---|---|
 | `AMPM-033` | Medium | Allow accessibility text scaling (remove `0.85..0.99` `textScaler` clamp) | Remove the `textScaler` clamp in `lib/app/am_pm_app.dart` (related to `AMPM-011`). |
-| `AMPM-035` | Low | Remove dead code, unused dependency/assets, and old APKs in `dist/` | Remove `lib/cores/shared/app_bar.dart`, unused helpers in `app_router.dart`, unused `Button` constructors, unused `AmPmTheme.theme` getter, `cupertino_icons`, unused Poppins weights (see `AMPM-026`), and old APKs in `dist/`. |
+| `AMPM-035` | Low | Remove dead code, unused dependency/assets, and old APKs in `dist/` | Remove `lib/cores/shared/app_bar.dart`, unused helpers in `app_router.dart`, unused `Button` constructors, unused `AmPmTheme.theme` getter, `cupertino_icons`, old APKs in `dist/`; includes the former `AMPM-026` (5 unused Poppins weights). |
 | `AMPM-036` | Low | Fix the `material.dart` deprecation analyzer `info` in `lib/cores/cores.dart` | Resolve when the replacement package (`material_ui`) is acceptable (see `AMPM-012`). |
 
 ### Medium
 
 | ID | Item | Notes |
 |---|---|---|
-| `AMPM-004` | Skip tonight or swap tonight's active for one day | Single-day override without editing the weekly schedule. |
-| `AMPM-005` | Irritation mode (pause retinol and AHA for N days, then resume) | Keep gentle steps running while strong actives rest. |
-| `AMPM-006` | Reminder snooze and a "Done" button on the notification | Notification actions so routine steps can be snoozed or marked done from the shade. |
-| `AMPM-007` | Retinol ramp-up (start 1 night a week and raise gradually) | Schedule progression for users starting retinol. |
-| `AMPM-008` | Opened date plus period-after-opening (PAO) for automatic expiry | Compute expiry date automatically from `openedDate` + PAO months (e.g. `6M`, `12M`). |
+| `AMPM-004` | Skip tonight or swap tonight's active for one day | Single-day override without editing the weekly schedule. Also: swap for one day, postpone, and reschedule the next nights automatically. |
+| `AMPM-005` | Irritation mode (pause retinol and AHA for N days, then resume) | Keep gentle steps running while strong actives rest. Also: severity choice, recovery tracking, gentle barrier days after irritation, then a gradual restart. |
+| `AMPM-006` | Reminder snooze and a "Done" button on the notification | Notification actions so routine steps can be snoozed or marked done from the shade. Also: actions Done, Snooze, Skip, Open routine. |
+| `AMPM-007` | Retinol ramp-up (start 1 night a week and raise gradually) | Schedule progression for users starting retinol. Also: raise frequency in steps, only when the user confirms. |
+| `AMPM-008` | Opened date plus period-after-opening (PAO) for automatic expiry | Compute expiry date automatically from `openedDate` + PAO months (e.g. `6M`, `12M`). Also: warning thresholds per product and a hard expiry date. |
 | `AMPM-009` | More actives with block/caution/tip levels per rule | Add azelaic acid, vitamin C, BHA, benzoyl peroxide, and tranexamic acid. |
-| `AMPM-010` | Suggestions for gaps in the shelf | Surface actionable tips when essentials (e.g. moisturizer) are missing. |
+| `AMPM-010` | Suggestions for gaps in the shelf | Surface actionable tips when essentials (e.g. moisturizer) are missing. Also: only point out routine gaps (for example no SPF with retinoids or AHA); never recommend brands. |
 | `AMPM-011` | Malay language support and accessibility checks | Bahasa Melayu localization plus large-font scaling and TalkBack verification. |
 | `AMPM-012` | Dependency updates plus widget and integration tests | Keep packages current (including the `material_ui` analyzer notice) and expand test coverage beyond domain unit tests. |
-| `AMPM-037` | Experience level setting for default weekly retinol and AHA nights | Sets default weekly nights for retinol and AHA based on experience level. |
-| `AMPM-038` | Paste an ingredient list to auto-tick actives | Offline rule-based matching; no AI. |
+| `AMPM-037` | Experience level setting for default weekly retinol and AHA nights | Sets default weekly nights for retinol and AHA based on experience level. Also: use the level to suggest conservative starting frequencies. |
+| `AMPM-038` | Paste an ingredient list to auto-tick actives | Offline rule-based matching; no AI. Also: show parsing confidence, flag unknown ingredients, allow manual correction. |
 | `AMPM-039` | Optional step notes on Routine and Today | Switchable off in Settings. |
 | `AMPM-040` | Optional buffering setting for retinol nights | Configure retinol buffering guidance on retinol nights. |
-| `AMPM-041` | Offline ingredient guide screen | Reuses `docs/ROUTINE_RULES.md` wording. |
+| `AMPM-041` | Offline ingredient guide screen | Reuses `docs/ROUTINE_RULES.md` wording. Also: searchable, includes the user's own notes. |
+| `AMPM-045` | Reminder follow-up nudge (30 minutes later if slot still unchecked) | Builds on `AMPM-006`; cancels automatically when the slot is checked; no new permissions or dependencies; offline. |
+| `AMPM-046` | Quiet hours, and separate weekday and weekend reminder times | Extends `RoutineReminderService`; no new permissions or dependencies; offline. |
+| `AMPM-047` | Optional midday sunscreen reapply reminder | Reuses local alarm scheduling; off by default; no new permissions or dependencies; offline. |
+| `AMPM-048` | Optional evening "streak at risk" prompt | Off by default, neutral wording (no guilt), one tap to open Today; no new permissions or dependencies; offline. |
+| `AMPM-049` | Quick/minimal routine mode (cleanse and moisturize only) with one-tap log from notification | Extends `AMPM-006`; no new permissions or dependencies; offline. |
+| `AMPM-050` | Optional skip-reason tags when skipping (too tired, traveling, irritated, ran out) | Pairs with `AMPM-004`; descriptive local log only; no new permissions or dependencies; offline. |
+| `AMPM-051` | In-app step timers with notification when wait is over (e.g. after an acid) | Extends `AMPM-040`; reuses `flutter_local_notifications`; no new permissions or dependencies; offline. |
+| `AMPM-052` | Pin a product to fixed weekdays and lock a step order | Extends `RoutineEngine` while keeping `docs/ROUTINE_RULES.md` safety rules; no new permissions or dependencies; offline. |
+| `AMPM-053` | Product lifecycle statuses (`Unopened`, `Opened`, `Active`, `Paused`, `Empty`, `Expired`, `Discarded`) with archive and date timeline | Relates to `AMPM-017` and `AMPM-008`; archive instead of delete; no new permissions or dependencies; offline. |
+| `AMPM-054` | Purchase date, store, price, cost per month, and collection statistics | Optional local metadata fields on products; no new permissions or dependencies; offline. |
+| `AMPM-055` | Per-product rating (effectiveness, texture, irritation, satisfaction) and free-text notes | Optional descriptive product notes; no new permissions or dependencies; offline. |
+| `AMPM-056` | New product "Testing" flag for 14 days, patch-test log, and warning against starting two new actives at once | Descriptive tracking only; any warning rule needs a verified source in `docs/ROUTINE_RULES.md`; no new permissions or dependencies; offline. |
+| `AMPM-057` | "What if I buy this?" checker and wishlist | Paste an ingredient list to see where it fits and which shelf items overlap; needs `AMPM-038` and `AMPM-060`; no brand pushing; no new permissions or dependencies; offline. |
+| `AMPM-058` | Duplicate-actives notice ("3 retinoids on the shelf") and weekly active-exposure summary | Extends shelf warnings and `RoutineEngine` summary; no new permissions or dependencies; offline. |
+| `AMPM-059` | Custom avoid list (user-defined ingredients flagged on shelf and in paste matcher) | User-defined entries only, no built-in medical or sensitivity claims; relates to `AMPM-038`; no new permissions or dependencies; offline. |
+| `AMPM-060` | Offline ingredient dictionary and alias table (INCI and common names, confidence level, "unknown ingredient" flag) | Prerequisite for `AMPM-038`, `AMPM-042`, and `AMPM-043`; every entry needs a verified source and license check; bundled local asset; no new permissions or dependencies; offline. |
+| `AMPM-061` | Optional active concentration field on products | Display only; no new warnings until rules are verified in `docs/ROUTINE_RULES.md`; no new permissions or dependencies; offline. |
+| `AMPM-062` | Daily skin check-in (rating, breakout count, optional trigger tags like sleep, stress, diet) and day-one baseline | Optional module so the core checklist stays fast; descriptive observations only, never medical; no new permissions or dependencies; offline. |
+| `AMPM-063` | Skin progress milestones (7, 30, 100 days) with gentle local message | No punitive resets or shaming copy; no new permissions or dependencies; offline. |
+| `AMPM-064` | Monthly adherence report (completion by AM/PM and weekday, most/least used products, upcoming expiries) | Builds on daily logs (`AMPM-002`) and shelf dates; no new permissions or dependencies; offline. |
+| `AMPM-065` | Android Quick Settings tile and launcher shortcuts (Today, Add product) | Native Android `TileService` and static/dynamic shortcuts; no new permissions or Dart dependencies; offline. |
+| `AMPM-066` | More home screen widgets: expiring-soon and streak | Builds on `AMPM-001`'s native `AppWidgetProvider` + `SharedPreferences` bridge; no new permissions or dependencies; offline. |
+| `AMPM-067` | Travel mode: lighter routine for a date range with optional carry-on volume check | Needs the product volume field from `AMPM-043`; no new permissions or dependencies; offline. |
+| `AMPM-068` | Export history to CSV | Reuses `share_plus`; no new permissions or dependencies; offline. |
+| `AMPM-069` | Share the weekly plan as text or an image | Reuses `share_plus` and Flutter `RepaintBoundary` capture; no new permissions or dependencies; offline. |
+| `AMPM-070` | Shortcut to Android's system notification settings (sound, vibration, channel) from Settings | Native Android `ACTION_CHANNEL_NOTIFICATION_SETTINGS` / `ACTION_APP_NOTIFICATION_SETTINGS` intent; no new permissions or dependencies; offline. |
+| `AMPM-071` | Onboarding wizard on first run (add products, experience level, reminder times) and demo-data mode | Builds on `AMPM-037`; demo data must never be written into a real backup unless the user confirms; no new permissions or dependencies; offline. |
+| `AMPM-072` | Theme options: Material You dynamic color, pure-black AMOLED, accent picker | After `AMPM-024` decides the visual design direction; optional `dynamic_color` package; no new permissions; offline. |
+| `AMPM-073` | About and What's New screen with version and privacy summary, and in-app diagnostic log viewer | Local logs only (no network upload); no new permissions or dependencies; offline. |
+| `AMPM-074` | GitHub Actions CI (`flutter analyze` and `flutter test` on push) and local release script (build, verify signature, copy APK) | Developer tooling only; CI needs a remote repository (local release script runs offline); no app permissions or dependencies. |
+| `AMPM-075` | Add expiry dates to system calendar via standard calendar intent | Uses Android `ACTION_INSERT` calendar intent (`CalendarContract`); no calendar permission or new dependencies; offline. |
+| `AMPM-076` | Preview the routine for a future date without changing the live schedule | Pure `RoutineEngine` preview for any chosen date; no new permissions or dependencies; offline. |
+| `AMPM-077` | Alternatives: when a scheduled product is paused, empty, or expired, suggest an owned compatible product | Builds on `AMPM-053` and `AMPM-004`; uses only owned shelf items and `docs/ROUTINE_RULES.md`; no new permissions or dependencies; offline. |
+| `AMPM-078` | "Tonight" decision card on Today explaining what to use and why | Based on skips, irritation mode, paused, and expired products; builds on `AMPM-004`, `AMPM-005`, and `AMPM-053`; no new permissions or dependencies; offline. |
 
 ### High
 
 | ID | Item | Notes |
 |---|---|---|
-| `AMPM-013` | Skin diary with weekly photos and notes | Local-only photo timeline and notes stored on device. |
+| `AMPM-013` | Skin diary with weekly photos and notes | Local-only photo timeline and notes stored on device. Also: zone tags (forehead, cheeks, chin), photo timeline, before and after comparison slider. |
 | `AMPM-014` | Replace Hive JSON strings with a typed database (Drift) | Schema-typed local SQLite with a safe one-time migration from `am_pm_local_cache`. |
-| `AMPM-015` | Pair-by-pair conflict engine from a verified rules file | Data-driven compatibility matrix replacing hardcoded active rules. |
-| `AMPM-016` | Routine templates | Presets such as minimal 3-step, barrier repair, and scar-focused routines. |
-| `AMPM-017` | Product photos and an "empty product" counter | Attach local product images and track empties / repurchase history. |
-| `AMPM-042` | Camera ingredient label scan with on-device text recognition | Local on-device OCR for scanning ingredient labels offline. |
-| `AMPM-043` | Bundled offline product list for name autocomplete | Use an open dataset for offline autocomplete; check the license first. |
+| `AMPM-015` | Pair-by-pair conflict engine from a verified rules file | Data-driven compatibility matrix replacing hardcoded active rules. Also: label each rule as verified, precaution or insufficient evidence, with a plain-English reason and a source reference. |
+| `AMPM-016` | Routine templates | Presets such as minimal 3-step, barrier repair, and scar-focused routines. Also: let users save, duplicate and customize templates. |
+| `AMPM-017` | Product photos and an "empty product" counter | Attach local product images and track empties / repurchase history. Also: "Empty" quick action: archive, add to wishlist, or swap in an unopened spare. |
+| `AMPM-042` | Camera ingredient label scan with on-device text recognition | Local on-device OCR for scanning ingredient labels offline. Also: image quality check and manual correction after the scan. |
+| `AMPM-043` | Bundled offline product list for name autocomplete | Use an open dataset for offline autocomplete; check the license first. Also: include categories, brands, variants and volume (ml or g). |
+| `AMPM-079` | Scheduled automatic backup to a user-picked folder (keep last 5 versions) and "last backup N days ago" warning | Uses Android folder picker (Storage Access Framework) and local scheduling (WorkManager or AlarmManager); backup restore keeps existing counts confirmation before replacing; may need SAF / WorkManager dependency; no internet permission; offline. |
+| `AMPM-080` | Optional encrypted backup with a passphrase | Use an audited Dart/Flutter crypto package with standard AES-GCM and a proper key derivation (no custom crypto); document the lost-passphrase consequence in `docs/BACKUP_FORMAT.md`; adds an audited crypto dependency; no new permissions; offline. |
+| `AMPM-081` | App lock (fingerprint or PIN) with optional hiding of photos and notes | Needs a biometric dependency (e.g. `local_auth`) and Android `USE_BIOMETRIC` permission; update `docs/PRIVACY.md` when built; offline. |
+| `AMPM-082` | Body and targeted zone routines (neck and chest, back, lips) with cross-zone active tracking | Needs a `RoutineEngine` extension — design first and verify rules in `docs/ROUTINE_RULES.md`; no new permissions or dependencies; offline. |
+| `AMPM-083` | Descriptive correlation view between check-ins and products used in the preceding days | Needs `AMPM-062` and `AMPM-013`; display a clear "observation, not proof" disclaimer (descriptive only, never medical); no new permissions or dependencies; offline. |
 
 ### XHigh
 
 | ID | Item | Notes |
 |---|---|---|
-| `AMPM-018` | Gemini-assisted features (ingredient-label scan, plain-language explanations) | Needs API key handling or a small proxy, plus rule-engine validation of any output. |
-| `AMPM-019` | Online product and ingredient lookup | Optional catalog lookup to prefill product details. |
-| `AMPM-020` | Cloud sync and accounts | Cross-device sync; major shift from the current offline-only model. |
-| `AMPM-021` | Weather/UV-based adjustments | Adjust AM/PM guidance based on local humidity or UV index. |
 | `AMPM-022` | Google Play publishing | Store listing, Play Console account, policy compliance, and Play App Signing. |
 | `AMPM-023` | iOS version | Re-add iOS host project, notifications, signing, and Apple developer setup. |
 
@@ -83,7 +119,16 @@ Nothing queued yet — pick the next item from **Backlog**.
 |---|---|---|
 | `AMPM-024` | Decide the visual design direction | Not decided yet; settle palette, typography, and component style before heavy polish. |
 | `AMPM-025` | Motion and animation polish after the features settle | Respect Android's remove-animations setting and test on a real phone. |
-| `AMPM-026` | Remove the 5 declared but unused Poppins font weights | Drop `Thin`, `ExtraLight`, `Light`, `ExtraBold`, and `Black` from `pubspec.yaml` and `assets/fonts/Poppins/`. |
+
+## Future / scope change (needs network, accounts or location)
+
+| ID | Item | Notes |
+|---|---|---|
+| `AMPM-018` | Gemini-assisted features (ingredient-label scan, plain-language explanations) | Needs API key handling or a small proxy, plus rule-engine validation of any output; overlaps `AMPM-042` (offline scan); must not send skin photos. |
+| `AMPM-019` | Online product and ingredient lookup | Optional catalog lookup to prefill product details. |
+| `AMPM-020` | Cloud sync and accounts | Cross-device sync; major shift from the current offline-only model. |
+| `AMPM-021` | Weather/UV-based adjustments | Adjust AM/PM guidance based on local humidity or UV index. |
+| `AMPM-044` | Google Assistant / voice actions | Voice triggers for checking off or viewing Today via Android App Actions / `shortcuts.xml`; relies on Google Assistant (network / Google account); no new runtime permissions expected. |
 
 ## Not planned
 
@@ -92,6 +137,13 @@ Nothing queued yet — pick the next item from **Backlog**.
 | Create or edit Samsung Modes & Routines from the app | No public way for an app to create routines was found; the home screen widget and the app's own notifications cover this need. |
 | Warnings for shellfish-derived skincare ingredients | Declined by the owner. |
 | AI detection of skin conditions from photos | Out of scope; accuracy and safety cannot be guaranteed. |
+| Social feeds and public profiles | Needs accounts and moderation; against the offline principle. |
+| Affiliate or purchase-pushing recommendations | Shelf suggestions only identify routine gaps. |
+| Guilt-based gamification (punitive streak resets, shaming copy) | Against the product principles. |
+| Menstrual-cycle based routine syncing | Sensitive personal data and no verified rules to base it on. |
+| Brand batch-code manufacture-date decoder | Formats differ per brand and change, so results cannot be verified. |
+| Sending skin photos or routine logs to external AI services | Against the privacy promise; any AI feature stays under Future / scope change and must not send photos. |
+| Medical diagnosis or prescriptions | Out of scope. |
 
 ## Done
 
@@ -181,7 +233,7 @@ Nothing queued yet — pick the next item from **Backlog**.
 ## Known issues and limitations
 
 - **Single analyzer `info` (`material_ui`):** `flutter analyze` reports one `info` in `lib/cores/cores.dart:3:1` recommending `package:material_ui/material_ui.dart`, which is not bundled in the Flutter SDK (tracked in `AMPM-012`).
-- **5 unused Poppins font weights:** `Thin` (100), `ExtraLight` (200), `Light` (300), `ExtraBold` (800), and `Black` (900) are declared in `pubspec.yaml` and bundled in the APK though only weights `400`–`700` are used (see [Cleanup Report](docs/reports/CLEANUP_REPORT.md); tracked in `AMPM-026`).
+- **5 unused Poppins font weights:** `Thin` (100), `ExtraLight` (200), `Light` (300), `ExtraBold` (800), and `Black` (900) are declared in `pubspec.yaml` and bundled in the APK though only weights `400`–`700` are used (see [Cleanup Report](docs/reports/CLEANUP_REPORT.md); tracked in `AMPM-035`).
 - **Android only:** iOS, web, and desktop targets have been removed (tracked in `AMPM-023`).
 - **On-device storage only (manual backups):** All data stays in local Hive storage with no automatic cloud sync; export a JSON backup from Settings before uninstalling or switching devices (see [README](README.md) and [Backup Format](docs/BACKUP_FORMAT.md)).
 - **Old APKs in `dist/`:** `dist/` is git-ignored and accumulates previous builds; delete older APKs by hand.
@@ -198,10 +250,11 @@ Nothing queued yet — pick the next item from **Backlog**.
 | 2026-11-28 | Strong actives (retinol, AHA) are night-only and never on the same night | Conservative, irritation-safe default schedule enforced by `RoutineEngine`. |
 | 2026-11-28 | Releases are signed with one personal keystore kept outside the repository | Keeps secrets out of git while guaranteeing every in-place APK upgrade uses the same signing key (preserving Hive data). |
 | 2026-11-28 | Distribute as a sideloaded APK, no Play Store account | Personal app; avoids Play Console fees, review delays, and store compliance overhead. |
-| 2026-11-28 | Third-party AI-agent skill packs were tried and removed | They added 36 skills and a rules file, which cost too much agent quota and review effort; replaced with minimal local Ponytail rules (`55566c4`). |
+| 2026-11-28 | Third-party skill packs (36 skills + a rules file) were auto-installed without being asked and reverted; minimal local Ponytail rules were kept instead (see 2026-12-01). | Avoided unrequested skill bloat, extra agent quota cost, and review overhead (`55566c4`). |
 | 2026-12-01 | Visual design direction is still undecided | Deferring visual overhaul (`AMPM-024`) until core features stabilize avoids redoing UI work. |
 | 2026-12-01 | Ponytail skills and `AGENTS.md` are kept on disk for local use, gitignored and untracked. Other skills are installed only when the owner asks, one at a time. | Keeps repo history free of local agent tooling while preserving the local workflow and avoiding skill bloat. |
 | 2026-12-02 | Home screen widget uses a native `AppWidgetProvider` + `MethodChannel` + `SharedPreferences` bridge instead of `home_widget` | `home_widget` 0.10.0 pulls in WorkManager/Glance, merging 3 disallowed permissions (`ACCESS_NETWORK_STATE`, `WAKE_LOCK`, `FOREGROUND_SERVICE`) and a Flutter KGP deprecation warning; the native bridge adds zero dependencies and zero permissions. |
+| 2026-12-02 | Product principles adopted: offline-first with no accounts; advanced modules optional so the core checklist stays fast; skin observations are descriptive, never medical; no guilt-based streak resets or shaming copy; shelf suggestions only point out routine gaps, never push purchases. | Keeps the expanded roadmap aligned with privacy, speed, safety, and non-commercial boundaries (recorded in [Requirements](docs/REQUIREMENTS.md)). |
 
 ## Release status
 

@@ -9,6 +9,14 @@
 - **Problem:** Managing layering order, avoiding irritating active clashes (retinol and AHA), remembering expiry dates, and tracking daily consistency across morning and night routines is error-prone from memory.
 - **Purpose:** AM/PM turns a user's product shelf into a deterministic weekly AM/PM plan, a daily checklist with streak and history tracking, local reminders, a home screen widget, and offline JSON backups.
 
+## Product principles
+
+- **Offline-first with no accounts:** Core features run locally on the device without servers, sign-in, or internet access.
+- **Optional advanced modules:** Extra tracking and tools stay optional so the core daily checklist stays fast and uncluttered.
+- **Descriptive, never medical:** Skin observations and summaries are descriptive only, never medical diagnosis or advice; routine rules come from [ROUTINE_RULES.md](ROUTINE_RULES.md) and any new rule requires a verified source before implementation.
+- **No guilt or shaming:** No punitive streak resets, guilt-based prompts, or shaming copy.
+- **Gap-only shelf suggestions:** Shelf suggestions only point out routine gaps and never recommend brands or push purchases.
+
 ## 2. Scope
 
 ### In Scope
