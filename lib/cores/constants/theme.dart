@@ -18,6 +18,7 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode> {
   static ThemeMode _loadInitialThemeMode(SessionManager sessionManager) {
     try {
       final raw = sessionManager.getRaw(themeStorageKey);
+      if (raw == null) return ThemeMode.system;
       if (raw is String) {
         for (final mode in ThemeMode.values) {
           if (mode.name == raw) return mode;
@@ -25,15 +26,31 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode> {
       } else if (raw is bool) {
         return raw ? ThemeMode.dark : ThemeMode.light;
       }
-    } catch (_) {
-      return ThemeMode.system;
+      sessionManager.preserveCorruptValue(
+        name: 'theme_mode',
+        rawValue: raw,
+      );
+    } catch (e) {
+      AppLogger.logWarning(
+        'Error loading theme mode: $e',
+        tag: 'ThemeModeNotifier',
+      );
     }
     return ThemeMode.system;
   }
 
-  Future<void> toggleTheme(ThemeMode mode) async {
-    state = mode;
-    await _sessionManager.storeBuiltInType(themeStorageKey, mode.name);
+  Future<bool> toggleTheme(ThemeMode mode) async {
+    try {
+      await _sessionManager.storeBuiltInType(themeStorageKey, mode.name);
+      state = mode;
+      return true;
+    } catch (e) {
+      AppLogger.logError(
+        'Error persisting theme mode: $e',
+        tag: 'ThemeModeNotifier',
+      );
+      return false;
+    }
   }
 }
 

@@ -24,14 +24,26 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
   Future<void> _pickTime({
     required BuildContext context,
     required ReminderTime initial,
-    required ValueChanged<ReminderTime> onPicked,
+    required Future<bool> Function(ReminderTime) onPicked,
   }) async {
     final picked = await showTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: initial.hour, minute: initial.minute),
     );
     if (picked != null) {
-      onPicked(ReminderTime(hour: picked.hour, minute: picked.minute));
+      final ok = await onPicked(
+        ReminderTime(hour: picked.hour, minute: picked.minute),
+      );
+      if (!ok) {
+        Toast.showSaveErrorToast();
+      }
+    }
+  }
+
+  Future<void> _runSave(Future<bool> Function() action) async {
+    final ok = await action();
+    if (!ok) {
+      Toast.showSaveErrorToast();
     }
   }
 
@@ -74,13 +86,18 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
         case BackupDecodeSuccess(:final data):
           final confirmed = await _confirmRestore(data);
           if (confirmed != true || !mounted) return;
-          final notificationsAllowed =
+          final status =
               await ref.read(backupServiceProvider).applyBackup(data);
-          _showSnackBar(
-            notificationsAllowed
-                ? 'Backup restored'
-                : 'Backup restored. Reminders will not appear until notifications are allowed.',
-          );
+          switch (status) {
+            case BackupRestoreStatus.success:
+              _showSnackBar('Backup restored');
+            case BackupRestoreStatus.successNotificationsDenied:
+              _showSnackBar(
+                'Backup restored. Reminders will not appear until notifications are allowed.',
+              );
+            case BackupRestoreStatus.failedRolledBack:
+              _showSnackBar('Restore failed. Your existing data was kept.');
+          }
       }
     } catch (e) {
       AppLogger.logError('Restore backup failed: $e', tag: 'Backup');
@@ -189,9 +206,15 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
               enabled: settings.morningEnabled,
               isDark: isDark,
               onToggle: (value) async {
-                final ok = await notifier.setMorningEnabled(value);
-                if (!ok && context.mounted) {
-                  _showPermissionDeniedMessage(context);
+                final result = await notifier.setMorningEnabled(value);
+                if (!context.mounted) return;
+                switch (result) {
+                  case ReminderToggleResult.saved:
+                    break;
+                  case ReminderToggleResult.permissionDenied:
+                    _showPermissionDeniedMessage(context);
+                  case ReminderToggleResult.saveFailed:
+                    Toast.showSaveErrorToast();
                 }
               },
               onTapTime: () => _pickTime(
@@ -208,9 +231,15 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
               enabled: settings.nightEnabled,
               isDark: isDark,
               onToggle: (value) async {
-                final ok = await notifier.setNightEnabled(value);
-                if (!ok && context.mounted) {
-                  _showPermissionDeniedMessage(context);
+                final result = await notifier.setNightEnabled(value);
+                if (!context.mounted) return;
+                switch (result) {
+                  case ReminderToggleResult.saved:
+                    break;
+                  case ReminderToggleResult.permissionDenied:
+                    _showPermissionDeniedMessage(context);
+                  case ReminderToggleResult.saveFailed:
+                    Toast.showSaveErrorToast();
                 }
               },
               onTapTime: () => _pickTime(
@@ -224,8 +253,9 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
               pausedUntil:
                   settings.isPausedOn(DateTime.now()) ? settings.pausedUntil : null,
               isDark: isDark,
-              onPauseDays: notifier.pauseForDays,
-              onResume: notifier.resumeReminders,
+              onPauseDays: (days) =>
+                  _runSave(() => notifier.pauseForDays(days)),
+              onResume: () => _runSave(notifier.resumeReminders),
             ),
             14.h.verticalSpace,
             Container(
@@ -277,7 +307,7 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
                 TextButton(
                   onPressed: routineConfig.isDefault
                       ? null
-                      : () => routineConfigNotifier.resetToDefaults(),
+                      : () => _runSave(routineConfigNotifier.resetToDefaults),
                   style: TextButton.styleFrom(
                     foregroundColor: Palette.primaryColor,
                     padding: EdgeInsets.symmetric(horizontal: 8.w),
@@ -293,9 +323,12 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
               config: routineConfig,
               plan: routinePlan,
               isDark: isDark,
-              onChangeRetinol: routineConfigNotifier.setRetinolNights,
-              onChangeAha: routineConfigNotifier.setAhaNights,
-              onChangeMask: routineConfigNotifier.setMaskNights,
+              onChangeRetinol: (v) =>
+                  _runSave(() => routineConfigNotifier.setRetinolNights(v)),
+              onChangeAha: (v) =>
+                  _runSave(() => routineConfigNotifier.setAhaNights(v)),
+              onChangeMask: (v) =>
+                  _runSave(() => routineConfigNotifier.setMaskNights(v)),
             ),
             24.h.verticalSpace,
             TextWidget(
@@ -328,7 +361,8 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
                   _ThemeModeSelector(
                     selected: themeMode,
                     isDark: isDark,
-                    onSelected: themeNotifier.toggleTheme,
+                    onSelected: (mode) =>
+                        _runSave(() => themeNotifier.toggleTheme(mode)),
                   ),
                 ],
               ),

@@ -19,10 +19,14 @@ class RoutineConfigNotifier extends StateNotifier<RoutineConfig> {
   static RoutineConfig _loadInitial(SessionManager sessionManager) {
     try {
       final raw = sessionManager.getRaw(routineConfigStorageKey);
-      // Corrupt or missing values fall back to defaults without overwriting Hive.
-      return raw is String
-          ? RoutineConfig.fromStorageJsonString(raw)
-          : RoutineConfig.defaults;
+      if (raw == null) return RoutineConfig.defaults;
+      final parsed = RoutineConfig.tryFromStorageJsonString(raw);
+      if (parsed != null) return parsed;
+      sessionManager.preserveCorruptValue(
+        name: 'routine_config',
+        rawValue: raw,
+      );
+      return RoutineConfig.defaults;
     } catch (e) {
       AppLogger.logWarning(
         'Error loading routine config: $e',
@@ -32,47 +36,33 @@ class RoutineConfigNotifier extends StateNotifier<RoutineConfig> {
     }
   }
 
-  Future<void> _persist(RoutineConfig config) async {
+  Future<bool> _saveNext(RoutineConfig? next) async {
+    if (next == null || next == state) return true;
     try {
       await _sessionManager.storeObject<RoutineConfig>(
         routineConfigStorageKey,
-        config,
+        next,
         (obj) => obj.toJson(),
       );
+      state = next;
+      return true;
     } catch (e) {
-      AppLogger.logWarning(
+      AppLogger.logError(
         'Error persisting routine config: $e',
         tag: 'RoutineConfigNotifier',
       );
+      return false;
     }
   }
 
-  bool setRetinolNights(int value) {
-    final next = state.withRetinolNights(value);
-    if (next == null) return false;
-    state = next;
-    _persist(next);
-    return true;
-  }
+  Future<bool> setRetinolNights(int value) =>
+      _saveNext(state.withRetinolNights(value));
 
-  bool setAhaNights(int value) {
-    final next = state.withAhaNights(value);
-    if (next == null) return false;
-    state = next;
-    _persist(next);
-    return true;
-  }
+  Future<bool> setAhaNights(int value) =>
+      _saveNext(state.withAhaNights(value));
 
-  bool setMaskNights(int value) {
-    final next = state.withMaskNights(value);
-    if (next == null) return false;
-    state = next;
-    _persist(next);
-    return true;
-  }
+  Future<bool> setMaskNights(int value) =>
+      _saveNext(state.withMaskNights(value));
 
-  Future<void> resetToDefaults() async {
-    state = RoutineConfig.defaults;
-    await _persist(state);
-  }
+  Future<bool> resetToDefaults() => _saveNext(RoutineConfig.defaults);
 }

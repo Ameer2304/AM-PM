@@ -37,7 +37,9 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
     return records;
   }
 
-  Map<String, DailyLogRecord> _readFromStorage() {
+  Map<String, DailyLogRecord> _readFromStorage({bool preserveCorrupt = false}) {
+    final raw = _sessionManager.getRaw(dailyLogStorageKey);
+    if (raw == null) return const {};
     try {
       final loaded = _sessionManager.getCachedObject<Map<String, DailyLogRecord>>(
         dailyLogStorageKey,
@@ -51,18 +53,24 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
         'Error loading daily logs: $e',
         tag: 'DailyLogNotifier',
       );
+      if (preserveCorrupt) {
+        _sessionManager.preserveCorruptValue(
+          name: 'daily_logs',
+          rawValue: raw,
+        );
+      }
     }
     return const {};
   }
 
   void _load() {
-    final loaded = _readFromStorage();
+    final loaded = _readFromStorage(preserveCorrupt: true);
     if (loaded.isNotEmpty) {
       state = loaded;
     }
   }
 
-  Future<void> toggleStep({
+  Future<bool> toggleStep({
     required DateTime date,
     required bool isMorning,
     required int productId,
@@ -82,7 +90,7 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
     final targetSet = isMorning ? nextAm : nextPm;
     final allowedIds = isMorning ? amPlanIds : pmPlanIds;
     if (!allowedIds.contains(productId)) {
-      return;
+      return true;
     }
 
     if (targetSet.contains(productId)) {
@@ -105,13 +113,23 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
       done: done,
     );
 
-    state = Map<String, DailyLogRecord>.unmodifiable(updated);
-    await _persist(updated);
+    try {
+      await _persist(updated);
+      state = Map<String, DailyLogRecord>.unmodifiable(updated);
+      return true;
+    } catch (e) {
+      AppLogger.logError(
+        'Error persisting daily logs: $e',
+        tag: 'DailyLogNotifier',
+      );
+      state = latest;
+      return false;
+    }
   }
 
   /// Marks every planned step in [slot] complete for [date], re-reading Hive
   /// first so concurrent writes never clobber existing log entries.
-  Future<void> markSlotDone({
+  Future<bool> markSlotDone({
     required DateTime date,
     required WidgetSlot slot,
     required DayRoutine dayRoutine,
@@ -124,26 +142,29 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
       dayRoutine: dayRoutine,
     );
     if (identical(updated, latest)) {
-      return;
+      return true;
     }
-    state = updated;
-    await _persist(updated);
-  }
-
-  Future<void> _persist(Map<String, DailyLogRecord> records) async {
     try {
-      await _sessionManager.storeObject<Map<String, DailyLogRecord>>(
-        dailyLogStorageKey,
-        records,
-        (map) => {
-          for (final entry in map.entries) entry.key: entry.value.toJson(),
-        },
-      );
+      await _persist(updated);
+      state = updated;
+      return true;
     } catch (e) {
-      AppLogger.logWarning(
+      AppLogger.logError(
         'Error persisting daily logs: $e',
         tag: 'DailyLogNotifier',
       );
+      state = latest;
+      return false;
     }
+  }
+
+  Future<void> _persist(Map<String, DailyLogRecord> records) async {
+    await _sessionManager.storeObject<Map<String, DailyLogRecord>>(
+      dailyLogStorageKey,
+      records,
+      (map) => {
+        for (final entry in map.entries) entry.key: entry.value.toJson(),
+      },
+    );
   }
 }

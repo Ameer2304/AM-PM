@@ -8,6 +8,13 @@ import 'package:am_pm/features/track_product/presentation/notifiers/skin_product
 
 const String reminderSettingsStorageKey = 'am_pm_reminder_settings';
 
+/// Outcome of toggling Morning or Night reminders.
+enum ReminderToggleResult {
+  saved,
+  permissionDenied,
+  saveFailed,
+}
+
 final reminderSettingsProvider =
     StateNotifierProvider<ReminderSettingsNotifier, ReminderSettings>((ref) {
   final sessionManager = ref.read(sessionManagerProvider);
@@ -35,6 +42,8 @@ class ReminderSettingsNotifier extends StateNotifier<ReminderSettings> {
   }
 
   void _load() {
+    final raw = _sessionManager.getRaw(reminderSettingsStorageKey);
+    if (raw == null) return;
     try {
       final cached = _sessionManager.getCachedObject<ReminderSettings>(
         reminderSettingsStorageKey,
@@ -43,8 +52,14 @@ class ReminderSettingsNotifier extends StateNotifier<ReminderSettings> {
       if (cached != null) {
         final now = DateTime.now();
         if (cached.pausedUntil != null && !cached.isPausedOn(now)) {
-          state = cached.copyWith(clearPausedUntil: true);
-          _persist(state);
+          final cleared = cached.copyWith(clearPausedUntil: true);
+          state = cleared;
+          _persist(cleared).catchError((Object e) {
+            AppLogger.logWarning(
+              'Error clearing expired pause on startup: $e',
+              tag: 'ReminderSettingsNotifier',
+            );
+          });
         } else {
           state = cached;
         }
@@ -54,72 +69,85 @@ class ReminderSettingsNotifier extends StateNotifier<ReminderSettings> {
         'Error loading reminder settings: $e',
         tag: 'ReminderSettingsNotifier',
       );
+      _sessionManager.preserveCorruptValue(
+        name: 'reminder_settings',
+        rawValue: raw,
+      );
     }
   }
 
   Future<void> _persist(ReminderSettings settings) async {
+    await _sessionManager.storeObject<ReminderSettings>(
+      reminderSettingsStorageKey,
+      settings,
+      (obj) => obj.toJson(),
+    );
+  }
+
+  Future<bool> _saveNext(ReminderSettings next) async {
     try {
-      await _sessionManager.storeObject<ReminderSettings>(
-        reminderSettingsStorageKey,
-        settings,
-        (obj) => obj.toJson(),
-      );
+      await _persist(next);
+      state = next;
+      return true;
     } catch (e) {
-      AppLogger.logWarning(
+      AppLogger.logError(
         'Error persisting reminder settings: $e',
         tag: 'ReminderSettingsNotifier',
       );
+      return false;
     }
   }
 
   /// Toggles the Morning reminder. Requests notification permission when
-  /// enabling; returns false if permission was denied.
-  Future<bool> setMorningEnabled(bool enabled) async {
+  /// enabling.
+  Future<ReminderToggleResult> setMorningEnabled(bool enabled) async {
     if (enabled) {
       final granted = await _notificationService.requestNotificationPermission();
       if (!granted) {
-        state = state.copyWith(morningEnabled: false);
-        await _persist(state);
-        return false;
+        if (state.morningEnabled) {
+          await _saveNext(state.copyWith(morningEnabled: false));
+        }
+        return ReminderToggleResult.permissionDenied;
       }
     }
 
-    state = state.copyWith(morningEnabled: enabled);
-    await _persist(state);
-    return true;
+    final saved = await _saveNext(state.copyWith(morningEnabled: enabled));
+    return saved
+        ? ReminderToggleResult.saved
+        : ReminderToggleResult.saveFailed;
   }
 
   /// Toggles the Night reminder. Requests notification permission when
-  /// enabling; returns false if permission was denied.
-  Future<bool> setNightEnabled(bool enabled) async {
+  /// enabling.
+  Future<ReminderToggleResult> setNightEnabled(bool enabled) async {
     if (enabled) {
       final granted = await _notificationService.requestNotificationPermission();
       if (!granted) {
-        state = state.copyWith(nightEnabled: false);
-        await _persist(state);
-        return false;
+        if (state.nightEnabled) {
+          await _saveNext(state.copyWith(nightEnabled: false));
+        }
+        return ReminderToggleResult.permissionDenied;
       }
     }
 
-    state = state.copyWith(nightEnabled: enabled);
-    await _persist(state);
-    return true;
+    final saved = await _saveNext(state.copyWith(nightEnabled: enabled));
+    return saved
+        ? ReminderToggleResult.saved
+        : ReminderToggleResult.saveFailed;
   }
 
-  Future<void> setMorningTime(ReminderTime time) async {
-    state = state.copyWith(morningTime: time);
-    await _persist(state);
+  Future<bool> setMorningTime(ReminderTime time) async {
+    return _saveNext(state.copyWith(morningTime: time));
   }
 
-  Future<void> setNightTime(ReminderTime time) async {
-    state = state.copyWith(nightTime: time);
-    await _persist(state);
+  Future<bool> setNightTime(ReminderTime time) async {
+    return _saveNext(state.copyWith(nightTime: time));
   }
 
   /// Pauses routine reminders for [days] calendar days starting today and
   /// records those dates so they do not break the streak.
-  Future<void> pauseForDays(int days, {DateTime? now}) async {
-    if (days <= 0) return;
+  Future<bool> pauseForDays(int days, {DateTime? now}) async {
+    if (days <= 0) return true;
     final base = now ?? DateTime.now();
     final today = DateTime(base.year, base.month, base.day);
     final resumeDate = DateTime(today.year, today.month, today.day + days);
@@ -130,16 +158,17 @@ class ReminderSettingsNotifier extends StateNotifier<ReminderSettings> {
       updatedPausedDates.add(StreakCalculator.dateKey(pausedDay));
     }
 
-    state = state.copyWith(
-      pausedUntil: resumeDate,
-      pausedDates: updatedPausedDates,
+    return _saveNext(
+      state.copyWith(
+        pausedUntil: resumeDate,
+        pausedDates: updatedPausedDates,
+      ),
     );
-    await _persist(state);
   }
 
   /// Ends an active pause immediately and reschedules reminders normally.
   /// Past paused dates remain stored so historical streaks stay intact.
-  Future<void> resumeReminders({DateTime? now}) async {
+  Future<bool> resumeReminders({DateTime? now}) async {
     final base = now ?? DateTime.now();
     final todayKey = StreakCalculator.dateKey(
       DateTime(base.year, base.month, base.day),
@@ -149,20 +178,21 @@ class ReminderSettingsNotifier extends StateNotifier<ReminderSettings> {
         if (dateKey.compareTo(todayKey) < 0) dateKey,
     };
 
-    state = state.copyWith(
-      clearPausedUntil: true,
-      pausedDates: updatedPausedDates,
+    return _saveNext(
+      state.copyWith(
+        clearPausedUntil: true,
+        pausedDates: updatedPausedDates,
+      ),
     );
-    await _persist(state);
   }
 
   /// Clears [ReminderSettings.pausedUntil] once the resume date has arrived,
   /// restoring weekly repetition without losing historical [pausedDates].
-  Future<void> clearExpiredPauseIfNeeded({DateTime? now}) async {
+  Future<bool> clearExpiredPauseIfNeeded({DateTime? now}) async {
     final currentNow = now ?? DateTime.now();
     if (state.pausedUntil != null && !state.isPausedOn(currentNow)) {
-      state = state.copyWith(clearPausedUntil: true);
-      await _persist(state);
+      return _saveNext(state.copyWith(clearPausedUntil: true));
     }
+    return true;
   }
 }

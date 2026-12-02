@@ -8,7 +8,7 @@ import 'package:am_pm/features/track_product/domain/models/skincare_product.dart
 
 const String backupAppId = 'am_pm';
 const int backupSchemaVersion = 1;
-const String backupAppVersion = '1.4.0+9';
+const String backupAppVersion = '1.4.1+10';
 const Set<String> validBackupThemeModes = {'system', 'light', 'dark'};
 
 /// Full offline snapshot of AM/PM user data for export and restore.
@@ -309,8 +309,13 @@ class BackupCodec {
         );
       }
       final products = <SkinCareProduct>[];
+      final seenProductIds = <int>{};
       for (var i = 0; i < rawProducts.length; i++) {
-        final productError = _validateProductJson(rawProducts[i], i);
+        final productError = _validateProductJson(
+          rawProducts[i],
+          i,
+          seenProductIds,
+        );
         if (productError != null) {
           return BackupDecodeError(productError);
         }
@@ -470,7 +475,11 @@ class BackupCodec {
     }
   }
 
-  static BackupDecodeFailure? _validateProductJson(dynamic raw, int index) {
+  static BackupDecodeFailure? _validateProductJson(
+    dynamic raw,
+    int index,
+    Set<int> seenIds,
+  ) {
     if (raw is! Map) {
       return BackupDecodeFailure(
         BackupDecodeFailureType.invalidProduct,
@@ -478,10 +487,29 @@ class BackupCodec {
       );
     }
     final map = Map<String, dynamic>.from(raw);
-    if (map['id'] is! int) {
+    final rawId = map['id'];
+    if (rawId is! int) {
       return BackupDecodeFailure(
         BackupDecodeFailureType.invalidProduct,
         'Product at index $index has missing or non-int id',
+      );
+    }
+    if (rawId < SkinCareProduct.minProductId) {
+      return BackupDecodeFailure(
+        BackupDecodeFailureType.invalidProduct,
+        'Product at index $index has id $rawId <= 0 (must be 1..${SkinCareProduct.maxProductId})',
+      );
+    }
+    if (rawId > SkinCareProduct.maxProductId) {
+      return BackupDecodeFailure(
+        BackupDecodeFailureType.invalidProduct,
+        'Product at index $index has id $rawId above max ${SkinCareProduct.maxProductId}',
+      );
+    }
+    if (!seenIds.add(rawId)) {
+      return BackupDecodeFailure(
+        BackupDecodeFailureType.invalidProduct,
+        'Duplicate product id $rawId at index $index',
       );
     }
     final name = map['name'];

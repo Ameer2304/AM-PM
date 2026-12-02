@@ -17,8 +17,17 @@ import 'package:am_pm/features/routine/presentation/notifiers/routine_config_not
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
+import 'package:am_pm/features/widget/data/home_widget_service.dart';
+import 'package:am_pm/features/widget/domain/widget_summary.dart';
 
 const String lastBackupStorageKey = 'am_pm_last_backup_at';
+
+/// Outcome of [BackupService.applyBackup].
+enum BackupRestoreStatus {
+  success,
+  successNotificationsDenied,
+  failedRolledBack,
+}
 
 final lastBackupProvider =
     StateNotifierProvider<LastBackupNotifier, DateTime?>((ref) {
@@ -37,12 +46,21 @@ class LastBackupNotifier extends StateNotifier<DateTime?> {
     return raw is String ? DateTime.tryParse(raw) : null;
   }
 
-  Future<void> recordBackup(DateTime timestamp) async {
-    state = timestamp;
-    await _sessionManager.storeBuiltInType(
-      lastBackupStorageKey,
-      timestamp.toIso8601String(),
-    );
+  Future<bool> recordBackup(DateTime timestamp) async {
+    try {
+      await _sessionManager.storeBuiltInType(
+        lastBackupStorageKey,
+        timestamp.toIso8601String(),
+      );
+      state = timestamp;
+      return true;
+    } catch (e) {
+      AppLogger.logWarning(
+        'Error persisting last backup timestamp: $e',
+        tag: 'LastBackupNotifier',
+      );
+      return false;
+    }
   }
 }
 
@@ -51,11 +69,26 @@ final backupServiceProvider = Provider<BackupService>((ref) {
 });
 
 /// Handles offline JSON export (cache file + share sheet) and validated
-/// restore (file picker -> decode -> Hive write -> provider & alarm refresh).
+/// atomic restore (snapshot -> Hive write -> rollback on failure -> refresh).
 class BackupService {
-  final Ref _ref;
+  /// Every Hive key overwritten by [applyBackup] (`pausedDates` is stored
+  /// inside [reminderSettingsStorageKey]).
+  static const List<String> restoredStorageKeys = [
+    themeStorageKey,
+    routineConfigStorageKey,
+    reminderSettingsStorageKey,
+    dailyLogStorageKey,
+    productsStorageKey,
+  ];
 
-  BackupService(this._ref);
+  final Ref _ref;
+  final SessionManager? _sessionManagerOverride;
+
+  BackupService(this._ref, {SessionManager? sessionManager})
+      : _sessionManagerOverride = sessionManager;
+
+  SessionManager get _storage =>
+      _sessionManagerOverride ?? _ref.read(sessionManagerProvider);
 
   /// Exports all user data to `am_pm_backup_YYYY-MM-DD.json` in the app cache
   /// directory and opens the platform share sheet. Persists the "last backup"
@@ -116,54 +149,88 @@ class BackupService {
     }
   }
 
-  /// Replaces all persisted app data with an already-validated [backup],
-  /// refreshes all Riverpod providers, and reschedules expiry and routine
-  /// notifications. Returns `false` only if restored data has reminders enabled
-  /// and notification permission was not granted.
-  Future<bool> applyBackup(BackupData backup) async {
-    final sessionManager = _ref.read(sessionManagerProvider);
-    final notificationService = _ref.read(notificationServiceProvider);
-
-    // 1. Cancel expiry notifications of current products before replacing them.
-    final currentProducts = _ref.read(skinCareProductProvider);
-    for (final product in currentProducts) {
-      await notificationService.cancelNotificationById(product.id);
-    }
-
-    // 2. Write every restored key into Hive, writing products last.
-    await sessionManager.storeBuiltInType(themeStorageKey, backup.themeMode);
-    await sessionManager.storeObject<RoutineConfig>(
-      routineConfigStorageKey,
-      backup.routineConfig,
-      (obj) => obj.toJson(),
-    );
-    await sessionManager.storeObject<ReminderSettings>(
-      reminderSettingsStorageKey,
-      backup.reminderSettings,
-      (obj) => obj.toJson(),
-    );
-    await sessionManager.storeObject<Map<String, DailyLogRecord>>(
-      dailyLogStorageKey,
-      backup.dailyLogs,
-      (map) => {
-        for (final entry in map.entries) entry.key: entry.value.toJson(),
-      },
-    );
-    await sessionManager.storeObjectList<SkinCareProduct>(
-      productsStorageKey,
-      backup.products,
-      (obj) => obj.toJson(),
-    );
-
-    // 3. Refresh all providers so every tab and theme updates immediately.
+  void _reloadProviders() {
     _ref.invalidate(themeModeProvider);
     _ref.invalidate(routineConfigProvider);
     _ref.invalidate(reminderSettingsProvider);
     _ref.invalidate(dailyLogProvider);
     _ref.invalidate(skinCareProductProvider);
     _ref.invalidate(routinePlanProvider);
+  }
 
-    // 4. Reschedule expiry notifications and routine reminders for restored data.
+  /// Atomically replaces all persisted app data with an already-validated
+  /// [backup]. Snapshots every touched Hive key before writing and restores
+  /// the snapshot (best-effort, per key) if any write throws.
+  ///
+  /// Only after all writes succeed does it reschedule notifications, request
+  /// notification permission (when reminders are enabled), and refresh the
+  /// home screen widget.
+  Future<BackupRestoreStatus> applyBackup(BackupData backup) async {
+    final sessionManager = _storage;
+    final notificationService = _ref.read(notificationServiceProvider);
+    final previousProducts = _ref.read(skinCareProductProvider);
+
+    // 1. Snapshot current raw values for every key this restore will touch.
+    final snapshot = <String, dynamic>{
+      for (final key in restoredStorageKeys) key: sessionManager.getRaw(key),
+    };
+
+    // 2. Write every restored key into Hive, writing products last.
+    try {
+      await sessionManager.storeBuiltInType(themeStorageKey, backup.themeMode);
+      await sessionManager.storeObject<RoutineConfig>(
+        routineConfigStorageKey,
+        backup.routineConfig,
+        (obj) => obj.toJson(),
+      );
+      await sessionManager.storeObject<ReminderSettings>(
+        reminderSettingsStorageKey,
+        backup.reminderSettings,
+        (obj) => obj.toJson(),
+      );
+      await sessionManager.storeObject<Map<String, DailyLogRecord>>(
+        dailyLogStorageKey,
+        backup.dailyLogs,
+        (map) => {
+          for (final entry in map.entries) entry.key: entry.value.toJson(),
+        },
+      );
+      await sessionManager.storeObjectList<SkinCareProduct>(
+        productsStorageKey,
+        backup.products,
+        (obj) => obj.toJson(),
+      );
+    } catch (e) {
+      AppLogger.logError(
+        'Backup restore write failed; rolling back snapshot: $e',
+        tag: 'BackupService',
+      );
+      for (final entry in snapshot.entries) {
+        try {
+          if (entry.value == null) {
+            await sessionManager.deleteStoredBuiltInType(entry.key);
+          } else {
+            await sessionManager.putRaw(entry.key, entry.value);
+          }
+        } catch (rollbackError) {
+          AppLogger.logError(
+            'Rollback failed for ${entry.key}: $rollbackError',
+            tag: 'BackupService',
+          );
+        }
+      }
+      _reloadProviders();
+      return BackupRestoreStatus.failedRolledBack;
+    }
+
+    // 3. All writes succeeded: cancel old expiry alarms, reload providers,
+    //    reschedule notifications, and refresh the home screen widget.
+    for (final product in previousProducts) {
+      await notificationService.cancelNotificationById(product.id);
+    }
+
+    _reloadProviders();
+
     await _ref
         .read(skinCareProductProvider.notifier)
         .rescheduleExpiryNotifications();
@@ -172,12 +239,25 @@ class BackupService {
           plan: _ref.read(routinePlanProvider),
         );
 
+    final widgetSnapshot = WidgetSummaryBuilder.buildDaySnapshot(
+      plan: _ref.read(routinePlanProvider),
+      logs: _ref.read(dailyLogProvider),
+      pausedDates: _ref.read(reminderSettingsProvider).pausedDates,
+      themeMode: _ref.read(themeModeProvider).name,
+      now: DateTime.now(),
+    );
+    await _ref.read(homeWidgetServiceProvider).pushSnapshot(widgetSnapshot);
+
     final hasReminders = backup.reminderSettings.morningEnabled ||
         backup.reminderSettings.nightEnabled ||
         backup.products.any(
           (p) => p.expiryDate != null && p.expiryReminder != null,
         );
-    if (!hasReminders) return true;
-    return notificationService.requestNotificationPermission();
+    if (!hasReminders) return BackupRestoreStatus.success;
+
+    final granted = await notificationService.requestNotificationPermission();
+    return granted
+        ? BackupRestoreStatus.success
+        : BackupRestoreStatus.successNotificationsDenied;
   }
 }

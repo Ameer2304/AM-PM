@@ -106,25 +106,25 @@ class RoutineConfig {
     return config.isValid ? config : null;
   }
 
-  /// Decodes a persisted Hive JSON string. Clamps stored 1.3.0 values that
-  /// exceed the current limits (within `0..7`) instead of resetting to
-  /// defaults; falls back to [defaults] on missing or corrupt data.
-  static RoutineConfig fromStorageJsonString(String? raw) {
-    if (raw == null || raw.trim().isEmpty) return defaults;
+  /// Decodes a persisted Hive JSON string, returning `null` when [raw] is
+  /// corrupt or invalid. Clamps stored 1.3.0 values that exceed the current
+  /// limits (within `0..7`) instead of treating them as corrupt.
+  static RoutineConfig? tryFromStorageJsonString(dynamic raw) {
+    if (raw is! String || raw.trim().isEmpty) return null;
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is! Map) return defaults;
+      if (decoded is! Map) return null;
       final retinol = decoded['retinolNights'];
       final aha = decoded['ahaNights'];
       final mask = decoded['maskNights'];
-      if (retinol is! int || aha is! int || mask is! int) return defaults;
+      if (retinol is! int || aha is! int || mask is! int) return null;
       if (retinol < minNights ||
           retinol > daysPerWeek ||
           aha < minNights ||
           aha > daysPerWeek ||
           mask < minNights ||
           mask > daysPerWeek) {
-        return defaults;
+        return null;
       }
       final clampedRetinol = retinol.clamp(minNights, maxRetinolNights);
       final clampedAha = aha.clamp(minNights, maxAhaNights);
@@ -135,9 +135,14 @@ class RoutineConfig {
         maskNightsPerWeek: mask.clamp(minNights, maxMask),
       );
     } catch (_) {
-      return defaults;
+      return null;
     }
   }
+
+  /// Decodes a persisted Hive JSON string, falling back to [defaults] on
+  /// missing or corrupt data.
+  static RoutineConfig fromStorageJsonString(String? raw) =>
+      tryFromStorageJsonString(raw) ?? defaults;
 
   @override
   bool operator ==(Object other) {

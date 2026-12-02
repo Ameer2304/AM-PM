@@ -178,11 +178,16 @@ Future<String> _runBackgroundAction({
     final session = SessionManager();
     final now = DateTime.now();
 
-    final products = session.getObjectList<SkinCareProduct>(
-          productsStorageKey,
-          SkinCareProduct.fromJson,
-        ) ??
-        const <SkinCareProduct>[];
+    List<SkinCareProduct> products;
+    try {
+      products = session.getObjectList<SkinCareProduct>(
+            productsStorageKey,
+            SkinCareProduct.fromJson,
+          ) ??
+          const <SkinCareProduct>[];
+    } catch (_) {
+      products = const <SkinCareProduct>[];
+    }
 
     final rawConfig = session.getRaw(routineConfigStorageKey);
     final routineConfig = rawConfig is String
@@ -196,11 +201,16 @@ Future<String> _runBackgroundAction({
     );
 
     // Re-read the latest daily logs directly from Hive before any write.
-    var logs = session.getCachedObject<Map<String, DailyLogRecord>>(
-          dailyLogStorageKey,
-          DailyLogNotifier.parseLogsMap,
-        ) ??
-        const <String, DailyLogRecord>{};
+    Map<String, DailyLogRecord> logs;
+    try {
+      logs = session.getCachedObject<Map<String, DailyLogRecord>>(
+            dailyLogStorageKey,
+            DailyLogNotifier.parseLogsMap,
+          ) ??
+          const <String, DailyLogRecord>{};
+    } catch (_) {
+      logs = const <String, DailyLogRecord>{};
+    }
 
     if (markSlot) {
       final slot = slotOverride ?? WidgetSummaryBuilder.slotForTime(now);
@@ -223,11 +233,16 @@ Future<String> _runBackgroundAction({
       }
     }
 
-    final reminderSettings = session.getCachedObject<ReminderSettings>(
-          reminderSettingsStorageKey,
-          ReminderSettings.fromJson,
-        ) ??
-        const ReminderSettings();
+    ReminderSettings reminderSettings;
+    try {
+      reminderSettings = session.getCachedObject<ReminderSettings>(
+            reminderSettingsStorageKey,
+            ReminderSettings.fromJson,
+          ) ??
+          const ReminderSettings();
+    } catch (_) {
+      reminderSettings = const ReminderSettings();
+    }
 
     final themeMode = _readThemeModeName(session);
 

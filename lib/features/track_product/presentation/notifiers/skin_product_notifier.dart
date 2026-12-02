@@ -22,39 +22,57 @@ class ProductNotifier extends StateNotifier<List<SkinCareProduct>> {
     _initializeState();
   }
 
-  Future<void> _initializeState() async {
+  void _initializeState() {
+    final raw = _sessionManager.getRaw(productsStorageKey);
+    if (raw == null) return;
+
     bool needsMigration = false;
-    final cachedProducts = _sessionManager.getObjectList<SkinCareProduct>(
-      productsStorageKey,
-      (json) {
-        if (json['id'] is! int) {
-          needsMigration = true;
-        }
-        return SkinCareProduct.fromJson(json);
-      },
-    );
-
-    if (cachedProducts != null && cachedProducts.isNotEmpty) {
-      state = cachedProducts;
-      if (needsMigration) {
-        await _persistState();
-      }
-    }
-  }
-
-  void setState(List<SkinCareProduct> newState) {
+    final usedIds = <int>{};
     try {
-      state = newState;
-    } catch (e, stackTrace) {
-      AppLogger.log('Error updating ProductNotifier state: $e');
-      AppLogger.log('Stack trace: $stackTrace');
+      final cachedProducts = _sessionManager.getObjectList<SkinCareProduct>(
+        productsStorageKey,
+        (json) {
+          final rawId = json['id'];
+          final hasValidUniqueId = rawId is int &&
+              SkinCareProduct.isValidId(rawId) &&
+              usedIds.add(rawId);
+          if (!hasValidUniqueId) {
+            needsMigration = true;
+            final nextId = SkinCareProduct.generateId(existingIds: usedIds);
+            usedIds.add(nextId);
+            return SkinCareProduct.fromJson({...json, 'id': nextId});
+          }
+          return SkinCareProduct.fromJson(json);
+        },
+      );
+
+      if (cachedProducts != null && cachedProducts.isNotEmpty) {
+        state = cachedProducts;
+        if (needsMigration) {
+          _persistProducts(cachedProducts).catchError((Object e) {
+            AppLogger.logWarning(
+              'Error saving migrated product IDs: $e',
+              tag: 'ProductNotifier',
+            );
+          });
+        }
+      }
+    } catch (e) {
+      AppLogger.logWarning(
+        'Error loading products: $e',
+        tag: 'ProductNotifier',
+      );
+      _sessionManager.preserveCorruptValue(
+        name: 'products',
+        rawValue: raw,
+      );
     }
   }
 
-  Future<void> _persistState() async {
+  Future<void> _persistProducts(List<SkinCareProduct> products) async {
     await _sessionManager.storeObjectList<SkinCareProduct>(
       productsStorageKey,
-      state,
+      products,
       (obj) => obj.toJson(),
     );
   }
@@ -65,19 +83,28 @@ class ProductNotifier extends StateNotifier<List<SkinCareProduct>> {
     }
   }
 
-  Future<void> addProduct(SkinCareProduct product) async {
+  Future<bool> addProduct(SkinCareProduct product) async {
     try {
-      final newState = [...state, product];
-      setState(newState);
-      await _persistState();
+      final existingIds = state.map((p) => p.id).toSet();
+      final safeProduct = SkinCareProduct.isValidId(product.id) &&
+              !existingIds.contains(product.id)
+          ? product
+          : product.copyWith(
+              id: SkinCareProduct.generateId(existingIds: existingIds),
+            );
+      final newState = [...state, safeProduct];
+      await _persistProducts(newState);
+      state = newState;
 
-      await _scheduleNotification(product);
+      await _scheduleNotification(safeProduct);
+      return true;
     } catch (e) {
-      AppLogger.logError("Error adding product: $e");
+      AppLogger.logError('Error adding product: $e', tag: 'ProductNotifier');
+      return false;
     }
   }
 
-  Future<void> updateProduct(SkinCareProduct updatedProduct) async {
+  Future<bool> updateProduct(SkinCareProduct updatedProduct) async {
     try {
       final index = state.indexWhere((p) => p.id == updatedProduct.id);
       if (index == -1) {
@@ -85,7 +112,7 @@ class ProductNotifier extends StateNotifier<List<SkinCareProduct>> {
           'Product with id ${updatedProduct.id} not found for update',
           tag: 'ProductNotifier',
         );
-        return;
+        return false;
       }
 
       final oldProduct = state[index];
@@ -93,8 +120,8 @@ class ProductNotifier extends StateNotifier<List<SkinCareProduct>> {
         for (final product in state)
           if (product.id == updatedProduct.id) updatedProduct else product,
       ];
-      setState(newState);
-      await _persistState();
+      await _persistProducts(newState);
+      state = newState;
 
       final expiryChanged = oldProduct.expiryDate != updatedProduct.expiryDate;
       final reminderChanged =
@@ -107,12 +134,14 @@ class ProductNotifier extends StateNotifier<List<SkinCareProduct>> {
         await _cancelNotification(updatedProduct.id);
         await _scheduleNotification(updatedProduct);
       }
+      return true;
     } catch (e, stackTrace) {
       AppLogger.logWarning(
         'Error updating SkinProduct: $e',
         tag: 'ProductNotifier',
       );
       AppLogger.logWarning('Stack trace: $stackTrace', tag: 'ProductNotifier');
+      return false;
     }
   }
 
@@ -172,7 +201,7 @@ class ProductNotifier extends StateNotifier<List<SkinCareProduct>> {
     }
   }
 
-  Future<void> deleteProduct(int productId) async {
+  Future<bool> deleteProduct(int productId) async {
     try {
       final exists = state.any((p) => p.id == productId);
       if (!exists) {
@@ -180,21 +209,23 @@ class ProductNotifier extends StateNotifier<List<SkinCareProduct>> {
           'Product with id $productId not found for deletion',
           tag: 'ProductNotifier',
         );
-        return;
+        return false;
       }
 
       final newProductsList =
           state.where((product) => product.id != productId).toList();
-      setState(newProductsList);
-      await _persistState();
+      await _persistProducts(newProductsList);
+      state = newProductsList;
 
       await _cancelNotification(productId);
+      return true;
     } catch (e, stackTrace) {
       AppLogger.logWarning(
         'Error deleting SkinProduct: $e',
-        tag: "ProductNotifier",
+        tag: 'ProductNotifier',
       );
-      AppLogger.logWarning('Stack trace: $stackTrace', tag: "ProductNotifier");
+      AppLogger.logWarning('Stack trace: $stackTrace', tag: 'ProductNotifier');
+      return false;
     }
   }
 }

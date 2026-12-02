@@ -487,5 +487,63 @@ void main() {
         );
       }
     });
+
+    test('validates product ids: range 1..2147482999, uniqueness, and int type',
+        () {
+      // Valid boundary IDs: 1 and 2147482999
+      final validBoundaries = _sampleJsonMap();
+      final products =
+          (validBoundaries['data'] as Map<String, dynamic>)['products'] as List;
+      products[0]['id'] = 1;
+      products[1]['id'] = 2147482999;
+      final okResult = BackupCodec.decode(jsonEncode(validBoundaries));
+      expect(okResult, isA<BackupDecodeSuccess>());
+      final decodedProducts = (okResult as BackupDecodeSuccess).data.products;
+      expect(decodedProducts[0].id, 1);
+      expect(decodedProducts[1].id, 2147482999);
+
+      // Invalid IDs: 0, -1, 2147483000 (reserved), string, null
+      for (final badId in <dynamic>[0, -1, 2147483000, '101', null]) {
+        final json = _sampleJsonMap();
+        ((json['data'] as Map<String, dynamic>)['products'] as List)
+            .first['id'] = badId;
+        expectFailure(
+          jsonEncode(json),
+          BackupDecodeFailureType.invalidProduct,
+          'The file is damaged',
+        );
+      }
+
+      // Duplicate IDs inside the same backup
+      final dupJson = _sampleJsonMap();
+      final dupProducts =
+          (dupJson['data'] as Map<String, dynamic>)['products'] as List;
+      dupProducts[1]['id'] = dupProducts[0]['id'];
+      final dupResult = BackupCodec.decode(jsonEncode(dupJson));
+      expect(dupResult, isA<BackupDecodeError>());
+      final failure = (dupResult as BackupDecodeError).failure;
+      expect(failure.type, BackupDecodeFailureType.invalidProduct);
+      expect(failure.detail, contains('Duplicate'));
+    });
+
+    test('SkinCareProduct.generateId stays within 1..2147482999 and avoids duplicates',
+        () {
+      final generated = <int>{};
+      for (var i = 0; i < 50; i++) {
+        final id = SkinCareProduct.generateId(existingIds: generated);
+        expect(SkinCareProduct.isValidId(id), isTrue);
+        expect(generated.add(id), isTrue);
+      }
+
+      // Explicitly block the next few sequential IDs and verify generateId skips them.
+      final last = generated.last;
+      final blocked = <int>{
+        for (var offset = 0; offset < 5; offset++)
+          ((last + offset - 1) % SkinCareProduct.maxProductId) + 1,
+      };
+      final skipped = SkinCareProduct.generateId(existingIds: blocked);
+      expect(SkinCareProduct.isValidId(skipped), isTrue);
+      expect(blocked.contains(skipped), isFalse);
+    });
   });
 }

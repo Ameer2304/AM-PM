@@ -242,13 +242,17 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                     steps: dayRoutine.am,
                     checkedIds: checkedAmIds,
                     isDark: isDark,
-                    onToggle: (productId) {
-                      ref.read(dailyLogProvider.notifier).toggleStep(
-                            date: _today,
-                            isMorning: true,
-                            productId: productId,
-                            dayRoutine: dayRoutine,
-                          );
+                    onToggle: (productId) async {
+                      final ok =
+                          await ref.read(dailyLogProvider.notifier).toggleStep(
+                                date: _today,
+                                isMorning: true,
+                                productId: productId,
+                                dayRoutine: dayRoutine,
+                              );
+                      if (!ok) {
+                        Toast.showSaveErrorToast();
+                      }
                     },
                   ),
                   14.h.verticalSpace,
@@ -259,13 +263,17 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                     steps: dayRoutine.pm,
                     checkedIds: checkedPmIds,
                     isDark: isDark,
-                    onToggle: (productId) {
-                      ref.read(dailyLogProvider.notifier).toggleStep(
-                            date: _today,
-                            isMorning: false,
-                            productId: productId,
-                            dayRoutine: dayRoutine,
-                          );
+                    onToggle: (productId) async {
+                      final ok =
+                          await ref.read(dailyLogProvider.notifier).toggleStep(
+                                date: _today,
+                                isMorning: false,
+                                productId: productId,
+                                dayRoutine: dayRoutine,
+                              );
+                      if (!ok) {
+                        Toast.showSaveErrorToast();
+                      }
                     },
                   ),
                 ],

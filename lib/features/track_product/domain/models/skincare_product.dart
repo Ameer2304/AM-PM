@@ -78,20 +78,30 @@ enum ActiveIngredient {
 
 /// A skincare product stored on the user's shelf.
 class SkinCareProduct {
+  /// Inclusive lower bound for valid product IDs.
+  static const int minProductId = 1;
+
+  /// Inclusive upper bound for valid product IDs (`2147483000` and above are
+  /// reserved for weekday routine reminder notifications).
+  static const int maxProductId = 2147482999;
+
+  /// Returns true when [id] lies inside the allowed product ID range.
+  static bool isValidId(int id) => id >= minProductId && id <= maxProductId;
+
   static int _lastGeneratedId = 0;
 
-  /// Generates a stable positive 31-bit integer ID used for both persistence
-  /// and expiry notification scheduling.
-  static int generateId() {
-    var candidate = DateTime.now().microsecondsSinceEpoch & 0x7FFFFFFF;
-    if (candidate == 0) {
-      candidate = 1;
-    }
+  /// Generates a unique positive integer ID in `[minProductId, maxProductId]`
+  /// used for both persistence and expiry notification scheduling.
+  static int generateId({Iterable<int> existingIds = const []}) {
+    final used = existingIds.toSet();
+    var candidate =
+        (DateTime.now().microsecondsSinceEpoch % maxProductId) + 1;
     if (candidate <= _lastGeneratedId) {
-      candidate = (_lastGeneratedId + 1) & 0x7FFFFFFF;
-      if (candidate == 0) {
-        candidate = 1;
-      }
+      candidate =
+          _lastGeneratedId >= maxProductId ? minProductId : _lastGeneratedId + 1;
+    }
+    while (used.contains(candidate)) {
+      candidate = candidate >= maxProductId ? minProductId : candidate + 1;
     }
     _lastGeneratedId = candidate;
     return candidate;

@@ -110,6 +110,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
             .requestNotificationPermission();
       }
 
+      final bool saved;
       if (_isEditing) {
         final updated = SkinCareProduct(
           id: widget.product!.id,
@@ -121,9 +122,11 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           expiryDate: _expiryDate,
           expiryReminder: reminder,
         );
-        await notifier.updateProduct(updated);
+        saved = await notifier.updateProduct(updated);
       } else {
+        final existingIds = ref.read(skinCareProductProvider).map((p) => p.id);
         final created = SkinCareProduct(
+          id: SkinCareProduct.generateId(existingIds: existingIds),
           name: trimmedName,
           type: _selectedType,
           useTime: _selectedUseTime,
@@ -132,7 +135,12 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           expiryDate: _expiryDate,
           expiryReminder: reminder,
         );
-        await notifier.addProduct(created);
+        saved = await notifier.addProduct(created);
+      }
+
+      if (!saved) {
+        Toast.showSaveErrorToast();
+        return;
       }
 
       if (!mounted) return;

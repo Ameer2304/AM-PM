@@ -134,7 +134,10 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
     );
 
     if (confirmed == true) {
-      await notifier.deleteProduct(product.id);
+      final deleted = await notifier.deleteProduct(product.id);
+      if (!deleted) {
+        Toast.showSaveErrorToast();
+      }
     }
   }
 

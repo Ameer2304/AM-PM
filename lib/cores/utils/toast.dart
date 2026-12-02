@@ -1,6 +1,13 @@
 import 'package:am_pm/cores/cores.dart';
 
 class Toast {
+  static const String saveErrorMessage =
+      'Could not save changes. Please try again.';
+
+  static void showSaveErrorToast() {
+    showErrorToast(message: saveErrorMessage);
+  }
+
   static void showErrorToast({
     required String message,
     VoidCallback? onTap,
@@ -35,7 +42,10 @@ class Toast {
     required String message,
     required _ToastType type,
   }) {
-    OverlayState? overlayState = Overlay.of(navigatorKey.currentContext!);
+    final context = navigatorKey.currentContext;
+    if (context == null) return;
+    final overlayState = Overlay.maybeOf(context);
+    if (overlayState == null) return;
     OverlayEntry overlayEntry;
 
     overlayEntry = OverlayEntry(
