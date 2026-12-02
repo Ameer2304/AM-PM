@@ -1,7 +1,16 @@
+import 'dart:convert';
+
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 
 /// Weekly frequency settings used by [RoutineEngine.generate].
 class RoutineConfig {
+  static const int minNights = 0;
+  static const int maxNights = 7;
+  static const int maxCombinedStrongNights = 7;
+  static const int softRetinolLimit = 4;
+  static const int softAhaLimit = 3;
+  static const RoutineConfig defaults = RoutineConfig();
+
   final int retinolNightsPerWeek;
   final int ahaNightsPerWeek;
   final int maskNightsPerWeek;
@@ -11,6 +20,86 @@ class RoutineConfig {
     this.ahaNightsPerWeek = 1,
     this.maskNightsPerWeek = 1,
   });
+
+  bool get isValid =>
+      retinolNightsPerWeek >= minNights &&
+      retinolNightsPerWeek <= maxNights &&
+      ahaNightsPerWeek >= minNights &&
+      ahaNightsPerWeek <= maxNights &&
+      maskNightsPerWeek >= minNights &&
+      maskNightsPerWeek <= maxNights &&
+      retinolNightsPerWeek + ahaNightsPerWeek <= maxCombinedStrongNights;
+
+  bool get isHighFrequency =>
+      retinolNightsPerWeek > softRetinolLimit ||
+      ahaNightsPerWeek > softAhaLimit;
+
+  bool get isDefault => this == defaults;
+
+  RoutineConfig copyWith({
+    int? retinolNightsPerWeek,
+    int? ahaNightsPerWeek,
+    int? maskNightsPerWeek,
+  }) {
+    return RoutineConfig(
+      retinolNightsPerWeek: retinolNightsPerWeek ?? this.retinolNightsPerWeek,
+      ahaNightsPerWeek: ahaNightsPerWeek ?? this.ahaNightsPerWeek,
+      maskNightsPerWeek: maskNightsPerWeek ?? this.maskNightsPerWeek,
+    );
+  }
+
+  /// Returns an updated config or `null` if [value] is out of range or would
+  /// exceed 7 combined retinol + AHA nights.
+  RoutineConfig? withRetinolNights(int value) {
+    final next = copyWith(retinolNightsPerWeek: value);
+    return next.isValid ? next : null;
+  }
+
+  /// Returns an updated config or `null` if [value] is out of range or would
+  /// exceed 7 combined retinol + AHA nights.
+  RoutineConfig? withAhaNights(int value) {
+    final next = copyWith(ahaNightsPerWeek: value);
+    return next.isValid ? next : null;
+  }
+
+  /// Returns an updated config or `null` if [value] is outside `0..7`.
+  RoutineConfig? withMaskNights(int value) {
+    final next = copyWith(maskNightsPerWeek: value);
+    return next.isValid ? next : null;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'retinolNights': retinolNightsPerWeek,
+        'ahaNights': ahaNightsPerWeek,
+        'maskNights': maskNightsPerWeek,
+      };
+
+  /// Strictly parses and validates a JSON object, returning `null` if any
+  /// field is missing, non-int, out of `0..7`, or breaks `retinol + AHA <= 7`.
+  static RoutineConfig? tryFromJson(dynamic raw) {
+    if (raw is! Map) return null;
+    final retinol = raw['retinolNights'];
+    final aha = raw['ahaNights'];
+    final mask = raw['maskNights'];
+    if (retinol is! int || aha is! int || mask is! int) return null;
+    final config = RoutineConfig(
+      retinolNightsPerWeek: retinol,
+      ahaNightsPerWeek: aha,
+      maskNightsPerWeek: mask,
+    );
+    return config.isValid ? config : null;
+  }
+
+  /// Decodes a persisted JSON string, falling back to [defaults] on missing,
+  /// malformed, or invalid values without throwing.
+  static RoutineConfig fromStorageJsonString(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return defaults;
+    try {
+      return tryFromJson(jsonDecode(raw)) ?? defaults;
+    } catch (_) {
+      return defaults;
+    }
+  }
 
   @override
   bool operator ==(Object other) {

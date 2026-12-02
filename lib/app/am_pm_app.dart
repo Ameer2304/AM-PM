@@ -33,6 +33,7 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
     final plan = RoutineEngine.generate(
       ref.read(skinCareProductProvider),
       today: now,
+      config: ref.read(routineConfigProvider),
     );
     await ref.read(dailyLogProvider.notifier).markSlotDone(
           date: now,
@@ -47,6 +48,7 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
     final plan = RoutineEngine.generate(
       ref.read(skinCareProductProvider),
       today: now,
+      config: ref.read(routineConfigProvider),
     );
     await _pushWidgetSnapshot(now, plan);
   }

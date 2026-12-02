@@ -10,6 +10,8 @@ import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifi
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
 import 'package:am_pm/features/routine/domain/routine_engine.dart';
+import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
@@ -182,7 +184,16 @@ Future<String> _runBackgroundAction({
         ) ??
         const <SkinCareProduct>[];
 
-    final plan = RoutineEngine.generate(products, today: now);
+    final rawConfig = session.getRaw(routineConfigStorageKey);
+    final routineConfig = rawConfig is String
+        ? RoutineConfig.fromStorageJsonString(rawConfig)
+        : RoutineConfig.defaults;
+
+    final plan = RoutineEngine.generate(
+      products,
+      today: now,
+      config: routineConfig,
+    );
 
     // Re-read the latest daily logs directly from Hive before any write.
     var logs = session.getCachedObject<Map<String, DailyLogRecord>>(

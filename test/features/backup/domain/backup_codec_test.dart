@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:am_pm/features/backup/domain/backup_codec.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
+import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -110,6 +111,11 @@ BackupData _sampleBackup() {
       pausedDates: const {'2026-11-29', '2026-11-30', '2026-12-01'},
     ),
     themeMode: 'dark',
+    routineConfig: const RoutineConfig(
+      retinolNightsPerWeek: 3,
+      ahaNightsPerWeek: 2,
+      maskNightsPerWeek: 0,
+    ),
   );
 }
 
@@ -140,6 +146,7 @@ void main() {
             'reminderSettings',
             'pausedDates',
             'themeMode',
+            'routineConfig',
           },
         );
         expect(
@@ -219,6 +226,19 @@ void main() {
       expect(decoded.dailyLogs.length, 400);
       expect(decoded, equals(original));
     });
+
+    test(
+      'old-format schemaVersion 1 backup without routineConfig imports with defaults',
+      () {
+        final legacyJson = _sampleJsonMap();
+        (legacyJson['data'] as Map<String, dynamic>).remove('routineConfig');
+
+        final result = BackupCodec.decode(jsonEncode(legacyJson));
+        expect(result, isA<BackupDecodeSuccess>());
+        final decoded = (result as BackupDecodeSuccess).data;
+        expect(decoded.routineConfig, equals(RoutineConfig.defaults));
+      },
+    );
   });
 
   group('BackupCodec decode failures', () {
@@ -438,6 +458,33 @@ void main() {
         BackupDecodeFailureType.invalidProduct,
         'The file is damaged',
       );
+    });
+
+    test('invalid routineConfig rejects the entire backup with invalidSection',
+        () {
+      const badConfigs = <dynamic>[
+        null,
+        '2-1-1',
+        <String, dynamic>{},
+        {'retinolNights': 2, 'ahaNights': 1},
+        {'retinolNights': '2', 'ahaNights': 1, 'maskNights': 1},
+        {'retinolNights': -1, 'ahaNights': 1, 'maskNights': 1},
+        {'retinolNights': 8, 'ahaNights': 0, 'maskNights': 1},
+        {'retinolNights': 6, 'ahaNights': 2, 'maskNights': 1},
+        {'retinolNights': 4, 'ahaNights': 4, 'maskNights': 0},
+        {'retinolNights': 2, 'ahaNights': 1, 'maskNights': 8},
+        {'retinolNights': 2, 'ahaNights': 1, 'maskNights': -1},
+      ];
+
+      for (final bad in badConfigs) {
+        final json = _sampleJsonMap();
+        (json['data'] as Map<String, dynamic>)['routineConfig'] = bad;
+        expectFailure(
+          jsonEncode(json),
+          BackupDecodeFailureType.invalidSection,
+          'The file is damaged',
+        );
+      }
     });
   });
 }

@@ -12,6 +12,8 @@ import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifi
 import 'package:am_pm/features/reminders/data/routine_reminder_service.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
+import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
@@ -66,6 +68,7 @@ class BackupService {
       dailyLogs: _ref.read(dailyLogProvider),
       reminderSettings: _ref.read(reminderSettingsProvider),
       themeMode: _ref.read(themeModeProvider).name,
+      routineConfig: _ref.read(routineConfigProvider),
     );
 
     final jsonString = BackupCodec.encode(backup);
@@ -129,6 +132,11 @@ class BackupService {
 
     // 2. Write every restored key into Hive, writing products last.
     await sessionManager.storeBuiltInType(themeStorageKey, backup.themeMode);
+    await sessionManager.storeObject<RoutineConfig>(
+      routineConfigStorageKey,
+      backup.routineConfig,
+      (obj) => obj.toJson(),
+    );
     await sessionManager.storeObject<ReminderSettings>(
       reminderSettingsStorageKey,
       backup.reminderSettings,
@@ -149,6 +157,7 @@ class BackupService {
 
     // 3. Refresh all providers so every tab and theme updates immediately.
     _ref.invalidate(themeModeProvider);
+    _ref.invalidate(routineConfigProvider);
     _ref.invalidate(reminderSettingsProvider);
     _ref.invalidate(dailyLogProvider);
     _ref.invalidate(skinCareProductProvider);

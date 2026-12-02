@@ -670,5 +670,126 @@ void main() {
         ],
       );
     });
+
+    test(
+      'exhaustive config regression: retinol 0-7, AHA 0-(7-retinol), mask 0-7 never clash and honor engine clamps',
+      () {
+        final shelf = [
+          _product(id: 1, name: 'Cleanser', type: ProductType.cleanser),
+          _product(
+            id: 2,
+            name: 'Retinol',
+            type: ProductType.treatment,
+            useTime: UseTime.pm,
+            actives: {ActiveIngredient.retinol},
+          ),
+          _product(
+            id: 3,
+            name: 'AHA',
+            type: ProductType.toner,
+            useTime: UseTime.pm,
+            actives: {ActiveIngredient.aha},
+          ),
+          _product(
+            id: 4,
+            name: 'Sheet Mask',
+            type: ProductType.mask,
+            useTime: UseTime.pm,
+          ),
+          _product(id: 5, name: 'Moisturizer', type: ProductType.moisturizer),
+          _product(
+            id: 6,
+            name: 'Sunscreen',
+            type: ProductType.sunscreen,
+            useTime: UseTime.am,
+          ),
+        ];
+
+        var checked = 0;
+        for (var retinol = 0; retinol <= 7; retinol++) {
+          for (var aha = 0; aha <= 7 - retinol; aha++) {
+            for (var mask = 0; mask <= 7; mask++) {
+              final plan = RoutineEngine.generate(
+                shelf,
+                today: fixedToday,
+                config: RoutineConfig(
+                  retinolNightsPerWeek: retinol,
+                  ahaNightsPerWeek: aha,
+                  maskNightsPerWeek: mask,
+                ),
+              );
+
+              // Existing engine limits: retinol & AHA each clamp to 0..3 (max 6
+              // strong nights/week); masks clamp to available rest nights.
+              final expectedRetinol = retinol.clamp(0, 3);
+              final expectedAha = aha.clamp(0, 3);
+              final expectedRestSlots = 7 - expectedRetinol - expectedAha;
+              final expectedMask = mask.clamp(0, expectedRestSlots);
+              final expectedRest = expectedRestSlots - expectedMask;
+
+              var actualRetinol = 0;
+              var actualAha = 0;
+              var actualMask = 0;
+              var actualRest = 0;
+
+              for (var day = 1; day <= 7; day++) {
+                final routine = plan.days[day]!;
+                final hasRetinol = routine.pm.any(
+                  (s) => s.product.actives.contains(ActiveIngredient.retinol),
+                );
+                final hasAha = routine.pm.any(
+                  (s) => s.product.actives.contains(ActiveIngredient.aha),
+                );
+                final hasMask = routine.pm.any(
+                  (s) => s.product.type == ProductType.mask,
+                );
+
+                expect(
+                  hasRetinol && hasAha,
+                  isFalse,
+                  reason:
+                      'Clash on weekday $day for r=$retinol, a=$aha, m=$mask',
+                );
+                expect(
+                  (hasRetinol || hasAha) && hasMask,
+                  isFalse,
+                  reason:
+                      'Mask on strong night $day for r=$retinol, a=$aha, m=$mask',
+                );
+
+                switch (routine.pmLabel) {
+                  case 'Retinol night':
+                    expect(hasRetinol, isTrue);
+                    actualRetinol++;
+                  case 'AHA night':
+                    expect(hasAha, isTrue);
+                    actualAha++;
+                  case 'Mask night':
+                    expect(hasMask, isTrue);
+                    actualMask++;
+                  case 'Rest night':
+                    expect(hasRetinol || hasAha || hasMask, isFalse);
+                    actualRest++;
+                  default:
+                    fail('Unexpected pmLabel: ${routine.pmLabel}');
+                }
+              }
+
+              expect(actualRetinol, expectedRetinol,
+                  reason: 'r=$retinol, a=$aha, m=$mask');
+              expect(actualAha, expectedAha,
+                  reason: 'r=$retinol, a=$aha, m=$mask');
+              expect(actualMask, expectedMask,
+                  reason: 'r=$retinol, a=$aha, m=$mask');
+              expect(actualRest, expectedRest,
+                  reason: 'r=$retinol, a=$aha, m=$mask');
+              checked++;
+            }
+          }
+        }
+        // 36 (retinol, aha) pairs with r+a <= 7 * 8 mask values = 288 configs.
+        expect(checked, 288);
+      },
+    );
   });
 }

@@ -5,6 +5,9 @@ import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/backup/backup.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
+import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
+import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 
 class RemindersView extends ConsumerStatefulWidget {
   const RemindersView({super.key});
@@ -17,6 +20,7 @@ class RemindersView extends ConsumerStatefulWidget {
 
 class _RemindersViewState extends ConsumerState<RemindersView> {
   bool _backupBusy = false;
+  String? _routineLimitMessage;
 
   Future<void> _pickTime({
     required BuildContext context,
@@ -106,7 +110,7 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
           fontSize: kfsMedium,
         ),
         content: TextWidget(
-          '$summary.\n\nThis will replace your current shelf, history, reminder settings, and theme.',
+          '$summary.\n\nThis will replace your current shelf, history, routine settings, reminder settings, and theme.',
           fontSize: kfsTiny,
         ),
         actions: [
@@ -127,6 +131,9 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
   Widget build(BuildContext context) {
     final settings = ref.watch(reminderSettingsProvider);
     final notifier = ref.read(reminderSettingsProvider.notifier);
+    final routineConfig = ref.watch(routineConfigProvider);
+    final routineConfigNotifier = ref.read(routineConfigProvider.notifier);
+    final routinePlan = ref.watch(routinePlanProvider);
     final themeMode = ref.watch(themeModeProvider);
     final themeNotifier = ref.read(themeModeProvider.notifier);
     final lastBackup = ref.watch(lastBackupProvider);
@@ -257,6 +264,61 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
                   ),
                 ],
               ),
+            ),
+            24.h.verticalSpace,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                TextWidget(
+                  'Routine',
+                  fontSize: kfsMedium,
+                  fontWeight: w600,
+                  textColor: isDark ? Colors.white : Palette.text2,
+                ),
+                TextButton(
+                  onPressed: routineConfig.isDefault
+                      ? null
+                      : () {
+                          setState(() => _routineLimitMessage = null);
+                          routineConfigNotifier.resetToDefaults();
+                        },
+                  style: TextButton.styleFrom(
+                    foregroundColor: Palette.primaryColor,
+                    padding: EdgeInsets.symmetric(horizontal: 8.w),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('Reset to defaults'),
+                ),
+              ],
+            ),
+            10.h.verticalSpace,
+            _RoutineConfigCard(
+              config: routineConfig,
+              plan: routinePlan,
+              limitMessage: _routineLimitMessage,
+              isDark: isDark,
+              onChangeRetinol: (value) {
+                final ok = routineConfigNotifier.setRetinolNights(value);
+                setState(() {
+                  _routineLimitMessage = ok
+                      ? null
+                      : 'Retinol and AHA cannot share a night (max 7 combined).';
+                });
+              },
+              onChangeAha: (value) {
+                final ok = routineConfigNotifier.setAhaNights(value);
+                setState(() {
+                  _routineLimitMessage = ok
+                      ? null
+                      : 'Retinol and AHA cannot share a night (max 7 combined).';
+                });
+              },
+              onChangeMask: (value) {
+                if (routineConfigNotifier.setMaskNights(value)) {
+                  setState(() => _routineLimitMessage = null);
+                }
+              },
             ),
             24.h.verticalSpace,
             TextWidget(
@@ -680,6 +742,189 @@ class _PauseRemindersCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _RoutineConfigCard extends StatelessWidget {
+  final RoutineConfig config;
+  final RoutinePlan plan;
+  final String? limitMessage;
+  final bool isDark;
+  final ValueChanged<int> onChangeRetinol;
+  final ValueChanged<int> onChangeAha;
+  final ValueChanged<int> onChangeMask;
+
+  const _RoutineConfigCard({
+    required this.config,
+    required this.plan,
+    required this.limitMessage,
+    required this.isDark,
+    required this.onChangeRetinol,
+    required this.onChangeAha,
+    required this.onChangeMask,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final retinolPlanned =
+        plan.days.values.where((d) => d.pmLabel == 'Retinol night').length;
+    final ahaPlanned =
+        plan.days.values.where((d) => d.pmLabel == 'AHA night').length;
+    final strongPlanned = retinolPlanned + ahaPlanned;
+    final previewText = strongPlanned == 0
+        ? 'Plan: 0 strong nights per week'
+        : 'Plan: $strongPlanned strong '
+            '${strongPlanned == 1 ? 'night' : 'nights'}/week '
+            '($retinolPlanned retinol, $ahaPlanned AHA)';
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(14.h),
+      decoration: BoxDecoration(
+        color: isDark ? Palette.text2 : Palette.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? Palette.darkGrey : Palette.borderColor,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _NightStepperRow(
+            label: 'Retinol nights per week',
+            value: config.retinolNightsPerWeek,
+            isDark: isDark,
+            decrementTooltip: 'Decrease retinol nights',
+            incrementTooltip: 'Increase retinol nights',
+            onChanged: onChangeRetinol,
+          ),
+          Divider(
+            height: 16.h,
+            color: isDark ? Palette.darkGrey : Palette.borderColor,
+          ),
+          _NightStepperRow(
+            label: 'AHA nights per week',
+            value: config.ahaNightsPerWeek,
+            isDark: isDark,
+            decrementTooltip: 'Decrease AHA nights',
+            incrementTooltip: 'Increase AHA nights',
+            onChanged: onChangeAha,
+          ),
+          Divider(
+            height: 16.h,
+            color: isDark ? Palette.darkGrey : Palette.borderColor,
+          ),
+          _NightStepperRow(
+            label: 'Mask nights per week',
+            value: config.maskNightsPerWeek,
+            isDark: isDark,
+            decrementTooltip: 'Decrease mask nights',
+            incrementTooltip: 'Increase mask nights',
+            onChanged: onChangeMask,
+          ),
+          12.h.verticalSpace,
+          TextWidget(
+            previewText,
+            fontSize: kfsVeryTiny,
+            fontWeight: w500,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textColor: isDark ? Colors.white70 : Palette.text1,
+          ),
+          if (limitMessage != null) ...[
+            8.h.verticalSpace,
+            TextWidget(
+              limitMessage!,
+              fontSize: kfsVeryTiny,
+              fontWeight: w500,
+              textColor: Palette.borderColor2,
+            ),
+          ],
+          if (config.isHighFrequency) ...[
+            8.h.verticalSpace,
+            TextWidget(
+              'Higher frequency can irritate skin. Start low and increase slowly.',
+              fontSize: kfsVeryTiny,
+              fontWeight: w400,
+              textColor: Palette.bg4,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _NightStepperRow extends StatelessWidget {
+  final String label;
+  final int value;
+  final bool isDark;
+  final String decrementTooltip;
+  final String incrementTooltip;
+  final ValueChanged<int> onChanged;
+
+  const _NightStepperRow({
+    required this.label,
+    required this.value,
+    required this.isDark,
+    required this.decrementTooltip,
+    required this.incrementTooltip,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isDark ? Colors.white : Palette.text2;
+    final disabledColor = isDark ? Colors.white24 : Palette.dividerColor;
+
+    return Row(
+      children: [
+        Expanded(
+          child: TextWidget(
+            label,
+            fontSize: kfsTiny,
+            fontWeight: w500,
+            textColor: textColor,
+          ),
+        ),
+        IconButton(
+          onPressed: value > RoutineConfig.minNights
+              ? () => onChanged(value - 1)
+              : null,
+          tooltip: decrementTooltip,
+          icon: Icon(
+            Icons.remove_circle_outline,
+            color: value > RoutineConfig.minNights
+                ? Palette.primaryColor
+                : disabledColor,
+          ),
+          visualDensity: VisualDensity.compact,
+        ),
+        SizedBox(
+          width: 28.w,
+          child: TextWidget(
+            '$value',
+            fontSize: kfsMedium,
+            fontWeight: w600,
+            textAlign: TextAlign.center,
+            textColor: textColor,
+          ),
+        ),
+        IconButton(
+          onPressed: value < RoutineConfig.maxNights
+              ? () => onChanged(value + 1)
+              : null,
+          tooltip: incrementTooltip,
+          icon: Icon(
+            Icons.add_circle_outline,
+            color: value < RoutineConfig.maxNights
+                ? Palette.primaryColor
+                : disabledColor,
+          ),
+          visualDensity: VisualDensity.compact,
+        ),
+      ],
     );
   }
 }

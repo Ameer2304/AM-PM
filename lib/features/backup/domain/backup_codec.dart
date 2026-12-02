@@ -2,12 +2,13 @@ import 'dart:convert';
 
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
+import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 
 const String backupAppId = 'am_pm';
 const int backupSchemaVersion = 1;
-const String backupAppVersion = '1.2.0+6';
+const String backupAppVersion = '1.3.0+7';
 const Set<String> validBackupThemeModes = {'system', 'light', 'dark'};
 
 /// Full offline snapshot of AM/PM user data for export and restore.
@@ -19,6 +20,7 @@ class BackupData {
   final Map<String, DailyLogRecord> dailyLogs;
   final ReminderSettings reminderSettings;
   final String themeMode;
+  final RoutineConfig routineConfig;
 
   BackupData({
     this.schemaVersion = backupSchemaVersion,
@@ -28,6 +30,7 @@ class BackupData {
     required Map<String, DailyLogRecord> dailyLogs,
     required this.reminderSettings,
     required this.themeMode,
+    this.routineConfig = RoutineConfig.defaults,
   })  : products = List<SkinCareProduct>.unmodifiable(products),
         dailyLogs = Map<String, DailyLogRecord>.unmodifiable(dailyLogs);
 
@@ -42,6 +45,7 @@ class BackupData {
         other.appVersion == appVersion &&
         other.themeMode == themeMode &&
         other.reminderSettings == reminderSettings &&
+        other.routineConfig == routineConfig &&
         _productsEqual(other.products, products) &&
         _dailyLogsEqual(other.dailyLogs, dailyLogs);
   }
@@ -53,6 +57,7 @@ class BackupData {
         appVersion,
         themeMode,
         reminderSettings,
+        routineConfig,
         products.length,
         dailyLogs.length,
       );
@@ -191,6 +196,7 @@ class BackupCodec {
         'reminderSettings': reminderJson,
         'pausedDates': sortedPausedDates,
         'themeMode': data.themeMode,
+        'routineConfig': data.routineConfig.toJson(),
       },
     };
 
@@ -427,6 +433,21 @@ class BackupCodec {
         );
       }
 
+      // 6. Validate optional routineConfig (omitted in pre-1.3.0 backups -> defaults)
+      var routineConfig = RoutineConfig.defaults;
+      if (data.containsKey('routineConfig')) {
+        final parsedConfig = RoutineConfig.tryFromJson(data['routineConfig']);
+        if (parsedConfig == null) {
+          return const BackupDecodeError(
+            BackupDecodeFailure(
+              BackupDecodeFailureType.invalidSection,
+              'Invalid routineConfig section',
+            ),
+          );
+        }
+        routineConfig = parsedConfig;
+      }
+
       return BackupDecodeSuccess(
         BackupData(
           schemaVersion: rawVersion,
@@ -436,6 +457,7 @@ class BackupCodec {
           dailyLogs: dailyLogs,
           reminderSettings: reminderSettings,
           themeMode: rawThemeMode,
+          routineConfig: routineConfig,
         ),
       );
     } catch (e) {
