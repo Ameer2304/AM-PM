@@ -37,7 +37,7 @@ flutter pub get
 # Static analysis (expect 0 errors, 0 warnings, 1 known material_ui info)
 flutter analyze
 
-# Unit tests (10 test files under test/, listed below)
+# Unit tests (12 test files under test/, listed below)
 flutter test
 
 # Run on connected Android device or emulator
@@ -50,7 +50,7 @@ flutter build apk --debug
 flutter build apk --release --split-per-abi
 ```
 
-Test files under `test/` (10 files):
+Test files under `test/` (12 files):
 
 - `test/cores/utils/notification_service_test.dart` — Notification tap payload routing, `09:00` expiry fire-time computation, and expiry lead-time validation boundaries.
 - `test/cores/utils/safe_storage_test.dart` — Storage write failure rollback across notifiers, `am_pm_corrupt_*` preservation, and safe product ID generation.
@@ -58,7 +58,9 @@ Test files under `test/` (10 files):
 - `test/features/backup/domain/backup_codec_test.dart` — `schemaVersion: 1` backup JSON encode/decode, invalid/corrupt rejection, legacy compatibility, and product ID validation.
 - `test/features/daily_log/domain/history_calendar_test.dart` — Monday-first History calendar grid generation, day status precedence, future days, and monthly stats.
 - `test/features/daily_log/domain/streak_calculator_test.dart` — Date-key parsing/formatting, current streak, longest streak, and paused-day skipping.
+- `test/features/reminders/domain/notification_action_coordinator_test.dart` — Notification action ack-first handoff, 5 s timeout fallback, `actionId` deduplication, already-done skip, and serialized FIFO UI queue.
 - `test/features/reminders/domain/reminder_message_builder_test.dart` — Routine reminder IDs (`2147483002..2147483015`), message formatting, and next-fire calculations with pause floors.
+- `test/features/reminders/domain/routine_notification_actions_test.dart` — Action/payload/snooze ID parsing, `+15 min` snooze scheduling guards, and snooze cancellation on completion.
 - `test/features/routine/domain/routine_config_test.dart` — Weekly active/mask frequency limits (`0..3` retinol/AHA, dynamic mask ceiling), JSON parsing, and `1.3.0` storage clamping.
 - `test/features/routine/domain/routine_engine_test.dart` — Layering order, strong-active separation/rotation, masks, warnings, and 80-combination config regression matrix.
 - `test/features/widget/domain/widget_summary_test.dart` — Widget `15:00` slot switching, step previews, snapshot JSON round-trip, and one-tap `markSlotDone`.
@@ -89,8 +91,8 @@ Test files under `test/` (10 files):
    Passing `DateTimeComponents.dayOfWeekAndTime` on Android anchors the alarm to the current week and ignores a future pause date. Since `1.1.1`, `RoutineReminderService` passes `repeatWeekly: true` and `delayFirstFire: scheduledDate != normalDate`; when `delayFirstFire` is `true` on Android, `LocalNotificationService._scheduleDelayedWeeklyAndroid` schedules via the plugin's Android `MethodChannel` with `scheduledNotificationRepeatFrequency: 1` (`Weekly`) so alarms wait until on or after `pausedUntil` and resume weekly automatically without opening the app.
 6. **Single `flutter analyze` info notice (`material_ui`):**
    Flutter 3.47+ flags `export 'package:flutter/material.dart';` in `lib/cores/cores.dart:3:1` as deprecated in favor of `package:material_ui/material_ui.dart`. That package is not bundled in the Flutter SDK, so this single `info` is intentionally left alone until `material_ui` ships or is adopted.
-7. **Testing the home screen widget:**
-   Add **AM/PM Routine** from the launcher Widgets picker after opening the app once, tap **Done** both live and after `adb shell am kill com.example.am_pm`, and reopen Today to confirm the slot and streak updated (on Android 15+, `am force-stop` cancels existing `PendingIntent`s until the first widget tap re-binds them).
+7. **Testing the home screen widget & local bridge plugin (`packages/am_pm_widget_bridge`):**
+   `packages/am_pm_widget_bridge` is a local Android path plugin (no pub.dev dependencies or new permissions) registered via `GeneratedPluginRegistrant` so widget refreshes work from both the UI engine and headless notification/widget engines. Add **AM/PM Routine** from the launcher Widgets picker after opening the app once, tap **Done** on the widget or on a routine notification both live and after `adb shell am kill com.example.am_pm`, and verify the widget updates immediately and Today reflects the checked slot on reopen (on Android 15+, `am force-stop` cancels existing `PendingIntent`s until the first widget tap re-binds them).
 
 ## 5. Commit Style
 

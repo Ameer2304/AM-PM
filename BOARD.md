@@ -3,15 +3,15 @@
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
 - **Last updated:** 2026-12-02
-- **Current version:** `1.5.0` (`1.5.0+11`)
-- **Current focus:** Shipped `1.5.0+11` with **Done** and **Snooze 15 min** routine notification actions (`AMPM-006`) and emulator verification (T1–T5); ready to pick the next item from Backlog.
+- **Current version:** `1.5.1` (`1.5.1+12`)
+- **Current focus:** Shipped `1.5.1+12` fixing killed-app widget refresh (`packages/am_pm_widget_bridge`), ack-first notification handoff & serialized UI queue (`NotificationActionCoordinator`), widget background live-UI guard, and `routine_snooze` docs (133 unit tests, emulator T1–T5 verified); ready to pick the next item from Backlog.
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 48 |
+| Done | 49 |
 | In progress | 0 |
 | Next up | 0 |
 | Backlog | 66 |
@@ -146,6 +146,10 @@ Nothing queued yet — pick the next item from **Backlog**.
 
 ## Done
 
+### 1.5.1 (`1.5.1+12`)
+
+- Fixed all four `1.5.0` notification-action verification defects: extracted the widget `MethodChannel` into local Android path plugin `packages/am_pm_widget_bridge` (`AmPmWidgetBridgePlugin`, registered via `GeneratedPluginRegistrant` on all engines) so killed-app notification **Done** refreshes the home widget immediately; added pure-Dart `NotificationActionCoordinator` (immediate sync ack, 5 s timeout, stable `actionId` deduplication, already-done write skip, serialized FIFO UI queue shared with live widget taps) and removed dead `reloadFromDisk()`/`reloadFromStorage()`; kept `activeChannel` across config changes and guarded `homeWidgetBackgroundEntryPoint` against dual-Hive opens via `IsolateNameServer`; corrected docs from `routine_snooze_15` to `routine_snooze`; added 8 coordinator tests (133 total), verified T1–T5 on `emulator-5554`, and bumped version to `1.5.1+12` (`79617e8`, 2026-12-02)
+
 ### 1.5.0 (`1.5.0+11`)
 
 - `AMPM-006`: Added **Done** and **Snooze 15 min** actions to Morning and Night routine reminder notifications (reusing `routine:morning`/`routine:night` payloads, snooze IDs `2147483100`/`2147483101`, `ActionBroadcastReceiver` + `IsolateNameServer` live handoff and headless Hive fallback, automatic snooze cancellation on completion/pause/disable, 16 unit tests, emulator T1–T5 verified, and version bump to `1.5.0+11`; Skip remains gated on `AMPM-004`) (`83fa416`, 2026-12-02)
@@ -256,12 +260,13 @@ Nothing queued yet — pick the next item from **Backlog**.
 | 2026-12-02 | Home screen widget uses a native `AppWidgetProvider` + `MethodChannel` + `SharedPreferences` bridge instead of `home_widget` | `home_widget` 0.10.0 pulls in WorkManager/Glance, merging 3 disallowed permissions (`ACCESS_NETWORK_STATE`, `WAKE_LOCK`, `FOREGROUND_SERVICE`) and a Flutter KGP deprecation warning; the native bridge adds zero dependencies and zero permissions. |
 | 2026-12-02 | Product principles adopted: offline-first with no accounts; advanced modules optional so the core checklist stays fast; skin observations are descriptive, never medical; no guilt-based streak resets or shaming copy; shelf suggestions only point out routine gaps, never push purchases. | Keeps the expanded roadmap aligned with privacy, speed, safety, and non-commercial boundaries (recorded in [Requirements](docs/REQUIREMENTS.md)). |
 | 2026-12-02 | Routine notification **Done** and **Snooze 15 min** reuse `routine:morning`/`routine:night` payloads, assign snooze IDs `2147483100`/`2147483101`, hand off to the live UI isolate via `IsolateNameServer` (with headless Hive fallback when killed), and re-arm the single weekly ID after **Done** dismisses it. | Preserves `1.4.1` notification compatibility, avoids new permissions/dependencies, keeps notification visible if Hive write fails, and works around `flutter_local_notifications` `cancel(id)` wiping next week's recurring alarm. |
+| 2026-12-02 | Move `com.example.am_pm/widget` `MethodChannel` into local Android path plugin `packages/am_pm_widget_bridge` and coordinate live/headless notification actions through pure-Dart `NotificationActionCoordinator` (immediate sync ack, 5 s timeout, FIFO UI queue). | `GeneratedPluginRegistrant` attaches the widget channel to every Flutter engine (including `ActionBroadcastReceiver`'s headless engine) with zero pub.dev dependencies or permissions, while ack-first handoff and FIFO queuing prevent dual-Hive opens and duplicate writes. |
 
 ## Release status
 
-- **Current version:** `1.5.0` (`1.5.0+11`)
+- **Current version:** `1.5.1` (`1.5.1+12`)
 - **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.5.0-arm64.apk` — **install this on your arm64 phone**
+  - `dist/AM-PM-1.5.1-arm64.apk` — **install this on your arm64 phone**
   - `dist/AM-PM-1.1.2-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.1-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.0-arm64.apk` — old release (delete by hand)
@@ -272,7 +277,7 @@ Nothing queued yet — pick the next item from **Backlog**.
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.5.0-arm64.apk
+  adb install -r dist\AM-PM-1.5.1-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 
