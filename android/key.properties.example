@@ -1,0 +1,7 @@
+# Copy this file to android/key.properties (gitignored) and fill in your
+# release keystore settings. Never commit android/key.properties or the
+# keystore file. See docs/RELEASE.md.
+storeFile=/path/outside/repo/am_pm.jks
+storePassword=YOUR_KEYSTORE_PASSWORD
+keyAlias=am_pm
+keyPassword=YOUR_KEY_PASSWORD

@@ -12,11 +12,42 @@ if (localPropertiesFile.exists()) {
     }
 }
 
+def requiredKeystoreKeys = ["storeFile", "storePassword", "keyAlias", "keyPassword"]
 def keystoreProperties = new Properties()
 def keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.withReader("UTF-8") { reader ->
         keystoreProperties.load(reader)
+    }
+}
+
+gradle.taskGraph.whenReady { taskGraph ->
+    def isReleaseTask = taskGraph.allTasks.any {
+        it.project == project && it.name.toLowerCase(java.util.Locale.ROOT).contains("release")
+    }
+    if (!isReleaseTask) return
+    if (!keystorePropertiesFile.exists()) {
+        throw new org.gradle.api.GradleException(
+            "Missing android/key.properties required for release builds. " +
+            "Copy android/key.properties.example to android/key.properties and fill in your keystore settings. " +
+            "See docs/RELEASE.md."
+        )
+    }
+    def missingKeys = requiredKeystoreKeys.findAll {
+        !(keystoreProperties.getProperty(it)?.trim())
+    }
+    if (!missingKeys.isEmpty()) {
+        throw new org.gradle.api.GradleException(
+            "android/key.properties is missing required key(s): ${missingKeys.join(', ')}. " +
+            "See docs/RELEASE.md."
+        )
+    }
+    def resolvedStoreFile = file(keystoreProperties.getProperty("storeFile").trim())
+    if (!resolvedStoreFile.exists()) {
+        throw new org.gradle.api.GradleException(
+            "Keystore file configured by storeFile in android/key.properties does not exist. " +
+            "See docs/RELEASE.md."
+        )
     }
 }
 
@@ -51,11 +82,13 @@ android {
 
     signingConfigs {
         release {
-            if (keystorePropertiesFile.exists()) {
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
-                storeFile = file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
+            def hasAllKeys = keystorePropertiesFile.exists() &&
+                requiredKeystoreKeys.every { keystoreProperties.getProperty(it)?.trim() }
+            if (hasAllKeys) {
+                keyAlias = keystoreProperties.getProperty("keyAlias").trim()
+                keyPassword = keystoreProperties.getProperty("keyPassword").trim()
+                storeFile = file(keystoreProperties.getProperty("storeFile").trim())
+                storePassword = keystoreProperties.getProperty("storePassword").trim()
             }
         }
     }
