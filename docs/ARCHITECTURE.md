@@ -22,7 +22,7 @@ lib/
     ├── daily_log/                     # Today checklist & History calendar UI, DailyLogNotifier, DailyLogRecord, StreakCalculator, HistoryCalendarBuilder
     ├── routine/                       # Pure-Dart RoutineEngine, routine models, routinePlanProvider, Routine tab UI
     ├── track_product/                 # Shelf UI, Add/Edit bottom sheet, ProductNotifier, SkinCareProduct & ExpiryReminder
-    ├── reminders/                     # Settings UI, ReminderSettingsNotifier, RoutineReminderService, message builder
+    ├── reminders/                     # Settings UI, ReminderSettingsNotifier, RoutineReminderService, message builder, notification action handler
     ├── backup/                        # Pure-Dart BackupCodec (JSON v1), BackupService (export/share + file picker/restore)
     └── widget/                        # Pure-Dart WidgetSummaryBuilder, MethodChannel bridge, background Done callback
 ```
@@ -40,7 +40,7 @@ All state is managed with `flutter_riverpod` (`^2.6.1`). The dependency graph is
 | `skinCareProductProvider` | `StateNotifierProvider<ProductNotifier, List<SkinCareProduct>>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Product shelf CRUD, Hive persistence, and expiry notification scheduling. |
 | `routineConfigProvider` | `StateNotifierProvider<RoutineConfigNotifier, RoutineConfig>` | reads `sessionManagerProvider` | Persists weekly retinol (`0..3`), AHA (`0..3`), and mask (`0..(7 - retinol - AHA)`) night counts (`am_pm_routine_config`). |
 | `routinePlanProvider` | `Provider<RoutinePlan>` | watches `skinCareProductProvider`, `routineConfigProvider` | Recomputes the 7-day `RoutinePlan` via `RoutineEngine.generate` whenever the shelf or routine config changes (and when invalidated at midnight). |
-| `dailyLogProvider` | `StateNotifierProvider<DailyLogNotifier, Map<String, DailyLogRecord>>` | reads `sessionManagerProvider` | Stores daily checked product IDs and completion flags keyed by `"yyyy-MM-dd"`. |
+| `dailyLogProvider` | `StateNotifierProvider<DailyLogNotifier, Map<String, DailyLogRecord>>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Stores daily checked product IDs and completion flags keyed by `"yyyy-MM-dd"`; cancels pending snooze alarms when today's slot completes. |
 | `routineReminderServiceProvider` | `Provider<RoutineReminderService>` | reads `notificationServiceProvider` | Serializes canceling and scheduling the 14 weekday routine alarms. |
 | `reminderSettingsProvider` | `StateNotifierProvider<ReminderSettingsNotifier, ReminderSettings>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Morning/Night enable flags, times, and pause windows (`pausedUntil`, `pausedDates`). |
 | `reminderSchedulerProvider` | `Provider<void>` | watches `reminderSettingsProvider`, `skinCareProductProvider`, `routinePlanProvider`; reads `routineReminderServiceProvider` | Side-effect provider watched in `AmPmApp.build` that calls `RoutineReminderService.reschedule(...)`. |
@@ -109,11 +109,12 @@ AM/PM schedules two independent families of Android local notifications and **ne
 1. **Product expiry reminders** (channel `am_pm_expiry_reminder_channel`):
    - ID = `product.id`, bounded strictly to `1..2147482999` via `SkinCareProduct.generateId(existingIds: ...)` (and enforced on backup import), so collision with the `2147483000+` routine reminder band is impossible.
    - Managed solely by `ProductNotifier`, which cancels and reschedules only `product.id` on product update or deletion.
-2. **Daily routine reminders** (channel `am_pm_reminders`):
-   - ID = `2147483000 + weekday * 2 + slot`, where `weekday` is `1` (Mon) to `7` (Sun) and `slot` is `0` (Morning) or `1` (Night), occupying the 14 fixed IDs **`2147483002`..`2147483015`** near the top of signed 32-bit `int` space (`2,147,483,647`).
-   - Managed solely by `RoutineReminderService`, which cancels only `ReminderMessageBuilder.allReminderIds()` (those 14 IDs) before rescheduling.
+2. **Daily routine reminders & one-shot snoozes** (channel `am_pm_reminders`):
+   - Weekly IDs = `2147483000 + weekday * 2 + slot`, where `weekday` is `1` (Mon) to `7` (Sun) and `slot` is `0` (Morning) or `1` (Night), occupying the 14 fixed IDs **`2147483002`..`2147483015`** near the top of signed 32-bit `int` space (`2,147,483,647`).
+   - One-shot snooze IDs = **`2147483100`** (Morning) and **`2147483101`** (Night), inside the reserved `2147483000..2147483647` band and disjoint from both product IDs and weekly IDs. Scheduling a second snooze for the same slot reuses that slot's snooze ID so it replaces the prior snooze.
+   - `RoutineReminderService` cancels only `ReminderMessageBuilder.allReminderIds()` (the 14 weekly IDs) on reschedule, and cancels a slot's snooze ID only when that slot is disabled or reminders are paused. `DailyLogNotifier` and the home screen widget cancel a slot's snooze ID when today's slot is marked complete.
 
-Because product IDs are strictly capped at `2147482999`, routine IDs start at `2147483002`, and neither feature cancels outside its own ID set, routine reschedules cannot wipe expiry alarms and deleting a product cannot cancel routine reminders.
+Because product IDs are strictly capped at `2147482999`, routine IDs occupy `2147483002..2147483015` and `2147483100..2147483101`, and neither feature cancels outside its own ID set, routine reschedules cannot wipe expiry alarms and deleting a product cannot cancel routine reminders.
 
 ## 6. Reminder Rescheduling & Triggers
 
@@ -160,6 +161,17 @@ main()
 - `product:expiry` -> tab `2` (**Shelf**).
 - **Cold start (app was killed):** `initializeNotifications()` captures `getNotificationAppLaunchDetails().notificationResponse?.payload` into `_pendingLaunchPayload`, and `NavBarNotifier.build()` consumes it on first build to open directly on the target tab.
 - **Warm start (app already running):** `_onNotificationResponse` emits on `notificationPayloadStream`; `_AmPmAppState._handleNotificationPayload` sets `navNotifier` to the target tab and calls `navigatorKey.currentState?.popUntil((route) => route.isFirst)` to dismiss any open secondary screen (such as Settings) and return to `NavBarView`.
+
+### Notification Actions (**Done** and **Snooze 15 min**)
+
+Morning and Night routine notifications (and their snoozes) attach two non-UI Android actions (`showsUserInterface: false`): **Done** (`routine_done`, `cancelNotification: false`) and **Snooze 15 min** (`routine_snooze_15`, `cancelNotification: true`). Expiry reminders attach no actions.
+
+- **Broadcast entry point:** `AndroidManifest.xml` declares `com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver` (`android:exported="false"`, kept in `proguard-rules.pro`), which dispatches taps to the top-level `@pragma('vm:entry-point')` callback `onDidReceiveBackgroundNotificationResponse` in `lib/features/reminders/data/routine_notification_action_handler.dart` without launching `MainActivity`.
+- **Live UI handoff vs. headless fallback:**
+  - When `AmPmApp` is alive in memory (foreground or background), it registers a `ReceivePort` under `IsolateNameServer` (`am_pm_notification_action_sync`). The background callback forwards the action to the live UI isolate (1.5 s ack timeout) so `DailyLogNotifier` writes to the single open Hive box, Today/History update immediately, and `widgetSyncProvider` pushes a fresh home widget snapshot right away.
+  - When the app process is dead (no registered port), the background isolate opens `am_pm_local_cache` fresh from disk, performs the action, and closes Hive in a `finally` block. Because `ActionBroadcastReceiver`'s `FlutterEngine` does not register `MainActivity`'s widget `MethodChannel`, the home screen widget refreshes on next app open or next 30-minute `RoutineWidgetProvider.onUpdate`.
+- **Done (`routine_done`):** Re-reads Hive (`products`, `routine_config`, `daily_logs`), marks the slot complete using the shared `WidgetSummaryBuilder.markSlotDone` logic, and persists before dismissing. On write failure, it logs the error and leaves the notification visible so the user knows it did not save. On success, `dismissNotificationAndPreserveWeekly` cancels the shade notification and any pending snooze for that slot, then immediately re-schedules that single weekly ID for next week (because `flutter_local_notifications`'s `cancel(id)` clears both the shade notification and the recurring `AlarmManager` entry).
+- **Snooze 15 min (`routine_snooze_15`):** `ActionBroadcastReceiver` dismisses only the shade notification (leaving all 14 weekly alarms untouched). The callback checks `shouldScheduleSnooze` (skipping if paused at `now` or `fireTime`, already done, or empty) and schedules a one-shot exact alarm at `now + 15 min` under ID `2147483100` (Morning) or `2147483101` (Night) with the same message, payload, and actions.
 
 ## 8. Home Screen Widget & Data Bridge
 

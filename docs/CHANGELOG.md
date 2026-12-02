@@ -2,9 +2,13 @@
 
 All notable changes to AM/PM are documented below, derived from the repository git history.
 
-## Unreleased
+## 1.5.0 (`1.5.0+11`) — 2026-12-02
 
-- **Release signing hygiene (`AMPM-031`, tooling only — no app code or version change):** Validated `android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`, and keystore file existence) early on release Gradle tasks in `android/app/build.gradle` without affecting debug builds, added tracked `android/key.properties.example`, updated `docs/RELEASE.md`, fixed stale reminder-pause docs (`docs/ARCHITECTURE.md`, `docs/DEVELOPMENT.md`), listed all 10 unit test files in `docs/DEVELOPMENT.md`, and removed local paths from tracked files.
+- **Notification Done & Snooze actions (`AMPM-006`):** Added **Done** (`routine_done`) and **Snooze 15 min** (`routine_snooze_15`) action buttons to Morning and Night routine reminder notifications (and their snoozes) with zero new permissions or dependencies (`83fa416`). Expiry notifications keep no action buttons, and tapping the notification body continues to open Today.
+- **Headless & live-isolate handling (`AMPM-006`):** Declared `com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver` (`android:exported="false"`, kept in `proguard-rules.pro`) and wired `onDidReceiveBackgroundNotificationResponse` so **Done** marks the slot complete using the shared `markSlotDone` logic without opening the app UI—handing off over `IsolateNameServer` when the app is alive (updating Today/History and the home screen widget immediately) or falling back to a fresh Hive open/write/close when the app is killed (`83fa416`). On write failure, the notification stays visible; on success, next week's recurring alarm is preserved while any pending snooze for that slot is cancelled.
+- **Snooze scheduling & cleanup (`AMPM-006`):** Assigned disjoint snooze notification IDs `2147483100` (Morning) and `2147483101` (Night) in the reserved band so a second snooze replaces the first without colliding with product or weekly IDs; skipped snoozing when paused or already done; cancelled pending snoozes automatically when the slot is completed in Today or the widget, or when reminders are paused/disabled (`83fa416`).
+- **Tests & version bump:** Added 16 unit tests in `test/features/reminders/domain/routine_notification_actions_test.dart` (125 total passing), verified T1–T5 on `emulator-5554`, and bumped version to `1.5.0+11` (`83fa416`).
+- **Release signing hygiene (`AMPM-031`, tooling & docs):** Validated `android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`, and keystore file existence) early on release Gradle tasks in `android/app/build.gradle` without affecting debug builds, added tracked `android/key.properties.example`, updated `docs/RELEASE.md`, fixed stale reminder-pause docs (`docs/ARCHITECTURE.md`, `docs/DEVELOPMENT.md`), listed all unit test files in `docs/DEVELOPMENT.md`, and removed local paths from tracked files.
 
 ## 1.4.1 (`1.4.1+10`) — 2026-12-02
 

@@ -1,6 +1,6 @@
 # AM/PM Data Dictionary
 
-- **Version:** `1.4.1` (`1.4.1+10`)
+- **Version:** `1.5.0` (`1.5.0+11`)
 - **Last updated:** 2026-12-02
 - **Backup schema companion:** [BACKUP_FORMAT.md](BACKUP_FORMAT.md) (`schemaVersion: 1`)
 
@@ -10,10 +10,10 @@ All app persistence is local to the Android device. Flutter state lives in one H
 
 | Key | Stored Type | In Backup? | Readers | Writers |
 |---|---|---|---|---|
-| `am_pm_products_list` | `String` (JSON array) | Yes (`data.products`) | `ProductNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint` | `ProductNotifier`, `BackupService` |
-| `am_pm_daily_logs` | `String` (JSON object) | Yes (`data.dailyLogs`) | `DailyLogNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint` | `DailyLogNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint` |
-| `am_pm_reminder_settings` | `String` (JSON object) | Yes (`data.reminderSettings` + `data.pausedDates`) | `ReminderSettingsNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint` | `ReminderSettingsNotifier`, `BackupService` |
-| `am_pm_routine_config` | `String` (JSON object) | Yes (optional `data.routineConfig`) | `RoutineConfigNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint` | `RoutineConfigNotifier`, `BackupService` |
+| `am_pm_products_list` | `String` (JSON array) | Yes (`data.products`) | `ProductNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `ProductNotifier`, `BackupService` |
+| `am_pm_daily_logs` | `String` (JSON object) | Yes (`data.dailyLogs`) | `DailyLogNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `DailyLogNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` |
+| `am_pm_reminder_settings` | `String` (JSON object) | Yes (`data.reminderSettings` + `data.pausedDates`) | `ReminderSettingsNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `ReminderSettingsNotifier`, `BackupService` |
+| `am_pm_routine_config` | `String` (JSON object) | Yes (optional `data.routineConfig`) | `RoutineConfigNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `RoutineConfigNotifier`, `BackupService` |
 | `am_pm_theme_mode` | `String` (legacy `bool` tolerated on read) | Yes (`data.themeMode`) | `ThemeModeNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint` | `ThemeModeNotifier`, `BackupService` |
 | `am_pm_hint_today_dismissed` | `bool` | No | `DailyLogView` | `DailyLogView` |
 | `am_pm_hint_shelf_dismissed` | `bool` | No | `TrackProductView` | `TrackProductView` |
@@ -107,8 +107,9 @@ AM/PM uses two disjoint notification ID ranges and never calls `cancelAllNotific
 |---|---|---|---|---|---|
 | Product expiry reminders | `am_pm_expiry_reminder_channel` | `AM/PM Expiry Reminders` | `1..2147482999` (`product.id`) | `product:expiry` | `ProductNotifier` |
 | Weekly routine reminders | `am_pm_reminders` | `Routine reminders` | `2147483002..2147483015` (`2147483000 + weekday*2 + slot`, `weekday` `1..7`, `slot` `0`=AM / `1`=PM) | `routine:morning`, `routine:night` | `RoutineReminderService` |
+| One-shot routine snoozes | `am_pm_reminders` | `Routine reminders` | `2147483100` (Morning), `2147483101` (Night) | `routine:morning`, `routine:night` | `routine_notification_action_handler` / `DailyLogNotifier` / `RoutineReminderService` |
 
-Reserved band: `2147483000..2147483647` is reserved for system/routine reminders; product IDs are strictly capped at `2147482999`.
+Reserved band: `2147483000..2147483647` is reserved for system/routine reminders and snoozes; product IDs are strictly capped at `2147482999`. Morning and Night routine notifications (and snoozes) reuse the `routine:morning` / `routine:night` payloads so `1.4.1` and `1.5.0` notifications remain compatible; notification actions use action IDs `routine_done` and `routine_snooze_15`.
 
 ## 5. Android Widget Cache (`SharedPreferences`: `am_pm_widget_prefs`)
 

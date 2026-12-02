@@ -1,6 +1,6 @@
 # AM/PM Requirements
 
-- **Version:** `1.4.1` (`1.4.1+10`)
+- **Version:** `1.5.0` (`1.5.0+11`)
 - **Last updated:** 2026-12-02
 
 ## 1. Purpose & Problem Statement
@@ -160,6 +160,10 @@
   - Acceptance: `routine:morning` and `routine:night` open tab `0` (Today); `product:expiry` opens tab `2` (Shelf).
   - Acceptance: Warm-start taps pop any pushed secondary route (such as Settings or History) back to the main navigation shell.
   - Status: `Implemented`
+- **FR-024** — Morning and Night routine reminder notifications shall provide **Done** and **Snooze 15 min** action buttons that run without opening the app UI.
+  - Acceptance: **Done** marks that slot complete for today using the shared `markSlotDone` logic (re-reading Hive before writing), dismisses the notification, cancels any pending snooze for that slot, preserves next week's recurring alarm, and leaves the notification visible if the write fails.
+  - Acceptance: **Snooze 15 min** dismisses the current notification and schedules a one-shot exact alarm 15 minutes later (ID `2147483100` morning / `2147483101` night) with the same message and actions; snoozing again replaces the pending snooze; snoozing is skipped when paused or already done; marking the slot done in the app or widget, or pausing/disabling reminders, cancels any pending snooze for that slot. Expiry notifications have no action buttons.
+  - Status: `Implemented`
 
 ## 4. Non-Functional Requirements
 
@@ -223,6 +227,7 @@ Note: Automated coverage currently consists of domain and data unit tests; widge
 | `FR-021` | `android/app/src/main/kotlin/com/example/am_pm/RoutineWidgetProvider.kt` | `test/features/widget/domain/widget_summary_test.dart` | `Implemented` |
 | `FR-022` | `lib/features/widget/data/home_widget_service.dart` | `test/features/widget/domain/widget_summary_test.dart` | `Implemented` |
 | `FR-023` | `lib/app/am_pm_app.dart` | `test/cores/utils/notification_service_test.dart` | `Implemented` |
+| `FR-024` | `lib/features/reminders/data/routine_notification_action_handler.dart` | `test/features/reminders/domain/routine_notification_actions_test.dart` | `Implemented` |
 | `NFR-001` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-002` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-003` | `lib/cores/utils/session_manager.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |

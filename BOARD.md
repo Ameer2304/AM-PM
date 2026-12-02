@@ -3,18 +3,18 @@
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
 - **Last updated:** 2026-12-02
-- **Current version:** `1.4.1` (`1.4.1+10`)
-- **Current focus:** Hardened release signing (`AMPM-031`), cleaned up stale pause docs, and removed local paths from tracked files on `1.4.1+10`; ready to pick the next item from Backlog.
+- **Current version:** `1.5.0` (`1.5.0+11`)
+- **Current focus:** Shipped `1.5.0+11` with **Done** and **Snooze 15 min** routine notification actions (`AMPM-006`) and emulator verification (T1–T5); ready to pick the next item from Backlog.
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 47 |
+| Done | 48 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 67 |
+| Backlog | 66 |
 | Future / scope change | 5 |
 | Not planned | 10 |
 
@@ -42,7 +42,6 @@ Nothing queued yet — pick the next item from **Backlog**.
 |---|---|---|
 | `AMPM-004` | Skip tonight or swap tonight's active for one day | Single-day override without editing the weekly schedule. Also: swap for one day, postpone, and reschedule the next nights automatically. |
 | `AMPM-005` | Irritation mode (pause retinol and AHA for N days, then resume) | Keep gentle steps running while strong actives rest. Also: severity choice, recovery tracking, gentle barrier days after irritation, then a gradual restart. |
-| `AMPM-006` | Reminder snooze and a "Done" button on the notification | Notification actions so routine steps can be snoozed or marked done from the shade. Also: actions Done, Snooze, Skip, Open routine. |
 | `AMPM-007` | Retinol ramp-up (start 1 night a week and raise gradually) | Schedule progression for users starting retinol. Also: raise frequency in steps, only when the user confirms. |
 | `AMPM-008` | Opened date plus period-after-opening (PAO) for automatic expiry | Compute expiry date automatically from `openedDate` + PAO months (e.g. `6M`, `12M`). Also: warning thresholds per product and a hard expiry date. |
 | `AMPM-009` | More actives with block/caution/tip levels per rule | Add azelaic acid, vitamin C, BHA, benzoyl peroxide, and tranexamic acid. |
@@ -147,8 +146,9 @@ Nothing queued yet — pick the next item from **Backlog**.
 
 ## Done
 
-### Unreleased (tooling & docs)
+### 1.5.0 (`1.5.0+11`)
 
+- `AMPM-006`: Added **Done** and **Snooze 15 min** actions to Morning and Night routine reminder notifications (reusing `routine:morning`/`routine:night` payloads, snooze IDs `2147483100`/`2147483101`, `ActionBroadcastReceiver` + `IsolateNameServer` live handoff and headless Hive fallback, automatic snooze cancellation on completion/pause/disable, 16 unit tests, emulator T1–T5 verified, and version bump to `1.5.0+11`; Skip remains gated on `AMPM-004`) (`83fa416`, 2026-12-02)
 - `AMPM-031`: Validated `android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`, and keystore existence) early on release tasks in `android/app/build.gradle`, added tracked `android/key.properties.example`, updated `docs/RELEASE.md`, fixed stale pause docs in `docs/ARCHITECTURE.md` and `docs/DEVELOPMENT.md`, and removed local paths from tracked files (2026-12-02)
 
 ### Documentation
@@ -255,12 +255,13 @@ Nothing queued yet — pick the next item from **Backlog**.
 | 2026-12-01 | Ponytail skills and `AGENTS.md` are kept on disk for local use, gitignored and untracked. Other skills are installed only when the owner asks, one at a time. | Keeps repo history free of local agent tooling while preserving the local workflow and avoiding skill bloat. |
 | 2026-12-02 | Home screen widget uses a native `AppWidgetProvider` + `MethodChannel` + `SharedPreferences` bridge instead of `home_widget` | `home_widget` 0.10.0 pulls in WorkManager/Glance, merging 3 disallowed permissions (`ACCESS_NETWORK_STATE`, `WAKE_LOCK`, `FOREGROUND_SERVICE`) and a Flutter KGP deprecation warning; the native bridge adds zero dependencies and zero permissions. |
 | 2026-12-02 | Product principles adopted: offline-first with no accounts; advanced modules optional so the core checklist stays fast; skin observations are descriptive, never medical; no guilt-based streak resets or shaming copy; shelf suggestions only point out routine gaps, never push purchases. | Keeps the expanded roadmap aligned with privacy, speed, safety, and non-commercial boundaries (recorded in [Requirements](docs/REQUIREMENTS.md)). |
+| 2026-12-02 | Routine notification **Done** and **Snooze 15 min** reuse `routine:morning`/`routine:night` payloads, assign snooze IDs `2147483100`/`2147483101`, hand off to the live UI isolate via `IsolateNameServer` (with headless Hive fallback when killed), and re-arm the single weekly ID after **Done** dismisses it. | Preserves `1.4.1` notification compatibility, avoids new permissions/dependencies, keeps notification visible if Hive write fails, and works around `flutter_local_notifications` `cancel(id)` wiping next week's recurring alarm. |
 
 ## Release status
 
-- **Current version:** `1.4.1` (`1.4.1+10`)
+- **Current version:** `1.5.0` (`1.5.0+11`)
 - **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.4.1-arm64.apk` — **install this on your arm64 phone**
+  - `dist/AM-PM-1.5.0-arm64.apk` — **install this on your arm64 phone**
   - `dist/AM-PM-1.1.2-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.1-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.0-arm64.apk` — old release (delete by hand)
@@ -271,7 +272,7 @@ Nothing queued yet — pick the next item from **Backlog**.
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.4.1-arm64.apk
+  adb install -r dist\AM-PM-1.5.0-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 
