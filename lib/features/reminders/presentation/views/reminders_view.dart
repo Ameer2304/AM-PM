@@ -20,7 +20,6 @@ class RemindersView extends ConsumerStatefulWidget {
 
 class _RemindersViewState extends ConsumerState<RemindersView> {
   bool _backupBusy = false;
-  String? _routineLimitMessage;
 
   Future<void> _pickTime({
     required BuildContext context,
@@ -278,10 +277,7 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
                 TextButton(
                   onPressed: routineConfig.isDefault
                       ? null
-                      : () {
-                          setState(() => _routineLimitMessage = null);
-                          routineConfigNotifier.resetToDefaults();
-                        },
+                      : () => routineConfigNotifier.resetToDefaults(),
                   style: TextButton.styleFrom(
                     foregroundColor: Palette.primaryColor,
                     padding: EdgeInsets.symmetric(horizontal: 8.w),
@@ -296,29 +292,10 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
             _RoutineConfigCard(
               config: routineConfig,
               plan: routinePlan,
-              limitMessage: _routineLimitMessage,
               isDark: isDark,
-              onChangeRetinol: (value) {
-                final ok = routineConfigNotifier.setRetinolNights(value);
-                setState(() {
-                  _routineLimitMessage = ok
-                      ? null
-                      : 'Retinol and AHA cannot share a night (max 7 combined).';
-                });
-              },
-              onChangeAha: (value) {
-                final ok = routineConfigNotifier.setAhaNights(value);
-                setState(() {
-                  _routineLimitMessage = ok
-                      ? null
-                      : 'Retinol and AHA cannot share a night (max 7 combined).';
-                });
-              },
-              onChangeMask: (value) {
-                if (routineConfigNotifier.setMaskNights(value)) {
-                  setState(() => _routineLimitMessage = null);
-                }
-              },
+              onChangeRetinol: routineConfigNotifier.setRetinolNights,
+              onChangeAha: routineConfigNotifier.setAhaNights,
+              onChangeMask: routineConfigNotifier.setMaskNights,
             ),
             24.h.verticalSpace,
             TextWidget(
@@ -749,7 +726,6 @@ class _PauseRemindersCard extends StatelessWidget {
 class _RoutineConfigCard extends StatelessWidget {
   final RoutineConfig config;
   final RoutinePlan plan;
-  final String? limitMessage;
   final bool isDark;
   final ValueChanged<int> onChangeRetinol;
   final ValueChanged<int> onChangeAha;
@@ -758,7 +734,6 @@ class _RoutineConfigCard extends StatelessWidget {
   const _RoutineConfigCard({
     required this.config,
     required this.plan,
-    required this.limitMessage,
     required this.isDark,
     required this.onChangeRetinol,
     required this.onChangeAha,
@@ -771,12 +746,16 @@ class _RoutineConfigCard extends StatelessWidget {
         plan.days.values.where((d) => d.pmLabel == 'Retinol night').length;
     final ahaPlanned =
         plan.days.values.where((d) => d.pmLabel == 'AHA night').length;
+    final maskPlanned =
+        plan.days.values.where((d) => d.pmLabel == 'Mask night').length;
     final strongPlanned = retinolPlanned + ahaPlanned;
-    final previewText = strongPlanned == 0
-        ? 'Plan: 0 strong nights per week'
-        : 'Plan: $strongPlanned strong '
+    final strongPart = strongPlanned == 0
+        ? '0 strong nights/week'
+        : '$strongPlanned strong '
             '${strongPlanned == 1 ? 'night' : 'nights'}/week '
             '($retinolPlanned retinol, $ahaPlanned AHA)';
+    final maskPart = '$maskPlanned mask ${maskPlanned == 1 ? 'night' : 'nights'}';
+    final previewText = 'Plan: $strongPart, $maskPart';
 
     return Container(
       width: double.infinity,
@@ -794,6 +773,7 @@ class _RoutineConfigCard extends StatelessWidget {
           _NightStepperRow(
             label: 'Retinol nights per week',
             value: config.retinolNightsPerWeek,
+            maxValue: RoutineConfig.maxRetinolNights,
             isDark: isDark,
             decrementTooltip: 'Decrease retinol nights',
             incrementTooltip: 'Increase retinol nights',
@@ -806,6 +786,7 @@ class _RoutineConfigCard extends StatelessWidget {
           _NightStepperRow(
             label: 'AHA nights per week',
             value: config.ahaNightsPerWeek,
+            maxValue: RoutineConfig.maxAhaNights,
             isDark: isDark,
             decrementTooltip: 'Decrease AHA nights',
             incrementTooltip: 'Increase AHA nights',
@@ -818,6 +799,7 @@ class _RoutineConfigCard extends StatelessWidget {
           _NightStepperRow(
             label: 'Mask nights per week',
             value: config.maskNightsPerWeek,
+            maxValue: config.maxMaskNightsAllowed,
             isDark: isDark,
             decrementTooltip: 'Decrease mask nights',
             incrementTooltip: 'Increase mask nights',
@@ -828,23 +810,12 @@ class _RoutineConfigCard extends StatelessWidget {
             previewText,
             fontSize: kfsVeryTiny,
             fontWeight: w500,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             textColor: isDark ? Colors.white70 : Palette.text1,
           ),
-          if (limitMessage != null) ...[
+          if (config.isAtMaxStrongFrequency) ...[
             8.h.verticalSpace,
-            TextWidget(
-              limitMessage!,
-              fontSize: kfsVeryTiny,
-              fontWeight: w500,
-              textColor: Palette.borderColor2,
-            ),
-          ],
-          if (config.isHighFrequency) ...[
-            8.h.verticalSpace,
-            TextWidget(
-              'Higher frequency can irritate skin. Start low and increase slowly.',
+            const TextWidget(
+              '3 nights a week is the maximum. Higher frequency can irritate skin. Increase slowly.',
               fontSize: kfsVeryTiny,
               fontWeight: w400,
               textColor: Palette.bg4,
@@ -859,6 +830,7 @@ class _RoutineConfigCard extends StatelessWidget {
 class _NightStepperRow extends StatelessWidget {
   final String label;
   final int value;
+  final int maxValue;
   final bool isDark;
   final String decrementTooltip;
   final String incrementTooltip;
@@ -867,6 +839,7 @@ class _NightStepperRow extends StatelessWidget {
   const _NightStepperRow({
     required this.label,
     required this.value,
+    required this.maxValue,
     required this.isDark,
     required this.decrementTooltip,
     required this.incrementTooltip,
@@ -912,15 +885,11 @@ class _NightStepperRow extends StatelessWidget {
           ),
         ),
         IconButton(
-          onPressed: value < RoutineConfig.maxNights
-              ? () => onChanged(value + 1)
-              : null,
+          onPressed: value < maxValue ? () => onChanged(value + 1) : null,
           tooltip: incrementTooltip,
           icon: Icon(
             Icons.add_circle_outline,
-            color: value < RoutineConfig.maxNights
-                ? Palette.primaryColor
-                : disabledColor,
+            color: value < maxValue ? Palette.primaryColor : disabledColor,
           ),
           visualDensity: VisualDensity.compact,
         ),

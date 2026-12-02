@@ -5,10 +5,10 @@ import 'package:am_pm/features/track_product/domain/models/skincare_product.dart
 /// Weekly frequency settings used by [RoutineEngine.generate].
 class RoutineConfig {
   static const int minNights = 0;
-  static const int maxNights = 7;
-  static const int maxCombinedStrongNights = 7;
-  static const int softRetinolLimit = 4;
-  static const int softAhaLimit = 3;
+  static const int daysPerWeek = 7;
+  static const int maxRetinolNights = 3;
+  static const int maxAhaNights = 3;
+  static const int maxMaskNights = daysPerWeek;
   static const RoutineConfig defaults = RoutineConfig();
 
   final int retinolNightsPerWeek;
@@ -21,18 +21,25 @@ class RoutineConfig {
     this.maskNightsPerWeek = 1,
   });
 
+  /// Maximum mask nights that can be scheduled alongside [retinolNights] and
+  /// [ahaNights] (masks run only on rest nights).
+  static int maxMaskNightsFor(int retinolNights, int ahaNights) =>
+      (daysPerWeek - retinolNights - ahaNights).clamp(minNights, maxMaskNights);
+
+  int get maxMaskNightsAllowed =>
+      maxMaskNightsFor(retinolNightsPerWeek, ahaNightsPerWeek);
+
   bool get isValid =>
       retinolNightsPerWeek >= minNights &&
-      retinolNightsPerWeek <= maxNights &&
+      retinolNightsPerWeek <= maxRetinolNights &&
       ahaNightsPerWeek >= minNights &&
-      ahaNightsPerWeek <= maxNights &&
+      ahaNightsPerWeek <= maxAhaNights &&
       maskNightsPerWeek >= minNights &&
-      maskNightsPerWeek <= maxNights &&
-      retinolNightsPerWeek + ahaNightsPerWeek <= maxCombinedStrongNights;
+      maskNightsPerWeek <= maxMaskNightsAllowed;
 
-  bool get isHighFrequency =>
-      retinolNightsPerWeek > softRetinolLimit ||
-      ahaNightsPerWeek > softAhaLimit;
+  bool get isAtMaxStrongFrequency =>
+      retinolNightsPerWeek >= maxRetinolNights ||
+      ahaNightsPerWeek >= maxAhaNights;
 
   bool get isDefault => this == defaults;
 
@@ -48,24 +55,33 @@ class RoutineConfig {
     );
   }
 
-  /// Returns an updated config or `null` if [value] is out of range or would
-  /// exceed 7 combined retinol + AHA nights.
+  /// Returns an updated config (clamping mask nights to the remaining rest
+  /// nights), or `null` if [value] is outside `0..maxRetinolNights`.
   RoutineConfig? withRetinolNights(int value) {
-    final next = copyWith(retinolNightsPerWeek: value);
-    return next.isValid ? next : null;
+    if (value < minNights || value > maxRetinolNights) return null;
+    final maxMask = maxMaskNightsFor(value, ahaNightsPerWeek);
+    return copyWith(
+      retinolNightsPerWeek: value,
+      maskNightsPerWeek: maskNightsPerWeek.clamp(minNights, maxMask),
+    );
   }
 
-  /// Returns an updated config or `null` if [value] is out of range or would
-  /// exceed 7 combined retinol + AHA nights.
+  /// Returns an updated config (clamping mask nights to the remaining rest
+  /// nights), or `null` if [value] is outside `0..maxAhaNights`.
   RoutineConfig? withAhaNights(int value) {
-    final next = copyWith(ahaNightsPerWeek: value);
-    return next.isValid ? next : null;
+    if (value < minNights || value > maxAhaNights) return null;
+    final maxMask = maxMaskNightsFor(retinolNightsPerWeek, value);
+    return copyWith(
+      ahaNightsPerWeek: value,
+      maskNightsPerWeek: maskNightsPerWeek.clamp(minNights, maxMask),
+    );
   }
 
-  /// Returns an updated config or `null` if [value] is outside `0..7`.
+  /// Returns an updated config or `null` if [value] is outside
+  /// `0..maxMaskNightsAllowed`.
   RoutineConfig? withMaskNights(int value) {
-    final next = copyWith(maskNightsPerWeek: value);
-    return next.isValid ? next : null;
+    if (value < minNights || value > maxMaskNightsAllowed) return null;
+    return copyWith(maskNightsPerWeek: value);
   }
 
   Map<String, dynamic> toJson() => {
@@ -75,7 +91,7 @@ class RoutineConfig {
       };
 
   /// Strictly parses and validates a JSON object, returning `null` if any
-  /// field is missing, non-int, out of `0..7`, or breaks `retinol + AHA <= 7`.
+  /// field is missing, non-int, or outside the engine limits.
   static RoutineConfig? tryFromJson(dynamic raw) {
     if (raw is! Map) return null;
     final retinol = raw['retinolNights'];
@@ -90,12 +106,34 @@ class RoutineConfig {
     return config.isValid ? config : null;
   }
 
-  /// Decodes a persisted JSON string, falling back to [defaults] on missing,
-  /// malformed, or invalid values without throwing.
+  /// Decodes a persisted Hive JSON string. Clamps stored 1.3.0 values that
+  /// exceed the current limits (within `0..7`) instead of resetting to
+  /// defaults; falls back to [defaults] on missing or corrupt data.
   static RoutineConfig fromStorageJsonString(String? raw) {
     if (raw == null || raw.trim().isEmpty) return defaults;
     try {
-      return tryFromJson(jsonDecode(raw)) ?? defaults;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return defaults;
+      final retinol = decoded['retinolNights'];
+      final aha = decoded['ahaNights'];
+      final mask = decoded['maskNights'];
+      if (retinol is! int || aha is! int || mask is! int) return defaults;
+      if (retinol < minNights ||
+          retinol > daysPerWeek ||
+          aha < minNights ||
+          aha > daysPerWeek ||
+          mask < minNights ||
+          mask > daysPerWeek) {
+        return defaults;
+      }
+      final clampedRetinol = retinol.clamp(minNights, maxRetinolNights);
+      final clampedAha = aha.clamp(minNights, maxAhaNights);
+      final maxMask = maxMaskNightsFor(clampedRetinol, clampedAha);
+      return RoutineConfig(
+        retinolNightsPerWeek: clampedRetinol,
+        ahaNightsPerWeek: clampedAha,
+        maskNightsPerWeek: mask.clamp(minNights, maxMask),
+      );
     } catch (_) {
       return defaults;
     }

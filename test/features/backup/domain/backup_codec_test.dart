@@ -469,10 +469,11 @@ void main() {
         {'retinolNights': 2, 'ahaNights': 1},
         {'retinolNights': '2', 'ahaNights': 1, 'maskNights': 1},
         {'retinolNights': -1, 'ahaNights': 1, 'maskNights': 1},
-        {'retinolNights': 8, 'ahaNights': 0, 'maskNights': 1},
-        {'retinolNights': 6, 'ahaNights': 2, 'maskNights': 1},
-        {'retinolNights': 4, 'ahaNights': 4, 'maskNights': 0},
-        {'retinolNights': 2, 'ahaNights': 1, 'maskNights': 8},
+        {'retinolNights': 4, 'ahaNights': 0, 'maskNights': 0},
+        {'retinolNights': 0, 'ahaNights': 4, 'maskNights': 0},
+        {'retinolNights': 3, 'ahaNights': 3, 'maskNights': 2},
+        {'retinolNights': 3, 'ahaNights': 2, 'maskNights': 3},
+        {'retinolNights': 0, 'ahaNights': 0, 'maskNights': 8},
         {'retinolNights': 2, 'ahaNights': 1, 'maskNights': -1},
       ];
 

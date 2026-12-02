@@ -197,10 +197,17 @@ class RoutineEngine {
 
     // Rule 5: Spread strong-active nights evenly across weekdays 1 (Mon) .. 7 (Sun).
     final retinolNights = retinolProducts.isNotEmpty
-        ? config.retinolNightsPerWeek.clamp(0, 3)
+        ? config.retinolNightsPerWeek.clamp(
+            RoutineConfig.minNights,
+            RoutineConfig.maxRetinolNights,
+          )
         : 0;
-    final ahaNights =
-        ahaProducts.isNotEmpty ? config.ahaNightsPerWeek.clamp(0, 3) : 0;
+    final ahaNights = ahaProducts.isNotEmpty
+        ? config.ahaNightsPerWeek.clamp(
+            RoutineConfig.minNights,
+            RoutineConfig.maxAhaNights,
+          )
+        : 0;
     final totalStrongNights = retinolNights + ahaNights;
 
     final strongNightActives = <int, ActiveIngredient>{};

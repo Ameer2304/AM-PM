@@ -672,7 +672,7 @@ void main() {
     });
 
     test(
-      'exhaustive config regression: retinol 0-7, AHA 0-(7-retinol), mask 0-7 never clash and honor engine clamps',
+      'exhaustive config regression: retinol 0..3, AHA 0..3, mask 0..(7-retinol-AHA) never clash and match exact counts',
       () {
         final shelf = [
           _product(id: 1, name: 'Cleanser', type: ProductType.cleanser),
@@ -706,27 +706,30 @@ void main() {
         ];
 
         var checked = 0;
-        for (var retinol = 0; retinol <= 7; retinol++) {
-          for (var aha = 0; aha <= 7 - retinol; aha++) {
-            for (var mask = 0; mask <= 7; mask++) {
+        for (var retinol = RoutineConfig.minNights;
+            retinol <= RoutineConfig.maxRetinolNights;
+            retinol++) {
+          for (var aha = RoutineConfig.minNights;
+              aha <= RoutineConfig.maxAhaNights;
+              aha++) {
+            final maxMask = RoutineConfig.maxMaskNightsFor(retinol, aha);
+            for (var mask = RoutineConfig.minNights;
+                mask <= maxMask;
+                mask++) {
+              final config = RoutineConfig(
+                retinolNightsPerWeek: retinol,
+                ahaNightsPerWeek: aha,
+                maskNightsPerWeek: mask,
+              );
+              expect(config.isValid, isTrue);
+
               final plan = RoutineEngine.generate(
                 shelf,
                 today: fixedToday,
-                config: RoutineConfig(
-                  retinolNightsPerWeek: retinol,
-                  ahaNightsPerWeek: aha,
-                  maskNightsPerWeek: mask,
-                ),
+                config: config,
               );
 
-              // Existing engine limits: retinol & AHA each clamp to 0..3 (max 6
-              // strong nights/week); masks clamp to available rest nights.
-              final expectedRetinol = retinol.clamp(0, 3);
-              final expectedAha = aha.clamp(0, 3);
-              final expectedRestSlots = 7 - expectedRetinol - expectedAha;
-              final expectedMask = mask.clamp(0, expectedRestSlots);
-              final expectedRest = expectedRestSlots - expectedMask;
-
+              final expectedRest = RoutineConfig.daysPerWeek - retinol - aha - mask;
               var actualRetinol = 0;
               var actualAha = 0;
               var actualMask = 0;
@@ -775,20 +778,18 @@ void main() {
                 }
               }
 
-              expect(actualRetinol, expectedRetinol,
+              expect(actualRetinol, retinol,
                   reason: 'r=$retinol, a=$aha, m=$mask');
-              expect(actualAha, expectedAha,
-                  reason: 'r=$retinol, a=$aha, m=$mask');
-              expect(actualMask, expectedMask,
-                  reason: 'r=$retinol, a=$aha, m=$mask');
+              expect(actualAha, aha, reason: 'r=$retinol, a=$aha, m=$mask');
+              expect(actualMask, mask, reason: 'r=$retinol, a=$aha, m=$mask');
               expect(actualRest, expectedRest,
                   reason: 'r=$retinol, a=$aha, m=$mask');
               checked++;
             }
           }
         }
-        // 36 (retinol, aha) pairs with r+a <= 7 * 8 mask values = 288 configs.
-        expect(checked, 288);
+        // All valid (retinol, aha, mask) triples: sum_{r=0..3, a=0..3} (8 - r - a) = 80.
+        expect(checked, 80);
       },
     );
   });
