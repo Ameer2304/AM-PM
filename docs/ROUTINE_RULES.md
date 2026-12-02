@@ -6,17 +6,17 @@
 
 ## Configuration Knobs & Limits (`RoutineConfig`)
 
-Users can adjust weekly counts in **Settings -> Routine** (persisted under `am_pm_routine_config`, with a **Reset to defaults** action). The Settings steppers and `RoutineEngine` enforce the following rules and limits:
+Users can adjust weekly counts in **Settings -> Routine** (persisted under `am_pm_routine_config`, with a **Reset to defaults** action). Settings, `RoutineConfig` validation, `BackupCodec`, and `RoutineEngine` all share the same limits defined on `RoutineConfig`:
 
-| Parameter | Default | Settings Range | Effective Engine Limit | Meaning |
+| Parameter | Default | Allowed Range | Effective Engine Behavior | Meaning |
 |---|---|---|---|---|
-| `retinolNightsPerWeek` (`retinolNights`) | `2` | `0..7` | `0..3` (or `0` if no retinol products) | Number of PM routines per week assigned to a retinol product. |
-| `ahaNightsPerWeek` (`ahaNights`) | `1` | `0..7` | `0..3` (or `0` if no AHA products) | Number of PM routines per week assigned to an AHA product. |
-| `maskNightsPerWeek` (`maskNights`) | `1` | `0..7` | `0..restWeekdays.length` (or `0` if no mask products) | Number of non-strong-active nights assigned to masks. |
+| `retinolNightsPerWeek` (`retinolNights`) | `2` | `0..3` | `0..3` (or `0` if no retinol products) | Number of PM routines per week assigned to a retinol product. |
+| `ahaNightsPerWeek` (`ahaNights`) | `1` | `0..3` | `0..3` (or `0` if no AHA products) | Number of PM routines per week assigned to an AHA product. |
+| `maskNightsPerWeek` (`maskNights`) | `1` | `0..(7 - retinol - AHA)` | `0..restWeekdays.length` (or `0` if no mask products) | Number of non-strong-active nights assigned to masks. |
 
-- **Combined strong-night limit (blocked in Settings & Backup):** Because Retinol and AHA never share a night, `retinolNights + ahaNights <= 7`. Increments that would exceed 7 are blocked with an inline message.
-- **Soft irritation note (non-blocking):** Settings shows a soft note when `retinolNights > 4` or `ahaNights > 3`: *"Higher frequency can irritate skin. Start low and increase slowly."*
-- **Existing `RoutineEngine` clamp:** `RoutineEngine.generate` currently clamps both `retinolNightsPerWeek` and `ahaNightsPerWeek` to `0..3` (at most 6 strong nights per week total) and clamps `maskNightsPerWeek` to the remaining rest nights (`7 - actualRetinolNights - actualAhaNights`). The one-line live preview in Settings reads directly from the generated `RoutinePlan`, so it always reflects the actual scheduled nights.
+- **Dynamic mask ceiling:** Masks only schedule on rest nights (`7 - retinolNights - ahaNights`). Raising retinol or AHA automatically shrinks the Mask stepper ceiling and clamps the stored mask value down if needed.
+- **Soft irritation note (non-blocking):** When retinol or AHA is set to `3`, Settings shows: *"3 nights a week is the maximum. Higher frequency can irritate skin. Increase slowly."*
+- **Live preview:** The preview line in Settings reads directly from the generated `RoutinePlan` (`routinePlanProvider`), showing scheduled strong nights (retinol + AHA) and mask nights.
 
 ## Rules Applied by `RoutineEngine`
 

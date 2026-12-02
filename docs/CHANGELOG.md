@@ -2,6 +2,12 @@
 
 All notable changes to AM/PM are documented below, derived from the repository git history.
 
+## 1.3.1 (`1.3.1+8`) — 2026-12-02
+
+- Aligned Settings **Routine** steppers, `RoutineConfig` validation, and `BackupCodec` with `RoutineEngine`'s existing limits from one shared source on `RoutineConfig`: retinol `0..3`, AHA `0..3`, and mask `0..(7 - retinol - AHA)` (`5a0dbf3`).
+- Automatically clamped stored mask nights down when raising retinol or AHA shrinks available rest nights, removed the now-unreachable combined-7 block message, and replaced the high-frequency note with *"3 nights a week is the maximum. Higher frequency can irritate skin. Increase slowly."* when retinol or AHA is `3` (`5a0dbf3`).
+- Clamped stored `1.3.0` Hive configs that exceed the new limits on load (without resetting to defaults), updated the Settings live preview to include scheduled mask nights from `routinePlanProvider`, updated unit and 80-combo engine regression tests, and bumped version to `1.3.1+8` (`5a0dbf3`).
+
 ## 1.3.0 (`1.3.0+7`) — 2026-12-02
 
 - Added a **Routine** section in Settings with steppers for Retinol, AHA, and Mask nights per week (`0..7`, defaults `2 / 1 / 1`), a **Reset to defaults** action, blocking validation for `retinol + AHA <= 7` with an inline message, a soft irritation note when retinol `> 4` or AHA `> 3`, and a one-line live preview taken directly from `RoutineEngine` (`289b841`).

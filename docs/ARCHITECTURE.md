@@ -38,7 +38,7 @@ All state is managed with `flutter_riverpod` (`^2.6.1`). The dependency graph is
 | `themeModeProvider` | `StateNotifierProvider<ThemeModeNotifier, ThemeMode>` | watches `sessionManagerProvider` | Holds and persists `ThemeMode` (`system`, `light`, `dark`). |
 | `navNotifier` | `NotifierProvider<NavBarNotifier, int>` | reads `Setup.notificationService` on build | Active bottom-nav tab index (`0` Today, `1` Routine, `2` Shelf). |
 | `skinCareProductProvider` | `StateNotifierProvider<ProductNotifier, List<SkinCareProduct>>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Product shelf CRUD, Hive persistence, and expiry notification scheduling. |
-| `routineConfigProvider` | `StateNotifierProvider<RoutineConfigNotifier, RoutineConfig>` | reads `sessionManagerProvider` | Persists weekly retinol, AHA, and mask night counts (`am_pm_routine_config`) with `0..7` and `retinol + AHA <= 7` validation. |
+| `routineConfigProvider` | `StateNotifierProvider<RoutineConfigNotifier, RoutineConfig>` | reads `sessionManagerProvider` | Persists weekly retinol (`0..3`), AHA (`0..3`), and mask (`0..(7 - retinol - AHA)`) night counts (`am_pm_routine_config`). |
 | `routinePlanProvider` | `Provider<RoutinePlan>` | watches `skinCareProductProvider`, `routineConfigProvider` | Recomputes the 7-day `RoutinePlan` via `RoutineEngine.generate` whenever the shelf or routine config changes (and when invalidated at midnight). |
 | `dailyLogProvider` | `StateNotifierProvider<DailyLogNotifier, Map<String, DailyLogRecord>>` | reads `sessionManagerProvider` | Stores daily checked product IDs and completion flags keyed by `"yyyy-MM-dd"`. |
 | `routineReminderServiceProvider` | `Provider<RoutineReminderService>` | reads `notificationServiceProvider` | Serializes canceling and scheduling the 14 weekday routine alarms. |
@@ -66,7 +66,7 @@ All persisted data lives in a single Hive box named **`am_pm_local_cache`** (ope
 | `am_pm_products_list` | `String` (JSON array) | `ProductNotifier` | `[{"id": 123456, "name": "Gentle Cleanser", "type": "cleanser", "useTime": "both", "actives": ["niacinamide"], "openedDate": 1764288000000, "expiryDate": 1795824000000, "expiryReminder": "1 week before"}]` (`openedDate`, `expiryDate`, `expiryReminder` omitted when null) |
 | `am_pm_daily_logs` | `String` (JSON object) | `DailyLogNotifier` | `{"2026-11-28": {"am": [1, 4, 5, 6], "pm": [1, 3, 4, 5], "done": true}}` |
 | `am_pm_reminder_settings` | `String` (JSON object) | `ReminderSettingsNotifier` | `{"morningEnabled": true, "morningTime": {"hour": 7, "minute": 30}, "nightEnabled": true, "nightTime": {"hour": 21, "minute": 30}, "pausedUntil": "2026-11-29", "pausedDates": ["2026-11-28"]}` (`pausedUntil` and `pausedDates` omitted when empty/null) |
-| `am_pm_routine_config` | `String` (JSON object) | `RoutineConfigNotifier` | `{"retinolNights": 2, "ahaNights": 1, "maskNights": 1}` (corrupt/missing falls back to defaults without overwriting until changed) |
+| `am_pm_routine_config` | `String` (JSON object) | `RoutineConfigNotifier` | `{"retinolNights": 2, "ahaNights": 1, "maskNights": 1}` (stored `1.3.0` values above engine limits are clamped on load; corrupt/missing falls back to defaults without overwriting until changed) |
 | `am_pm_theme_mode` | `String` | `ThemeModeNotifier` | `"system"`, `"light"`, or `"dark"` (legacy `bool` values are also tolerated on read) |
 | `am_pm_hint_today_dismissed` | `bool` | `DailyLogView` | `true` once the Today first-run tip card has been dismissed |
 | `am_pm_hint_shelf_dismissed` | `bool` | `TrackProductView` | `true` once the Shelf first-run tip card has been dismissed |
@@ -95,8 +95,8 @@ All persisted data lives in a single Hive box named **`am_pm_local_cache`** (ope
 - `pausedDates` (`Set<String>`): `"yyyy-MM-dd"` keys covered by pauses; passed as `skippedDates` to `StreakCalculator.current` so paused days neither increment nor break a streak.
 
 ### `RoutineConfig` (`lib/features/routine/domain/routine_models.dart`)
-- `retinolNightsPerWeek` (`int`, default `2`, range `0..7`), `ahaNightsPerWeek` (`int`, default `1`, range `0..7`), `maskNightsPerWeek` (`int`, default `1`, range `0..7`).
-- Invariant: `retinolNightsPerWeek + ahaNightsPerWeek <= 7` (enforced on stepper changes and backup decode). Serialized with keys `retinolNights`, `ahaNights`, `maskNights`.
+- Single source of truth for frequency limits shared by Settings UI, `RoutineEngine`, and `BackupCodec`: `retinolNightsPerWeek` (`0..3`, default `2`), `ahaNightsPerWeek` (`0..3`, default `1`), and `maskNightsPerWeek` (`0..(7 - retinol - AHA)`, default `1`).
+- Raising retinol or AHA clamps `maskNightsPerWeek` down to the remaining rest nights. Serialized with keys `retinolNights`, `ahaNights`, `maskNights`.
 
 ## 5. Notification ID Scheme & Collision Safety
 

@@ -10,8 +10,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 {
   "app": "am_pm",
   "schemaVersion": 1,
-  "exportedAt": "2026-12-02T14:30:00.000",
-  "appVersion": "1.3.0+7",
+  "exportedAt": "2026-12-02T14:40:00.000",
+  "appVersion": "1.3.1+8",
   "data": {
     "products": [
       {
@@ -57,7 +57,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 | `app` | `String` | Yes | Must be `"am_pm"`. |
 | `schemaVersion` | `int` | Yes | Format version. Supported value: `1`. |
 | `exportedAt` | `String` | Yes | ISO-8601 timestamp when the backup was generated. |
-| `appVersion` | `String` | Yes | Constant (`backupAppVersion`) in `backup_codec.dart`, updated at each release (not read from `pubspec.yaml`; e.g. `"1.3.0+7"`). |
+| `appVersion` | `String` | Yes | Constant (`backupAppVersion`) in `backup_codec.dart`, updated at each release (not read from `pubspec.yaml`; e.g. `"1.3.1+8"`). |
 | `data` | `Object` | Yes | Container for persisted data sections (`products`, `dailyLogs`, `reminderSettings`, `pausedDates`, `themeMode`, and optional `routineConfig`). |
 
 ### `data` Sections
@@ -82,11 +82,10 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 4. **`pausedDates`** (`Array<String>`): Sorted list of `"yyyy-MM-dd"` dates covered by reminder pauses so streaks remain protected.
 5. **`themeMode`** (`String`): One of `"system"`, `"light"`, or `"dark"`.
 6. **`routineConfig`** (`Object`, optional — added in `1.3.0`, still `schemaVersion: 1`):
-   - `retinolNights` (`int`, required when section present): `0..7`.
-   - `ahaNights` (`int`, required when section present): `0..7`.
-   - `maskNights` (`int`, required when section present): `0..7`.
-   - Combined rule: `retinolNights + ahaNights <= 7`.
-   - Backwards compatibility: older `schemaVersion: 1` backups without `routineConfig` import cleanly and set routine frequency to defaults (`2`, `1`, `1`). If `routineConfig` is present but invalid (wrong type, missing field, out of `0..7`, or `retinolNights + ahaNights > 7`), the entire import is rejected with `invalidSection`.
+   - `retinolNights` (`int`, required when section present): `0..3` (`RoutineConfig.maxRetinolNights`).
+   - `ahaNights` (`int`, required when section present): `0..3` (`RoutineConfig.maxAhaNights`).
+   - `maskNights` (`int`, required when section present): `0..7` and at most `7 - retinolNights - ahaNights` (`RoutineConfig.maxMaskNightsFor`).
+   - Backwards compatibility: older `schemaVersion: 1` backups without `routineConfig` import cleanly and set routine frequency to defaults (`2`, `1`, `1`). If `routineConfig` is present but invalid (wrong type, missing field, retinol/AHA outside `0..3`, or `maskNights > 7 - retinolNights - ahaNights`), the entire import is rejected with `invalidSection`.
 
 ### Excluded Data
 
@@ -106,7 +105,7 @@ UI-only flags, local metadata, and widget cache preferences are intentionally ex
 | `wrongApp` | Valid JSON object, but `"app"` is missing or not `"am_pm"` (e.g. a JSON file from another app). | `This file is not an AM/PM backup` |
 | `unsupportedSchemaVersion` | `"schemaVersion"` is missing, not an integer, or `< 1`. | `The file is damaged` |
 | `newerSchemaVersion` | `"schemaVersion"` is an integer `> 1` (e.g. `2`). | `This backup was made by a newer version` |
-| `invalidSection` | Invalid `exportedAt`/`appVersion`, missing `data`, missing or wrongly typed `products`/`dailyLogs`/`reminderSettings`/`pausedDates`/`themeMode`, invalid calendar date keys (e.g. `2026-02-30`), out-of-range reminder times, or invalid `routineConfig` (`0..7` / `retinolNights + ahaNights <= 7`). | `The file is damaged` |
+| `invalidSection` | Invalid `exportedAt`/`appVersion`, missing `data`, missing or wrongly typed `products`/`dailyLogs`/`reminderSettings`/`pausedDates`/`themeMode`, invalid calendar date keys (e.g. `2026-02-30`), out-of-range reminder times, or invalid `routineConfig` (`retinolNights`/`ahaNights` outside `0..3` or `maskNights` outside `0..(7 - retinolNights - ahaNights)`). | `The file is damaged` |
 | `invalidProduct` | Any product entry is not an object, has a non-int `id`, empty `name`, unknown enum value (`type`, `useTime`, `actives`, `expiryReminder`), or non-int date timestamp. | `The file is damaged` |
 
 ## 3. Restore Ordering

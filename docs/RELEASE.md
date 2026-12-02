@@ -1,6 +1,6 @@
 # AM/PM Release Build Guide
 
-Current version in `pubspec.yaml`: **`1.3.0+7`** (personal Android sideload, no Play Store).
+Current version in `pubspec.yaml`: **`1.3.1+8`** (personal Android sideload, no Play Store).
 
 ## Keystore Location
 
@@ -48,13 +48,13 @@ Copy the arm64 APK to `dist/` (git-ignored). The `x86_64` build is for emulator 
 
 ```powershell
 New-Item -ItemType Directory -Force -Path dist | Out-Null
-Copy-Item build\app\outputs\flutter-apk\app-arm64-v8a-release.apk dist\AM-PM-1.3.0-arm64.apk
+Copy-Item build\app\outputs\flutter-apk\app-arm64-v8a-release.apk dist\AM-PM-1.3.1-arm64.apk
 ```
 
 ## Verify Signature
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.1.0\apksigner.bat" verify --print-certs dist\AM-PM-1.3.0-arm64.apk
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.1.0\apksigner.bat" verify --print-certs dist\AM-PM-1.3.1-arm64.apk
 ```
 
 Confirm the SHA-256 certificate digest matches `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`.
@@ -65,7 +65,7 @@ Install or upgrade over an existing release build signed with the same key (pres
 
 ```powershell
 # Arm64 phone
-adb install -r dist\AM-PM-1.3.0-arm64.apk
+adb install -r dist\AM-PM-1.3.1-arm64.apk
 
 # x86_64 emulator (straight from build output; not kept in dist/ unless needed)
 adb install -r build\app\outputs\flutter-apk\app-x86_64-release.apk
@@ -75,5 +75,5 @@ If switching from a debug build to a release build (different signing key), unin
 
 ```powershell
 adb uninstall com.example.am_pm
-adb install dist\AM-PM-1.3.0-arm64.apk
+adb install dist\AM-PM-1.3.1-arm64.apk
 ```
