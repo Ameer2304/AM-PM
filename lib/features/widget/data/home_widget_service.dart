@@ -171,6 +171,33 @@ class HomeWidgetService {
     });
     return _pendingPush;
   }
+
+  /// Opens Android's system settings screen for [channelId], falling back to
+  /// app notification settings. Returns `false` if neither screen could open.
+  Future<bool> openNotificationChannelSettings({
+    required String channelId,
+    required String channelName,
+    required String channelDescription,
+  }) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      final opened = await _channel.invokeMethod<bool>(
+        'openNotificationChannelSettings',
+        {
+          'channelId': channelId,
+          'channelName': channelName,
+          'channelDescription': channelDescription,
+        },
+      );
+      return opened == true;
+    } catch (e) {
+      AppLogger.logWarning(
+        'Error opening notification channel settings: $e',
+        tag: 'HomeWidgetService',
+      );
+      return false;
+    }
+  }
 }
 
 /// Top-level background entry point executed by Android's

@@ -4,6 +4,7 @@ import 'package:am_pm/features/track_product/domain/models/skincare_product.dart
 import 'package:am_pm/features/track_product/track_product.dart';
 
 import '../../../domain/entities/expiry_reminder.dart';
+import '../../../domain/pao_date.dart';
 
 const String _noReminderOption = 'No reminder';
 
@@ -58,6 +59,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   DateTime? _openedDate;
   DateTime? _expiryDate;
   ExpiryReminder? _expiryReminder;
+  int? _selectedPaoMonths;
 
   String? _productNameError;
   bool _isSaving = false;
@@ -102,6 +104,9 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
       final notifier = ref.read(skinCareProductProvider.notifier);
       final trimmedName = _controller.text.trim();
       final reminder = _expiryDate != null ? _expiryReminder : null;
+      if (reminder != null && !isReminderValid(reminder, _expiryDate)) {
+        return;
+      }
 
       bool notificationsAllowed = true;
       if (reminder != null) {
@@ -351,14 +356,84 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                     onDateSelected: (date) {
                       setState(() {
                         _openedDate = date;
+                        _selectedPaoMonths = null;
                       });
                     },
                     onClear: () {
                       setState(() {
                         _openedDate = null;
+                        _selectedPaoMonths = null;
                       });
                     },
                   ).padding(bottom: 14.h),
+                  TextWidget(
+                    "Period after opening (PAO)",
+                    fontWeight: w500,
+                    fontSize: kfsTiny,
+                  ).padding(bottom: 6.h),
+                  Wrap(
+                    spacing: 8.w,
+                    runSpacing: 6.h,
+                    children: paoMonthChoices.map((months) {
+                      final isEnabled = _openedDate != null;
+                      final isSelected =
+                          isEnabled && _selectedPaoMonths == months;
+                      return ChoiceChip(
+                        label: TextWidget(
+                          '${months}M',
+                          fontSize: kfsVeryTiny,
+                          fontWeight: isSelected ? w600 : w400,
+                          textColor: !isEnabled
+                              ? (isDark
+                                  ? Colors.white38
+                                  : Palette.text1.withValues(alpha: 0.6))
+                              : isSelected
+                                  ? Palette.primaryColor
+                                  : (isDark ? Colors.white : Palette.text2),
+                        ),
+                        selected: isSelected,
+                        showCheckmark: false,
+                        backgroundColor: chipBg,
+                        disabledColor: chipBg.withValues(alpha: 0.5),
+                        selectedColor: selectedBg,
+                        side: BorderSide(
+                          color: isSelected
+                              ? Palette.primaryColor
+                              : Colors.transparent,
+                        ),
+                        onSelected: !isEnabled
+                            ? null
+                            : (_) {
+                                if (_selectedPaoMonths == months) {
+                                  setState(() {
+                                    _selectedPaoMonths = null;
+                                  });
+                                  return;
+                                }
+                                final nextExpiry =
+                                    addMonthsClamped(_openedDate!, months);
+                                setState(() {
+                                  _selectedPaoMonths = months;
+                                  _expiryDate = nextExpiry;
+                                  if (_expiryReminder != null &&
+                                      !isReminderValid(
+                                        _expiryReminder,
+                                        nextExpiry,
+                                      )) {
+                                    _expiryReminder = null;
+                                  }
+                                });
+                              },
+                      );
+                    }).toList(),
+                  ).padding(bottom: _openedDate == null ? 6.h : 14.h),
+                  if (_openedDate == null)
+                    const TextWidget(
+                      'Set the opened date first',
+                      fontSize: kfsVeryTiny,
+                      fontWeight: w400,
+                      textColor: Palette.text1,
+                    ).padding(bottom: 14.h),
                   TextWidget(
                     "Expiry date (optional)",
                     fontWeight: w500,
@@ -371,12 +446,9 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                     onDateSelected: (date) {
                       setState(() {
                         _expiryDate = date;
+                        _selectedPaoMonths = null;
                         if (_expiryReminder != null &&
-                            !isReminderValid(
-                              _expiryReminder,
-                              date,
-                              showToast: false,
-                            )) {
+                            !isReminderValid(_expiryReminder, date)) {
                           _expiryReminder = null;
                         }
                       });
@@ -384,10 +456,18 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                     onClear: () {
                       setState(() {
                         _expiryDate = null;
+                        _selectedPaoMonths = null;
                         _expiryReminder = null;
                       });
                     },
-                  ).padding(bottom: 14.h),
+                  ).padding(bottom: _selectedPaoMonths != null ? 6.h : 14.h),
+                  if (_selectedPaoMonths != null)
+                    TextWidget(
+                      'Expiry set from opened date + ${_selectedPaoMonths}M. You can change it.',
+                      fontSize: kfsVeryTiny,
+                      fontWeight: w400,
+                      textColor: Palette.text1,
+                    ).padding(bottom: 14.h),
                   if (_expiryDate != null) ...[
                     TextWidget(
                       "Expiry reminder (optional)",

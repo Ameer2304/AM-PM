@@ -7,8 +7,10 @@ import 'package:am_pm/features/daily_log/presentation/daily_log_view.dart';
 import 'package:am_pm/features/daily_log/presentation/history_view.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/reminders/presentation/views/reminders_view.dart';
+import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
+import 'package:am_pm/features/track_product/presentation/ui/components/add_product_bm.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -45,6 +47,7 @@ class _FakeNotificationService extends LocalNotificationService {
 
 Widget _wrapAtScale2(Widget child, _FakeKeyValueStore store) {
   return ProviderScope(
+    key: UniqueKey(),
     overrides: [
       sessionManagerProvider.overrideWithValue(SessionManager(store: store)),
       notificationServiceProvider
@@ -58,7 +61,11 @@ Widget _wrapAtScale2(Widget child, _FakeKeyValueStore store) {
         final mq = MediaQuery.of(context);
         return MediaQuery(
           data: mq.copyWith(textScaler: const TextScaler.linear(2.0)),
-          child: widget!,
+          child: Overlay(
+            initialEntries: [
+              OverlayEntry(builder: (_) => widget!),
+            ],
+          ),
         );
       },
     ),
@@ -155,7 +162,9 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Reminders'), findsOneWidget);
+    expect(find.text('Notification sound and vibration'), findsOneWidget);
     expect(find.text('Backup'), findsOneWidget);
+    expect(find.text('Export history as CSV'), findsOneWidget);
 
     final irritationRow = find.text('Skin feels irritated');
     await tester.ensureVisible(irritationRow);
@@ -163,5 +172,119 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('How strong is the irritation?'), findsOneWidget);
+  });
+
+  testWidgets(
+      'AddProductBottomSheet disables PAO chips without opened date at textScale 2.0',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _wrapAtScale2(
+        const Scaffold(body: AddProductBottomSheet()),
+        _populatedStore(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Set the opened date first'), findsOneWidget);
+    for (final label in ['3M', '6M', '12M', '18M', '24M', '36M']) {
+      expect(find.text(label), findsOneWidget);
+      final chip = tester.widget<ChoiceChip>(
+        find.ancestor(of: find.text(label), matching: find.byType(ChoiceChip)),
+      );
+      expect(chip.onSelected, isNull);
+    }
+  });
+
+  testWidgets(
+      'AddProductBottomSheet PAO chips wrap, set expiry, and toggle helper at textScale 2.0',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final leapProduct = SkinCareProduct(
+      id: 10,
+      name: 'Test Serum',
+      openedDate: DateTime(2028, 1, 31),
+    );
+    await tester.pumpWidget(
+      _wrapAtScale2(
+        Scaffold(body: AddProductBottomSheet(product: leapProduct)),
+        _populatedStore(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Set the opened date first'), findsNothing);
+
+    final chip12m = find.text('12M');
+    await tester.ensureVisible(chip12m);
+    await tester.tap(chip12m);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Jan 31, 2029'), findsOneWidget);
+    expect(
+      find.text('Expiry set from opened date + 12M. You can change it.'),
+      findsOneWidget,
+    );
+
+    // Tapping the selected chip again clears only the helper text and keeps the date.
+    await tester.tap(chip12m);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Jan 31, 2029'), findsOneWidget);
+    expect(
+      find.text('Expiry set from opened date + 12M. You can change it.'),
+      findsNothing,
+    );
+  });
+
+  testWidgets(
+      'PAO chip clears impossible expiry reminder and shows existing message',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final now = DateTime.now();
+    // Opened 3 months ago + 3M PAO = today, making a 1-month reminder impossible.
+    final opened = DateTime(now.year, now.month - 3, now.day);
+    final farExpiry = DateTime(now.year + 1, now.month, now.day);
+    final product = SkinCareProduct(
+      id: 11,
+      name: 'Reminder Serum',
+      openedDate: opened,
+      expiryDate: farExpiry,
+      expiryReminder: ExpiryReminder.oneMonthBefore,
+    );
+
+    await tester.pumpWidget(
+      _wrapAtScale2(
+        Scaffold(body: AddProductBottomSheet(product: product)),
+        _populatedStore(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Selected label + collapsed dropdown option both hold "1 month before".
+    expect(find.text('1 month before'), findsNWidgets(2));
+    expect(find.text('No reminder'), findsOneWidget);
+
+    final chip3m = find.text('3M');
+    await tester.ensureVisible(chip3m);
+    await tester.tap(chip3m);
+    await tester.pump();
+    expect(
+      find.text('Reminder is less than 1 month before the expiry date.'),
+      findsOneWidget,
+    );
+    // Selected label resets to "No reminder" (selected header + dropdown item).
+    expect(find.text('No reminder'), findsNWidgets(2));
+    expect(find.text('1 month before'), findsOneWidget);
+    // Let the 2-second toast overlay timer complete cleanly before test teardown.
+    await tester.pump(const Duration(seconds: 3));
   });
 }

@@ -7,6 +7,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/backup/domain/backup_codec.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
+import 'package:am_pm/features/daily_log/domain/history_calendar.dart';
+import 'package:am_pm/features/daily_log/domain/history_csv_formatter.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/reminders/data/routine_reminder_service.dart';
@@ -131,6 +133,40 @@ class BackupService {
     if (result.status == ShareResultStatus.success) {
       await _ref.read(lastBackupProvider.notifier).recordBackup(DateTime.now());
     }
+    return result.status;
+  }
+
+  /// Exports daily history to `am_pm_history_YYYY-MM-DD.csv` in the app cache
+  /// directory and opens the platform share sheet. Returns `null` when there is
+  /// no logged history yet.
+  Future<ShareResultStatus?> exportHistoryCsv({DateTime? now}) async {
+    final currentNow = now ?? DateTime.now();
+    final logs = _ref.read(dailyLogProvider);
+    if (HistoryCalendarBuilder.firstLoggedDate(logs, currentNow) == null) {
+      return null;
+    }
+    final reminderSettings = _ref.read(reminderSettingsProvider);
+    final dayOverrides = _ref.read(dayOverridesProvider);
+    final csv = HistoryCsvFormatter.format(
+      logs: logs,
+      pausedDates: reminderSettings.pausedDates,
+      dayOverrides: dayOverrides,
+      today: currentNow,
+    );
+
+    final fileName = 'am_pm_history_${StreakCalculator.dateKey(currentNow)}.csv';
+    // Directory.systemTemp maps to Context.getCacheDir() on Android.
+    final file = File('${Directory.systemTemp.path}/$fileName');
+    await file.writeAsString(csv, encoding: utf8, flush: true);
+
+    final result = await SharePlus.instance.share(
+      ShareParams(
+        files: [
+          XFile(file.path, mimeType: 'text/csv', name: fileName),
+        ],
+        subject: 'AM/PM History',
+      ),
+    );
     return result.status;
   }
 

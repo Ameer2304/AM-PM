@@ -21,6 +21,11 @@ class LocalNotificationService {
   static const MethodChannel _androidNotificationsChannel =
       MethodChannel('dexterous.com/flutter/local_notifications');
 
+  static const String routineReminderChannelId = 'am_pm_reminders';
+  static const String routineReminderChannelName = 'Routine reminders';
+  static const String routineReminderChannelDescription =
+      'Daily morning and night routine reminders';
+
   static const String payloadRoutineMorning =
       RoutineNotificationActions.payloadRoutineMorning;
   static const String payloadRoutineNight =
@@ -300,9 +305,9 @@ class LocalNotificationService {
         scheduledDate,
         const NotificationDetails(
           android: AndroidNotificationDetails(
-            'am_pm_reminders',
-            'Routine reminders',
-            channelDescription: 'Daily morning and night routine reminders',
+            routineReminderChannelId,
+            routineReminderChannelName,
+            channelDescription: routineReminderChannelDescription,
             importance: Importance.high,
             priority: Priority.high,
             actions: routineReminderActions,
@@ -361,9 +366,9 @@ class LocalNotificationService {
         scheduledDate,
         const NotificationDetails(
           android: AndroidNotificationDetails(
-            'am_pm_reminders',
-            'Routine reminders',
-            channelDescription: 'Daily morning and night routine reminders',
+            routineReminderChannelId,
+            routineReminderChannelName,
+            channelDescription: routineReminderChannelDescription,
             importance: Importance.high,
             priority: Priority.high,
             actions: routineReminderActions,
@@ -431,9 +436,9 @@ class LocalNotificationService {
         // future first-fire date and repeats every +1 week without opening the app.
         'scheduledNotificationRepeatFrequency': 1,
         'platformSpecifics': <String, Object?>{
-          'channelId': 'am_pm_reminders',
-          'channelName': 'Routine reminders',
-          'channelDescription': 'Daily morning and night routine reminders',
+          'channelId': routineReminderChannelId,
+          'channelName': routineReminderChannelName,
+          'channelDescription': routineReminderChannelDescription,
           'channelShowBadge': true,
           'channelAction':
               AndroidNotificationChannelAction.createIfNotExists.index,

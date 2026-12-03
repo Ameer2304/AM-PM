@@ -10,7 +10,7 @@ import 'package:am_pm/features/track_product/domain/models/skincare_product.dart
 
 const String backupAppId = 'am_pm';
 const int backupSchemaVersion = 1;
-const String backupAppVersion = '1.7.1+16';
+const String backupAppVersion = '1.8.0+17';
 const Set<String> validBackupThemeModes = {'system', 'light', 'dark'};
 
 /// Full offline snapshot of AM/PM user data for export and restore.

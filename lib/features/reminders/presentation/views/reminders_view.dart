@@ -11,6 +11,7 @@ import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_no
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/routine/presentation/widgets/irritation_mode_sheet.dart';
+import 'package:am_pm/features/widget/data/home_widget_service.dart';
 
 class RemindersView extends ConsumerStatefulWidget {
   const RemindersView({super.key});
@@ -69,6 +70,50 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
       _showSnackBar('Could not export backup');
     } finally {
       if (mounted) setState(() => _backupBusy = false);
+    }
+  }
+
+  Future<void> _onExportHistoryCsv() async {
+    if (_backupBusy) return;
+    setState(() => _backupBusy = true);
+    try {
+      final result = await ref.read(backupServiceProvider).exportHistoryCsv();
+      if (result == null) {
+        Toast.showWarningToast(message: 'No history to export yet.');
+      }
+    } catch (e) {
+      AppLogger.logError('Export history CSV failed: $e', tag: 'Backup');
+      Toast.showSaveErrorToast();
+    } finally {
+      if (mounted) setState(() => _backupBusy = false);
+    }
+  }
+
+  Future<void> _onOpenNotificationSettings() async {
+    try {
+      final openedChannel = await ref
+          .read(homeWidgetServiceProvider)
+          .openNotificationChannelSettings(
+            channelId: LocalNotificationService.routineReminderChannelId,
+            channelName: LocalNotificationService.routineReminderChannelName,
+            channelDescription:
+                LocalNotificationService.routineReminderChannelDescription,
+          );
+      if (openedChannel) return;
+      final openedApp = await openAppSettings();
+      if (!openedApp) {
+        Toast.showWarningToast(
+          message: 'Could not open notification settings.',
+        );
+      }
+    } catch (e) {
+      AppLogger.logWarning(
+        'Failed to open notification settings: $e',
+        tag: 'RemindersView',
+      );
+      Toast.showWarningToast(
+        message: 'Could not open notification settings.',
+      );
     }
   }
 
@@ -266,6 +311,11 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
               onResume: () => _runSave(notifier.resumeReminders),
             ),
             14.h.verticalSpace,
+            _NotificationSettingsRowCard(
+              isDark: isDark,
+              onTap: _onOpenNotificationSettings,
+            ),
+            14.h.verticalSpace,
             Container(
               width: double.infinity,
               padding: EdgeInsets.all(14.h),
@@ -409,8 +459,76 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
               isDark: isDark,
               onExport: _onExportBackup,
               onRestore: _onRestoreBackup,
+              onExportCsv: _onExportHistoryCsv,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NotificationSettingsRowCard extends StatelessWidget {
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _NotificationSettingsRowCard({
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: isDark ? Palette.text2 : Palette.white,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: double.infinity,
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isDark ? Palette.darkGrey : Palette.borderColor,
+            ),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.notifications_active_outlined,
+                size: 20,
+                color: Palette.primaryColor,
+              ),
+              10.w.horizontalSpace,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextWidget(
+                      'Notification sound and vibration',
+                      fontSize: kfsTiny,
+                      fontWeight: w600,
+                      textColor: isDark ? Colors.white : Palette.text2,
+                    ),
+                    2.h.verticalSpace,
+                    TextWidget(
+                      'Change alert sound or vibration in system settings',
+                      fontSize: kfsVeryTiny,
+                      fontWeight: w400,
+                      textColor: isDark ? Colors.white70 : Palette.text1,
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right,
+                color: isDark ? Colors.white70 : Palette.text1,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -423,6 +541,7 @@ class _BackupCard extends StatelessWidget {
   final bool isDark;
   final VoidCallback onExport;
   final VoidCallback onRestore;
+  final VoidCallback onExportCsv;
 
   const _BackupCard({
     required this.lastBackup,
@@ -430,6 +549,7 @@ class _BackupCard extends StatelessWidget {
     required this.isDark,
     required this.onExport,
     required this.onRestore,
+    required this.onExportCsv,
   });
 
   @override
@@ -475,6 +595,23 @@ class _BackupCard extends StatelessWidget {
               onPressed: busy ? null : onRestore,
               icon: const Icon(Icons.download_outlined, size: 18),
               label: const Text('Restore from backup'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Palette.primaryColor,
+                side: const BorderSide(color: Palette.primaryColor),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                padding: EdgeInsets.symmetric(vertical: 12.h),
+              ),
+            ),
+          ),
+          10.h.verticalSpace,
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: busy ? null : onExportCsv,
+              icon: const Icon(Icons.table_chart_outlined, size: 18),
+              label: const Text('Export history as CSV'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Palette.primaryColor,
                 side: const BorderSide(color: Palette.primaryColor),

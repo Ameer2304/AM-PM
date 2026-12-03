@@ -109,6 +109,39 @@ class HistoryCalendarBuilder {
     return false;
   }
 
+  /// Computes the calendar status for a single local calendar [date] using the
+  /// same precedence rules across the History calendar and CSV export.
+  static HistoryDayStatus dayStatus({
+    required DateTime date,
+    required DateTime today,
+    required DateTime? firstLogged,
+    required DailyLogRecord? record,
+    required bool isPaused,
+    required bool isSkippedByUser,
+  }) {
+    final normalizedDate = DateTime(date.year, date.month, date.day);
+    final todayDate = DateTime(today.year, today.month, today.day);
+    if (normalizedDate.isAfter(todayDate)) {
+      return HistoryDayStatus.empty;
+    }
+    if (record != null && record.done) {
+      // Done takes precedence over paused/skipped, matching StreakCalculator.
+      return HistoryDayStatus.done;
+    }
+    if (isPaused || isSkippedByUser) {
+      return HistoryDayStatus.paused;
+    }
+    if (record != null && _hasActivity(record)) {
+      return HistoryDayStatus.partial;
+    }
+    if (firstLogged != null &&
+        normalizedDate.isAfter(firstLogged) &&
+        normalizedDate.isBefore(todayDate)) {
+      return HistoryDayStatus.missed;
+    }
+    return HistoryDayStatus.empty;
+  }
+
   /// Builds Monday-first calendar cells and monthly completion stats for
   /// [year]/[month] using the in-memory [logs], [pausedDates], and
   /// user-skipped [skippedDates].
@@ -138,23 +171,16 @@ class HistoryCalendarBuilder {
       final isSkippedByUser = skippedDates.contains(key);
       final record = logs[key];
 
-      final HistoryDayStatus status;
-      if (isFuture) {
-        status = HistoryDayStatus.empty;
-      } else if (record != null && record.done) {
-        // Done takes precedence over paused/skipped, matching StreakCalculator.
-        status = HistoryDayStatus.done;
+      final status = dayStatus(
+        date: date,
+        today: todayDate,
+        firstLogged: firstLogged,
+        record: record,
+        isPaused: isPaused,
+        isSkippedByUser: isSkippedByUser,
+      );
+      if (status == HistoryDayStatus.done) {
         doneDays++;
-      } else if (isPaused || isSkippedByUser) {
-        status = HistoryDayStatus.paused;
-      } else if (record != null && _hasActivity(record)) {
-        status = HistoryDayStatus.partial;
-      } else if (firstLogged != null &&
-          date.isAfter(firstLogged) &&
-          date.isBefore(todayDate)) {
-        status = HistoryDayStatus.missed;
-      } else {
-        status = HistoryDayStatus.empty;
       }
 
       cells.add(

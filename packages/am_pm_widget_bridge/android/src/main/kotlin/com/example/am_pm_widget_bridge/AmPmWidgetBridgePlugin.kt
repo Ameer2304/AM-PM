@@ -1,9 +1,14 @@
 package com.example.am_pm_widget_bridge
 
+import android.app.Activity
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -107,7 +112,83 @@ class AmPmWidgetBridgePlugin :
                 pendingLaunchPayload = null
                 result.success(payload)
             }
+            "openNotificationChannelSettings" -> {
+                val channelId = call.argument<String>("channelId")
+                val channelName = call.argument<String>("channelName") ?: "Routine reminders"
+                val channelDescription = call.argument<String>("channelDescription")
+                    ?: "Daily morning and night routine reminders"
+                if (channelId.isNullOrBlank()) {
+                    result.success(false)
+                    return
+                }
+                result.success(
+                    openNotificationChannelSettings(
+                        context = context,
+                        activity = activityBinding?.activity,
+                        channelId = channelId,
+                        channelName = channelName,
+                        channelDescription = channelDescription,
+                    ),
+                )
+            }
             else -> result.notImplemented()
+        }
+    }
+
+    private fun openNotificationChannelSettings(
+        context: Context,
+        activity: Activity?,
+        channelId: String,
+        channelName: String,
+        channelDescription: String,
+    ): Boolean {
+        val launchContext = activity ?: context
+        val extraFlags = if (activity == null) Intent.FLAG_ACTIVITY_NEW_TASK else 0
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // Create the channel only when absent so existing user sound/vibration settings are untouched.
+            val manager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            if (manager != null && manager.getNotificationChannel(channelId) == null) {
+                val channel = NotificationChannel(
+                    channelId,
+                    channelName,
+                    NotificationManager.IMPORTANCE_HIGH,
+                ).apply {
+                    description = channelDescription
+                }
+                manager.createNotificationChannel(channel)
+            }
+
+            val channelIntent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+                addFlags(extraFlags)
+            }
+            if (tryStartActivity(launchContext, channelIntent)) return true
+
+            val appNotificationIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                addFlags(extraFlags)
+            }
+            return tryStartActivity(launchContext, appNotificationIntent)
+        }
+
+        // Reachable on API 24-25 (minSdk is 24), where notification channels do not exist.
+        val legacyIntent = Intent("android.settings.APP_NOTIFICATION_SETTINGS").apply {
+            putExtra("app_package", context.packageName)
+            putExtra("app_uid", context.applicationInfo.uid)
+            addFlags(extraFlags)
+        }
+        return tryStartActivity(launchContext, legacyIntent)
+    }
+
+    private fun tryStartActivity(context: Context, intent: Intent): Boolean {
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 

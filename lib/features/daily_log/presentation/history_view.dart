@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/backup/backup.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/daily_log/domain/history_calendar.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
@@ -35,12 +36,29 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   ];
 
   late DateTime _displayedMonth;
+  bool _exportingCsv = false;
 
   @override
   void initState() {
     super.initState();
     final now = DateTime.now();
     _displayedMonth = DateTime(now.year, now.month, 1);
+  }
+
+  Future<void> _onExportHistoryCsv() async {
+    if (_exportingCsv) return;
+    setState(() => _exportingCsv = true);
+    try {
+      final result = await ref.read(backupServiceProvider).exportHistoryCsv();
+      if (result == null) {
+        Toast.showWarningToast(message: 'No history to export yet.');
+      }
+    } catch (e) {
+      AppLogger.logError('Export history CSV failed: $e', tag: 'History');
+      Toast.showSaveErrorToast();
+    } finally {
+      if (mounted) setState(() => _exportingCsv = false);
+    }
   }
 
   void _shiftMonth(int delta) {
@@ -336,6 +354,26 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
           fontWeight: w600,
           textColor: isDark ? Colors.white : Palette.text2,
         ),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'More options',
+            icon: Icon(
+              Icons.more_vert,
+              color: isDark ? Colors.white : Palette.text2,
+            ),
+            onSelected: (value) {
+              if (value == 'export_csv') {
+                _onExportHistoryCsv();
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem<String>(
+                value: 'export_csv',
+                child: Text('Export history as CSV'),
+              ),
+            ],
+          ),
+        ],
         centerTitle: false,
         elevation: 0,
       ),
