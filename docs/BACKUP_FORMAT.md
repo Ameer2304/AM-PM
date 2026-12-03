@@ -10,8 +10,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 {
   "app": "am_pm",
   "schemaVersion": 1,
-  "exportedAt": "2026-12-02T15:10:00.000",
-  "appVersion": "1.6.0+13",
+  "exportedAt": "2026-12-03T10:10:00.000",
+  "appVersion": "1.7.0+15",
   "data": {
     "products": [
       {
@@ -50,6 +50,12 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
       "2026-12-02": {
         "night": "swap_retinol"
       }
+    },
+    "irritationMode": {
+      "startDate": "2026-12-03",
+      "endDate": "2026-12-09",
+      "severity": "moderate",
+      "gentleRestart": true
     }
   }
 }
@@ -62,8 +68,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 | `app` | `String` | Yes | Must be `"am_pm"`. |
 | `schemaVersion` | `int` | Yes | Format version. Supported value: `1`. |
 | `exportedAt` | `String` | Yes | ISO-8601 timestamp when the backup was generated. |
-| `appVersion` | `String` | Yes | Constant (`backupAppVersion`) in `backup_codec.dart`, updated at each release (not read from `pubspec.yaml`; e.g. `"1.6.0+13"`). |
-| `data` | `Object` | Yes | Container for persisted data sections (`products`, `dailyLogs`, `reminderSettings`, `pausedDates`, `themeMode`, and optional `routineConfig` and `dayOverrides`). |
+| `appVersion` | `String` | Yes | Constant (`backupAppVersion`) in `backup_codec.dart`, updated at each release (not read from `pubspec.yaml`; e.g. `"1.7.0+15"`). |
+| `data` | `Object` | Yes | Container for persisted data sections (`products`, `dailyLogs`, `reminderSettings`, `pausedDates`, `themeMode`, and optional `routineConfig`, `dayOverrides`, and `irritationMode`). |
 
 ### `data` Sections
 
@@ -96,6 +102,13 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
      - `"morning"` accepts `"skip_active"` or `"skip_slot"` (swaps are disallowed on `morning`).
      - `"night"` accepts `"skip_active"`, `"skip_slot"`, `"swap_rest"`, `"swap_retinol"`, `"swap_aha"`, or `"swap_mask"`.
    - Backwards compatibility: older `schemaVersion: 1` backups without `dayOverrides` import cleanly with empty overrides (`{}`). If `dayOverrides` is present but invalid (wrong type, invalid date key, empty date entry, unknown key/wire value, or a swap on `morning`), the entire import is rejected with `invalidSection`.
+8. **`irritationMode`** (`Object`, optional — added in `1.7.0`, omitted when null, still `schemaVersion: 1`):
+   - `startDate` (`String`, required): valid calendar date `"yyyy-MM-dd"`.
+   - `endDate` (`String`, required): valid calendar date `"yyyy-MM-dd"`, `>= startDate`, inclusive duration `1..30` days.
+   - `severity` (`String`, required): `"mild"`, `"moderate"`, or `"strong"`.
+   - `gentleRestart` (`bool`, required): whether the 7-day gentle restart follows `endDate`.
+   - `endedEarly` (`bool`, optional): omitted when `false`; `true` when ended early.
+   - Backwards compatibility & expiry: older `schemaVersion: 1` backups without `irritationMode` import with `null`. Present invalid payloads (wrong type, unknown keys, length outside `1..30`, bad dates/severity) reject the import with `invalidSection`. Modes already expired (`isExpiredOn(now)`) are ignored/cleared on apply.
 
 ### Excluded Data
 
@@ -115,12 +128,12 @@ UI-only flags, local metadata, and widget cache preferences are intentionally ex
 | `wrongApp` | Valid JSON object, but `"app"` is missing or not `"am_pm"` (e.g. a JSON file from another app). | `This file is not an AM/PM backup` |
 | `unsupportedSchemaVersion` | `"schemaVersion"` is missing, not an integer, or `< 1`. | `The file is damaged` |
 | `newerSchemaVersion` | `"schemaVersion"` is an integer `> 1` (e.g. `2`). | `This backup was made by a newer version` |
-| `invalidSection` | Invalid `exportedAt`/`appVersion`, missing `data`, missing or wrongly typed `products`/`dailyLogs`/`reminderSettings`/`pausedDates`/`themeMode`, invalid calendar date keys (e.g. `2026-02-30`), out-of-range reminder times, invalid `routineConfig` (`retinolNights`/`ahaNights` outside `0..3` or `maskNights` outside `0..(7 - retinolNights - ahaNights)`), or invalid `dayOverrides` (bad date key, unknown wire value, empty entry, or swap on `morning`). | `The file is damaged` |
+| `invalidSection` | Invalid `exportedAt`/`appVersion`, missing `data`, missing or wrongly typed `products`/`dailyLogs`/`reminderSettings`/`pausedDates`/`themeMode`, invalid calendar date keys (e.g. `2026-02-30`), out-of-range reminder times, invalid `routineConfig` (`retinolNights`/`ahaNights` outside `0..3` or `maskNights` outside `0..(7 - retinolNights - ahaNights)`), invalid `dayOverrides` (bad date key, unknown wire value, empty entry, or swap on `morning`), or invalid `irritationMode` (unknown key, bad date range, length outside `1..30`, or unknown severity). | `The file is damaged` |
 | `invalidProduct` | Any product entry is not an object, has a missing/non-int `id`, `id <= 0`, `id > 2147482999`, duplicate `id`, empty `name`, unknown enum value (`type`, `useTime`, `actives`, `expiryReminder`), or non-int date timestamp. | `The file is damaged` |
 
 ## 3. Restore Ordering
 
 When the user confirms **Replace**:
-1. Snapshot the current raw values of all touched Hive keys (`am_pm_theme_mode`, `am_pm_routine_config`, `am_pm_reminder_settings` including `pausedDates`, `am_pm_daily_logs`, `am_pm_day_overrides`, and `am_pm_products_list`).
-2. Write every restored Hive key (`am_pm_products_list` **last**). If any write throws, write the snapshot back (best-effort, per key, deleting keys that were originally absent), invalidate all Riverpod providers to reload original state, leave notifications and widget untouched, and show `"Restore failed. Your existing data was kept."`.
-3. Only after all writes succeed: cancel expiry notifications of the previous products, invalidate all Riverpod state providers (`themeModeProvider`, `routineConfigProvider`, `reminderSettingsProvider`, `dailyLogProvider`, `dayOverridesProvider`, `skinCareProductProvider`, `routinePlanProvider`), reschedule expiry and weekday routine reminders, refresh the home screen widget, and request notification permission if any restored reminders are enabled.
+1. Snapshot the current raw values of all touched Hive keys (`am_pm_theme_mode`, `am_pm_routine_config`, `am_pm_reminder_settings` including `pausedDates`, `am_pm_daily_logs`, `am_pm_day_overrides`, `am_pm_irritation_mode`, and `am_pm_products_list`).
+2. Write every restored Hive key (`am_pm_products_list` **last**; expired or absent `irritationMode` deletes `am_pm_irritation_mode`). If any write throws, write the snapshot back (best-effort, per key, deleting keys that were originally absent), invalidate all Riverpod providers to reload original state, leave notifications and widget untouched, and show `"Restore failed. Your existing data was kept."`.
+3. Only after all writes succeed: cancel expiry notifications of the previous products, invalidate all Riverpod state providers (`themeModeProvider`, `routineConfigProvider`, `reminderSettingsProvider`, `dailyLogProvider`, `dayOverridesProvider`, `irritationModeProvider`, `skinCareProductProvider`, `routinePlanProvider`), reschedule expiry and weekday/mode routine reminders, refresh the home screen widget, and request notification permission if any restored reminders are enabled.

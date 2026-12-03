@@ -1,7 +1,7 @@
 # AM/PM Requirements
 
-- **Version:** `1.6.0` (`1.6.0+13`)
-- **Last updated:** 2026-12-02
+- **Version:** `1.7.0` (`1.7.0+15`)
+- **Last updated:** 2026-12-03
 
 ## 1. Purpose & Problem Statement
 
@@ -23,7 +23,7 @@
 
 - Product shelf management (CRUD, categories, use times, actives, opened/expiry dates, search, sort, expiry badges).
 - Deterministic 7-day AM/PM routine generation with configurable weekly strong-active and mask frequency.
-- Daily Today checklist (including single-day skip/swap overrides with Undo), streak counter, and History calendar.
+- Daily Today checklist (including single-day skip/swap overrides with Undo and Irritation Mode with optional gentle restart), streak counter, and History calendar.
 - Local Morning/Night routine reminders (with pause windows) and product expiry reminders.
 - Light/dark/system theming and Android home screen widget.
 - Offline JSON backup export and validated atomic restore.
@@ -135,11 +135,11 @@
 ### Backup & Restore
 
 - **FR-019** — The app shall export all user data to an offline JSON backup via the Android share sheet.
-  - Acceptance: Writes `am_pm_backup_YYYY-MM-DD.json` (`schemaVersion: 1`) containing products, daily logs, reminder settings, paused dates, theme mode, and routine config to app cache and opens the system share sheet.
+  - Acceptance: Writes `am_pm_backup_YYYY-MM-DD.json` (`schemaVersion: 1`) containing products, daily logs, reminder settings, paused dates, theme mode, routine config, single-day overrides, and optional irritation mode window to app cache and opens the system share sheet.
   - Acceptance: Records `am_pm_last_backup_at` only when the share sheet reports success.
   - Status: `Implemented`
 - **FR-020** — The app shall validate and atomically restore a selected JSON backup file.
-  - Acceptance: Opens the system file picker (no storage permissions), validates the entire file in memory before writing, rejects malformed/wrong-app/newer-schema/invalid-ID files without modifying data, and asks for confirmation with a summary before replacing.
+  - Acceptance: Opens the system file picker (no storage permissions), validates the entire file in memory before writing, rejects malformed/wrong-app/newer-schema/invalid-key files without modifying data, and asks for confirmation with a summary before replacing.
   - Acceptance: Snapshots existing Hive keys before writing and rolls back on any write error without touching notifications or the widget; on success, reschedules alarms, refreshes the widget, and requests notification permission if reminders are enabled.
   - Status: `Implemented`
 
@@ -170,6 +170,15 @@
   - Acceptance: For an unfinished slot on Today, users can **Skip tonight's/today's active** (when a removable strong active or mask is present), **Skip this routine**, or **Swap tonight** (Night-only: `Rest night`, `Retinol night`, `AHA night`, or `Mask night`, offered only when supported by non-expired shelf products, keeping Retinol and AHA separate and all layering rules enforced).
   - Acceptance: Applying an override shows a neutral banner with an **Undo** action that restores the planned routine; skipping a slot never breaks streaks, displays `"Skipped by you"` in History, suppresses today's reminder (and cancels pending snoozes) while preserving next week's recurring alarm, and restores today's alarm on Undo if the time has not passed.
   - Acceptance: Overrides sync to the home screen widget (`"Skipped today"` with **Done** hidden when skipped; swapped night label and steps when swapped), are pruned after 60 days, and round-trip in optional `schemaVersion: 1` backup JSON (`dayOverrides`).
+  - Status: `Implemented`
+
+### Irritation Mode & Gentle Restart
+
+- **FR-026** — The app shall allow temporarily pausing strong actives for Irritation Mode with an optional 7-day gentle restart.
+  - Acceptance: Users can start Irritation Mode from Today (`"Skin feels irritated"`) or Settings (`"Skin feels irritated"`) via a sheet with severity suggestions (`Mild` 3d, `Moderate` 7d, `Strong` 14d), direct day selection (`3`, `5`, `7`, `10`, `14`), `"Gentle restart afterwards"` toggle (default ON), and neutral disclaimer; no medical claims are made.
+  - Acceptance: While active (`startDate..endDate`), effective routines remove Retinol and AHA steps (including non-sunscreen strong-active masks/treatments) while keeping gentle steps in layering order, keeping AM Sunscreen, showing Night as `"Recovery night"`, dropping any pre-existing strong swap on today, and omitting strong swaps from Swap tonight.
+  - Acceptance: When gentle restart is ON (`endDate + 1 .. endDate + 7`), only the first planned Retinol night and first planned AHA night are kept; extra strong nights in that week are capped to `"Rest night"` while the Routine tab preserves the untouched weekly plan alongside status banners and capped-day notes.
+  - Acceptance: Ending early (`End early` / `Turn off`) restores planned routines and weekly reminders immediately; bounded mode one-shots (`2147483200..2147483273`, `<= 34` UI / `<= 48` max alarms) keep weekly alarms on planned text; persists in `am_pm_irritation_mode`, appears in History day details (`"Irritation mode"` / `"Easing back in"`), syncs to the home screen widget, and round-trips optionally in `schemaVersion: 1` backups.
   - Status: `Implemented`
 
 ## 4. Non-Functional Requirements
@@ -236,6 +245,7 @@ Note: Automated coverage currently consists of domain and data unit tests; widge
 | `FR-023` | `lib/app/am_pm_app.dart` | `test/cores/utils/notification_service_test.dart` | `Implemented` |
 | `FR-024` | `lib/features/reminders/data/routine_notification_action_handler.dart` | `test/features/reminders/domain/routine_notification_actions_test.dart`, `test/features/reminders/domain/notification_action_coordinator_test.dart` | `Implemented` |
 | `FR-025` | `lib/features/routine/domain/day_override.dart` | `test/features/routine/domain/day_override_test.dart` | `Implemented` |
+| `FR-026` | `lib/features/routine/domain/irritation_mode.dart` | `test/features/routine/domain/irritation_mode_test.dart` | `Implemented` |
 | `NFR-001` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-002` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-003` | `lib/cores/utils/session_manager.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |

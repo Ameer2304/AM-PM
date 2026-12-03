@@ -2,19 +2,19 @@
 
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
-- **Last updated:** 2026-12-02
-- **Current version:** `1.6.1` (`1.6.1+14`)
-- **Current focus:** Shipped `1.6.1+14` (fixed stale swapped/active-skipped reminder text by keeping weekly alarms `2147483002..2147483015` strictly planned and scheduling today-only override one-shots `2147483102`/`2147483103` via pure `decideSlotSchedule`; 158 unit tests across 13 files, signed APK and emulator T1–T4 verified); ready to pick the next item from Backlog.
+- **Last updated:** 2026-12-03
+- **Current version:** `1.7.0` (`1.7.0+15`)
+- **Current focus:** Shipped `1.7.0+15` (`AMPM-005` Irritation Mode + optional 7-day gentle restart without editing the weekly plan; 173 unit tests across 14 files, signed APK and emulator checks verified); ready to pick the next item from Backlog.
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 51 |
+| Done | 52 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 65 |
+| Backlog | 64 |
 | Future / scope change | 5 |
 | Not planned | 10 |
 
@@ -40,7 +40,6 @@ Nothing queued yet — pick the next item from **Backlog**.
 
 | ID | Item | Notes |
 |---|---|---|
-| `AMPM-005` | Irritation mode (pause retinol and AHA for N days, then resume) | Keep gentle steps running while strong actives rest. Also: severity choice, recovery tracking, gentle barrier days after irritation, then a gradual restart. |
 | `AMPM-007` | Retinol ramp-up (start 1 night a week and raise gradually) | Schedule progression for users starting retinol. Also: raise frequency in steps, only when the user confirms. |
 | `AMPM-008` | Opened date plus period-after-opening (PAO) for automatic expiry | Compute expiry date automatically from `openedDate` + PAO months (e.g. `6M`, `12M`). Also: warning thresholds per product and a hard expiry date. |
 | `AMPM-009` | More actives with block/caution/tip levels per rule | Add azelaic acid, vitamin C, BHA, benzoyl peroxide, and tranexamic acid. |
@@ -144,6 +143,10 @@ Nothing queued yet — pick the next item from **Backlog**.
 | Medical diagnosis or prescriptions | Out of scope. |
 
 ## Done
+
+### 1.7.0 (`1.7.0+15`)
+
+- `AMPM-005`: Added **Irritation mode** (started from Today `"Skin feels irritated"` or Settings with `Mild` 3d / `Moderate` 7d / `Strong` 14d presets, `3/5/7/10/14` day chips, `"Gentle restart afterwards"` default ON, neutral disclaimer, and **End early** / **Turn off**). Added pure-Dart `IrritationMode` + `IrritationModeResolver` (`analyzeRestartWindow`, keeping 1st planned Retinol + 1st planned AHA night in the 7-day restart and capping extras to `"Rest night"`) without mutating `RoutineEngine`, `RoutineConfig`, or weekly `RoutinePlan`; persisted in `am_pm_irritation_mode` with rollback/corrupt preservation, scheduled bounded mode one-shots `2147483200..2147483273` (`<= 34` UI / `<= 48` max alarms), synced History, Widget, and optional `schemaVersion: 1` `data.irritationMode` atomic 7-key backup restore; 173 unit tests across 14 files, signed APK + emulator checks verified, and version bump to `1.7.0+15` (`e7710f8`, 2026-12-03)
 
 ### 1.6.1 (`1.6.1+14`)
 
@@ -270,12 +273,13 @@ Nothing queued yet — pick the next item from **Backlog**.
 | 2026-12-02 | Move `com.example.am_pm/widget` `MethodChannel` into local Android path plugin `packages/am_pm_widget_bridge` and coordinate live/headless notification actions through pure-Dart `NotificationActionCoordinator` (immediate sync ack, 5 s timeout, FIFO UI queue). | `GeneratedPluginRegistrant` attaches the widget channel to every Flutter engine (including `ActionBroadcastReceiver`'s headless engine) with zero pub.dev dependencies or permissions, while ack-first handoff and FIFO queuing prevent dual-Hive opens and duplicate writes. |
 | 2026-12-02 | Single-day overrides (`AMPM-004`) live in a separate date-keyed Hive map (`am_pm_day_overrides`, pruned at 60 days) resolved at read time via `DayOverrideResolver` + `RoutineEngine.buildPmSteps`, leaving `RoutinePlan` and `RoutineConfig` immutable and using `delayFirstFire: true` to skip today's reminder while preserving weekly alarms. | Keeps the weekly schedule untouched, reuses every layering and Retinol/AHA separation rule without duplicating engine logic, avoids new permissions or dependencies, and stays backwards compatible in `schemaVersion: 1` backups. |
 | 2026-12-02 | Keep weekly routine alarms (`2147483002..2147483015`) strictly on planned text and route today-only swaps (`swap_*`) and active skips (`skip_active`) through non-repeating override one-shots (`2147483102` Morning / `2147483103` Night) decided by pure `RoutineNotificationActions.decideSlotSchedule`. | Eliminates the `1.6.0` stale-text hazard where a swapped or active-skipped notification repeated next week if the app was not opened, while preserving **Done** / **Snooze 15 min** actions and adding zero permissions or dependencies. |
+| 2026-12-03 | Layer `IrritationModeResolver` (`am_pm_irritation_mode`) before `DayOverrideResolver` without mutating `RoutineEngine`/`RoutinePlan`, cap 7-day gentle restart chronologically at 1st Retinol + 1st AHA night, and emit bounded mode one-shots (`2147483200..2147483273`, `<= 34` UI / `<= 48` max) only on affected strong-active occurrences. | Keeps the weekly plan intact on the Routine tab, respects existing single-day overrides, keeps total AlarmManager alarms far under Android OEM limits with zero new permissions/dependencies, and avoids touching `RoutineEngine`. |
 
 ## Release status
 
-- **Current version:** `1.6.1` (`1.6.1+14`)
+- **Current version:** `1.7.0` (`1.7.0+15`)
 - **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.6.1-arm64.apk` — **install this on your arm64 phone**
+  - `dist/AM-PM-1.7.0-arm64.apk` — **install this on your arm64 phone**
   - `dist/AM-PM-1.1.2-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.1-arm64.apk` — old release (delete by hand)
   - `dist/AM-PM-1.1.0-arm64.apk` — old release (delete by hand)
@@ -286,7 +290,7 @@ Nothing queued yet — pick the next item from **Backlog**.
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.6.1-arm64.apk
+  adb install -r dist\AM-PM-1.7.0-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 

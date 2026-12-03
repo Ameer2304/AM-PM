@@ -80,6 +80,21 @@ Related non-engine notices shown elsewhere in the UI:
 - **Swap tonight (`swap_rest`, `swap_retinol`, `swap_aha`, `swap_mask`):** Night-only; rebuilds today's PM steps directly via `RoutineEngine.buildPmSteps` so every engine rule stays enforced (expired products excluded, Retinol and AHA never combined, PM layering order preserved, applicable PM warnings kept). Swapping to the planned night type clears the override; if a swapped strong-active or mask product is later removed or expires, the resolver safely falls back to `"Rest night"`.
 - **Undo:** Removes the slot override immediately and restores the planned weekly routine (and today's reminder if its time has not passed). Overrides are pruned automatically after 60 days on load.
 
+## Irritation Mode & Gentle Restart (AMPM-005)
+
+`IrritationModeResolver` (`lib/features/routine/domain/irritation_mode.dart`) filters the planned `DayRoutine` for a persisted `IrritationMode` window without changing `RoutineEngine` rules, `RoutineConfig`, or the weekly `RoutinePlan` (which remains visible on the Routine tab):
+
+- **Active recovery phase (`startDate..endDate`, inclusive):**
+  - Removes all Retinol and AHA steps (including cleansers, toners, serums, treatments, or masks with `retinol` or `aha`) from both AM and PM while keeping all gentle daily steps in the engine's exact layering order.
+  - Morning (`AM`) always keeps `ProductType.sunscreen` (even if strong actives were ticked on it).
+  - Night (`PM`) shows as **`"Recovery night"`**.
+  - Strong-night swaps (`swap_retinol`, `swap_aha`) are omitted from Swap tonight and dropped when starting Irritation Mode.
+- **7-day gentle restart (`endDate + 1 .. endDate + 7`, default ON):**
+  - Scans the 7-day window chronologically and keeps at most the **first** planned Retinol night and **first** planned AHA night in that week.
+  - Every subsequent Retinol or AHA night in that 7-day window is capped to **`"Rest night"`** (retaining gentle steps in normal layering order), without shifting any other weekday.
+- **Precedence (`IrritationModeResolver.resolveEffectiveDay`):** Applies `IrritationModeResolver.applyToDay` first and `DayOverrideResolver.apply` second (suppressing strong swaps while active), so skipping a slot or swapping to `Mask night` / `Rest night` still works during recovery or gentle restart.
+- **End early / Expiry:** Ending early sets `endedEarly = true`, immediately restoring planned routines and reminders; after `effectiveEndDate`, the mode becomes inactive and is cleared automatically on reload or midnight refresh.
+
 ## Sample 6-Product Shelf Example
 
 Given the 6-product sample shelf:

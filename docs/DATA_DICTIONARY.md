@@ -1,7 +1,7 @@
 # AM/PM Data Dictionary
 
-- **Version:** `1.6.1` (`1.6.1+14`)
-- **Last updated:** 2026-12-02
+- **Version:** `1.7.0` (`1.7.0+15`)
+- **Last updated:** 2026-12-03
 - **Backup schema companion:** [BACKUP_FORMAT.md](BACKUP_FORMAT.md) (`schemaVersion: 1`)
 
 All app persistence is local to the Android device. Flutter state lives in one Hive box (`am_pm_local_cache` via `lib/cores/utils/session_manager.dart`), and the Android home screen widget caches its latest render snapshot in Android `SharedPreferences` (`am_pm_widget_prefs`).
@@ -15,6 +15,7 @@ All app persistence is local to the Android device. Flutter state lives in one H
 | `am_pm_reminder_settings` | `String` (JSON object) | Yes (`data.reminderSettings` + `data.pausedDates`) | `ReminderSettingsNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `ReminderSettingsNotifier`, `BackupService` |
 | `am_pm_routine_config` | `String` (JSON object) | Yes (optional `data.routineConfig`) | `RoutineConfigNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `RoutineConfigNotifier`, `BackupService` |
 | `am_pm_day_overrides` | `String` (JSON object) | Yes (optional `data.dayOverrides`) | `DayOverridesNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `DayOverridesNotifier`, `BackupService` |
+| `am_pm_irritation_mode` | `String` (JSON object) | Yes (optional `data.irritationMode`) | `IrritationModeNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `IrritationModeNotifier`, `BackupService` |
 | `am_pm_theme_mode` | `String` (legacy `bool` tolerated on read) | Yes (`data.themeMode`) | `ThemeModeNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `ThemeModeNotifier`, `BackupService` |
 | `am_pm_hint_today_dismissed` | `bool` | No | `DailyLogView` | `DailyLogView` |
 | `am_pm_hint_shelf_dismissed` | `bool` | No | `TrackProductView` | `TrackProductView` |
@@ -88,6 +89,21 @@ JSON object keyed by local calendar date `"yyyy-MM-dd"` (`lib/features/routine/d
 - Each date entry must include at least one of `morning` or `night`; empty date entries are omitted on encode and rejected by `BackupCodec.decode`.
 - In `schemaVersion: 1` backups, `data.dayOverrides` is optional for backwards compatibility (defaults to empty `{}` when omitted; rejects the whole import with `invalidSection` if present and invalid).
 
+### `am_pm_irritation_mode` (`IrritationMode`)
+
+JSON object (`lib/features/routine/domain/irritation_mode.dart`):
+
+| Field | Type | Required | Default on Read | Validation / Limits |
+|---|---|---|---|---|
+| `startDate` | `String` | Yes | — | Strict local calendar date `"yyyy-MM-dd"`. |
+| `endDate` | `String` | Yes | — | Strict local calendar date `"yyyy-MM-dd"`, `>= startDate`, inclusive length `1..30` days (`minDurationDays..maxDurationDays`). |
+| `severity` | `String` | Yes | — | Enum wire value: `"mild"` (suggests 3d), `"moderate"` (suggests 7d), `"strong"` (suggests 14d). |
+| `gentleRestart` | `bool` | Yes | — | Enables the 7-day restart window (`endDate + 1 .. endDate + 7`, max 1 Retinol + 1 AHA). |
+| `endedEarly` | `bool` | No (omitted if false) | `false` | When `true`, mode is inactive and cleared past expiration / on load. |
+
+- Unknown JSON keys or invalid values fail strict decode (`preserveCorruptValue` on Hive load; `invalidSection` on backup import). Modes strictly past `effectiveEndDate` (or `endedEarly == true`) are cleared automatically on load and ignored on backup restore.
+- In `schemaVersion: 1` backups, `data.irritationMode` is optional (`null` when omitted).
+
 ### Simple Scalar Hive Keys
 
 | Key | Type | Default | Allowed Values / Notes |
@@ -112,6 +128,7 @@ When startup decoding fails for a persisted key, `SessionManager.preserveCorrupt
 | `reminder_settings` | `am_pm_reminder_settings` | `ReminderSettingsNotifier._load` |
 | `routine_config` | `am_pm_routine_config` | `RoutineConfigNotifier._loadInitial` |
 | `day_overrides` | `am_pm_day_overrides` | `DayOverridesNotifier._load` |
+| `irritation_mode` | `am_pm_irritation_mode` | `IrritationModeNotifier._load` |
 | `theme_mode` | `am_pm_theme_mode` | `ThemeModeNotifier._loadInitialThemeMode` |
 
 ## 4. Notification IDs & Channels
@@ -124,8 +141,9 @@ AM/PM uses two disjoint notification ID ranges and never calls `cancelAllNotific
 | Weekly routine reminders | `am_pm_reminders` | `Routine reminders` | `2147483002..2147483015` (`2147483000 + weekday*2 + slot`, `weekday` `1..7`, `slot` `0`=AM / `1`=PM) | `routine:morning`, `routine:night` | `RoutineReminderService` |
 | One-shot routine snoozes | `am_pm_reminders` | `Routine reminders` | `2147483100` (Morning), `2147483101` (Night) | `routine:morning`, `routine:night` | `routine_notification_action_handler` / `DailyLogNotifier` / `RoutineReminderService` |
 | Today-only override one-shots | `am_pm_reminders` | `Routine reminders` | `2147483102` (Morning), `2147483103` (Night) | `routine:morning`, `routine:night` | `RoutineReminderService` / `DailyLogNotifier` / `DayOverridesNotifier` / `routine_notification_action_handler` / `HomeWidgetService` |
+| Irritation mode & gentle restart one-shots | `am_pm_reminders` | `Routine reminders` | `2147483200..2147483273` (`2147483200 + dayIndex*2 + slot`, `dayIndex` `0..36`) | `routine:morning`, `routine:night` | `RoutineReminderService` / `DailyLogNotifier` / `routine_notification_action_handler` / `HomeWidgetService` |
 
-Reserved band: `2147483000..2147483647` is reserved for system/routine reminders, snoozes, and today-only override one-shots; product IDs are strictly capped at `2147482999`. Morning and Night routine notifications (weekly, snoozes, and override one-shots) reuse the `routine:morning` / `routine:night` payloads so `1.4.1`, `1.5.0`, `1.5.1`, `1.6.0`, and `1.6.1` notifications remain compatible; notification actions use action IDs `routine_done` and `routine_snooze`.
+Reserved band: `2147483000..2147483647` is reserved for system/routine reminders, snoozes, today-only override one-shots, and irritation-mode/restart one-shots (`<= 34` pending alarms max for UI-started modes up to 14d + 7d restart; `<= 48` max for 30d backup-restored modes + 7d restart); product IDs are strictly capped at `2147482999`. Morning and Night routine notifications reuse the `routine:morning` / `routine:night` payloads across `1.4.1`–`1.7.0`; notification actions use action IDs `routine_done` and `routine_snooze`.
 
 ## 5. Android Widget Cache (`SharedPreferences`: `am_pm_widget_prefs`)
 
@@ -158,11 +176,11 @@ Each `am` / `pm` `WidgetSlotSummary` object contains:
 | `isDone` | `bool` | Yes | `true` if all planned steps in the slot are checked. |
 | `isBlocked` | `bool` | Yes | `true` when the slot has no steps. |
 | `isSkipped` | `bool` | Yes | `true` when the user skipped the slot for today; widget shows `"Skipped today"` and hides steps and the **Done** button. |
-| `nightLabel` | `String` | No (omitted if null) | Night label (`"Retinol night"`, `"AHA night"`, `"Mask night"`, `"Rest night"`) for `pm` when not skipped or blocked. |
+| `nightLabel` | `String` | No (omitted if null) | Night label (`"Recovery night"`, `"Retinol night"`, `"AHA night"`, `"Mask night"`, `"Rest night"`) for `pm` when not skipped or blocked. |
 | `streak` | `int` | Yes | Current streak count. |
 | `streakText` | `String` | Yes | `"Streak: N day(s)"`. |
 | `emptyMessage` | `String` | No (omitted if null) | `"Add products in the app"` when `isBlocked == true`. |
 
 ## 6. Backup Consistency Summary
 
-Exact backup envelope, validation failures, and atomic restore ordering (`themeMode` -> `routineConfig` -> `reminderSettings` -> `dailyLogs` -> `dayOverrides` -> `products` last, with snapshot rollback on failure) are specified in [BACKUP_FORMAT.md](BACKUP_FORMAT.md). Both documents share identical field names, `1..2147482999` product ID rules, `RoutineConfig` limits (`0..3` retinol/AHA, `0..(7 - retinol - AHA)` mask), optional `routineConfig` defaults, and optional `dayOverrides` validation.
+Exact backup envelope, validation failures, and atomic 7-key restore ordering (`themeMode` -> `routineConfig` -> `reminderSettings` -> `dailyLogs` -> `dayOverrides` -> `irritationMode` -> `products` last, with snapshot rollback on failure) are specified in [BACKUP_FORMAT.md](BACKUP_FORMAT.md). Both documents share identical field names, `1..2147482999` product ID rules, `RoutineConfig` limits (`0..3` retinol/AHA, `0..(7 - retinol - AHA)` mask), optional `routineConfig`/`dayOverrides`/`irritationMode` handling, and clearing of expired `irritationMode` on apply.
