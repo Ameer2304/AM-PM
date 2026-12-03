@@ -5,8 +5,10 @@ import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifi
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
+import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
@@ -184,6 +186,27 @@ void main() {
       expect(notifier.state, isEmpty);
       expect(store.data[dayOverridesStorageKey], isNull);
     });
+
+    test('IrritationModeNotifier returns false and keeps prior state',
+        () async {
+      final store = _ControllableKeyValueStore();
+      final notifier = IrritationModeNotifier(
+        SessionManager(store: store),
+        now: () => DateTime(2026, 12, 3),
+      );
+
+      store.throwOnWrite = true;
+      expect(
+        await notifier.start(
+          severity: IrritationSeverity.mild,
+          days: 3,
+          gentleRestart: true,
+        ),
+        isFalse,
+      );
+      expect(notifier.state, isNull);
+      expect(store.data[irritationModeStorageKey], isNull);
+    });
   });
 
   group('Corrupt stored values are preserved under am_pm_corrupt_<name>_<ts>',
@@ -198,6 +221,7 @@ void main() {
         reminderSettingsStorageKey: corruptPayload,
         routineConfigStorageKey: corruptPayload,
         dayOverridesStorageKey: corruptPayload,
+        irritationModeStorageKey: corruptPayload,
         themeStorageKey: 'invalid-theme',
       });
       final session = SessionManager(store: store);
@@ -211,6 +235,10 @@ void main() {
         session,
         now: () => DateTime(2026, 12, 2),
       );
+      final irritation = IrritationModeNotifier(
+        session,
+        now: () => DateTime(2026, 12, 2),
+      );
       final theme = ThemeModeNotifier(session);
 
       // Flush microtasks from best-effort preserveCorruptValue calls.
@@ -221,6 +249,7 @@ void main() {
       expect(reminders.state, const ReminderSettings());
       expect(routine.state, RoutineConfig.defaults);
       expect(overrides.state, isEmpty);
+      expect(irritation.state, isNull);
       expect(theme.state, ThemeMode.system);
 
       // Each corrupt key has exactly one preserved backup holding the raw value.
@@ -230,6 +259,7 @@ void main() {
         'reminder_settings': corruptPayload,
         'routine_config': corruptPayload,
         'day_overrides': corruptPayload,
+        'irritation_mode': corruptPayload,
         'theme_mode': 'invalid-theme',
       }.entries) {
         final matchingKeys = store.data.keys

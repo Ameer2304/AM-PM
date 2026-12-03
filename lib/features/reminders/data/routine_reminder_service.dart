@@ -6,6 +6,7 @@ import 'package:am_pm/features/reminders/domain/reminder_message_builder.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
+import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/widget/domain/widget_summary.dart';
 
@@ -14,8 +15,10 @@ final routineReminderServiceProvider = Provider<RoutineReminderService>((ref) {
   return RoutineReminderService(notificationService);
 });
 
-/// Schedules and cancels the 14 weekday Morning/Night routine reminders
-/// without disturbing product expiry notifications.
+/// Schedules and cancels the 14 weekday Morning/Night routine reminders plus
+/// bounded one-shots for today overrides (`2147483102..2147483103`) and
+/// Irritation Mode / gentle restart (`2147483200..2147483273`), without
+/// disturbing product expiry notifications.
 class RoutineReminderService {
   final LocalNotificationService _notificationService;
   final tz.TZDateTime Function() _nowProvider;
@@ -78,18 +81,12 @@ class RoutineReminderService {
   }
 
   /// Cancels only this feature's reminder IDs (14 weekly + 2 override
-  /// one-shots) and schedules weekly alarms using the PLANNED routine text.
-  /// Serialized and never throws.
-  ///
-  /// When [todayOverride] skips a slot for today, that weekly alarm is delayed
-  /// to next week (`delayFirstFire: true`). When [todayOverride] swaps or skips
-  /// an active and changes today's text before the reminder time, the weekly
-  /// alarm is delayed to next week with the PLANNED text and ONE one-shot
-  /// notification (`2147483102` morning / `2147483103` night) is scheduled for
-  /// today with the effective text.
+  /// one-shots + 74 irritation-mode one-shot IDs) and schedules weekly alarms
+  /// using the PLANNED routine text. Serialized and never throws.
   Future<void> reschedule({
     required ReminderSettings settings,
     required RoutinePlan plan,
+    IrritationMode? irritationMode,
     DaySlotOverrides? todayOverride,
     DayRoutine? todayEffectiveRoutine,
     bool isMorningDoneToday = false,
@@ -99,6 +96,7 @@ class RoutineReminderService {
       (_) => _rescheduleInternal(
         settings: settings,
         plan: plan,
+        irritationMode: irritationMode,
         todayOverride: todayOverride,
         todayEffectiveRoutine: todayEffectiveRoutine,
         isMorningDoneToday: isMorningDoneToday,
@@ -108,18 +106,10 @@ class RoutineReminderService {
     return _pendingOp;
   }
 
-  static bool _isSameDay(tz.TZDateTime a, tz.TZDateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
-
-  static DateTime? _laterDate(DateTime? a, DateTime? b) {
-    if (a == null) return b;
-    if (b == null) return a;
-    return a.isAfter(b) ? a : b;
-  }
-
   Future<void> _rescheduleInternal({
     required ReminderSettings settings,
     required RoutinePlan plan,
+    IrritationMode? irritationMode,
     DaySlotOverrides? todayOverride,
     DayRoutine? todayEffectiveRoutine,
     required bool isMorningDoneToday,
@@ -129,9 +119,13 @@ class RoutineReminderService {
       for (final id in ReminderMessageBuilder.allReminderIds()) {
         await _notificationService.cancelNotificationById(id);
       }
-      // Always clear prior today-only override one-shots so Undo, Skip,
-      // Pause, Disable, Done, or midnight refresh never leaves a stale alarm.
+      // Always clear prior today-only override one-shots and irritation-mode
+      // one-shots so ending early, updating, pausing, disabling, Done, or
+      // midnight refresh never leaves a stale alarm.
       for (final id in RoutineNotificationActions.allOverrideOneShotIds()) {
+        await _notificationService.cancelNotificationById(id);
+      }
+      for (final id in RoutineNotificationActions.allIrritationOneShotIds()) {
         await _notificationService.cancelNotificationById(id);
       }
 
@@ -140,8 +134,6 @@ class RoutineReminderService {
       final isMorningSkippedToday = todayOverride?.isMorningSkipped == true;
       final isNightSkippedToday = todayOverride?.isNightSkipped == true;
 
-      // Cancel pending one-shot snoozes whenever reminders are paused, the
-      // slot is disabled, or the slot is skipped for today.
       if (!settings.morningEnabled || isPaused || isMorningSkippedToday) {
         await _notificationService.cancelNotificationById(
           RoutineNotificationActions.snoozeNotificationId(WidgetSlot.morning),
@@ -161,8 +153,6 @@ class RoutineReminderService {
       final scheduleMode = canExact
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle;
-      final pauseNotBefore = isPaused ? settings.pausedUntil : null;
-      final tomorrow = DateTime(now.year, now.month, now.day + 1);
 
       for (var weekday = 1; weekday <= 7; weekday++) {
         final dayRoutine = plan.days[weekday];
@@ -171,16 +161,15 @@ class RoutineReminderService {
 
         await _scheduleSlot(
           weekday: weekday,
-          isMorning: true,
+          slot: WidgetSlot.morning,
           slotEnabled: settings.morningEnabled,
-          isPaused: isPaused,
+          pausedUntil: settings.pausedUntil,
           time: settings.morningTime,
           now: now,
           scheduleMode: scheduleMode,
-          pauseNotBefore: pauseNotBefore,
-          tomorrow: tomorrow,
+          plan: plan,
+          irritationMode: irritationMode,
           weeklyDayRoutine: dayRoutine,
-          isTodayWeekday: isTodayWeekday,
           todaySlotOverride: isTodayWeekday ? todayOverride?.morning : null,
           todayEffectiveRoutine:
               isTodayWeekday ? todayEffectiveRoutine : null,
@@ -189,16 +178,15 @@ class RoutineReminderService {
 
         await _scheduleSlot(
           weekday: weekday,
-          isMorning: false,
+          slot: WidgetSlot.night,
           slotEnabled: settings.nightEnabled,
-          isPaused: isPaused,
+          pausedUntil: settings.pausedUntil,
           time: settings.nightTime,
           now: now,
           scheduleMode: scheduleMode,
-          pauseNotBefore: pauseNotBefore,
-          tomorrow: tomorrow,
+          plan: plan,
+          irritationMode: irritationMode,
           weeklyDayRoutine: dayRoutine,
-          isTodayWeekday: isTodayWeekday,
           todaySlotOverride: isTodayWeekday ? todayOverride?.night : null,
           todayEffectiveRoutine:
               isTodayWeekday ? todayEffectiveRoutine : null,
@@ -215,69 +203,60 @@ class RoutineReminderService {
 
   Future<void> _scheduleSlot({
     required int weekday,
-    required bool isMorning,
+    required WidgetSlot slot,
     required bool slotEnabled,
-    required bool isPaused,
+    required DateTime? pausedUntil,
     required ReminderTime time,
     required tz.TZDateTime now,
     required AndroidScheduleMode scheduleMode,
-    required DateTime? pauseNotBefore,
-    required DateTime tomorrow,
+    required RoutinePlan plan,
+    required IrritationMode? irritationMode,
     required DayRoutine weeklyDayRoutine,
-    required bool isTodayWeekday,
     required SlotOverride? todaySlotOverride,
     required DayRoutine? todayEffectiveRoutine,
     required bool isSlotDoneToday,
   }) async {
-    final slot = isMorning ? WidgetSlot.morning : WidgetSlot.night;
+    final isMorning = slot == WidgetSlot.morning;
     final weeklyMessage = ReminderMessageBuilder.build(
       dayRoutine: weeklyDayRoutine,
       isMorning: isMorning,
     );
-    final effectiveTodayMessage = isTodayWeekday && todayEffectiveRoutine != null
-        ? ReminderMessageBuilder.build(
-            dayRoutine: todayEffectiveRoutine,
-            isMorning: isMorning,
-          )
-        : null;
 
+    final slotPlan = RoutineNotificationActions.planWeekdaySlotSchedule(
+      weekday: weekday,
+      slot: slot,
+      slotEnabled: slotEnabled,
+      time: time,
+      now: now,
+      pausedUntil: pausedUntil,
+      plan: plan,
+      irritationMode: irritationMode,
+      todaySlotOverride: todaySlotOverride,
+      todayEffectiveRoutine: todayEffectiveRoutine,
+      isSlotDoneToday: isSlotDoneToday,
+    );
+
+    final payload = RoutineNotificationActions.payloadForSlot(slot);
     final normalDate = nextInstanceOfWeekdayAndTime(
       weekday: weekday,
       hour: time.hour,
       minute: time.minute,
       now: now,
     );
-    final timeHasPassedToday = isTodayWeekday && !_isSameDay(normalDate, now);
 
-    final decision = RoutineNotificationActions.decideSlotSchedule(
-      slotEnabled: slotEnabled,
-      isPaused: isPaused,
-      isTodayWeekday: isTodayWeekday,
-      timeHasPassedToday: timeHasPassedToday,
-      todayOverride: todaySlotOverride,
-      weeklyMessage: weeklyMessage,
-      effectiveTodayMessage: effectiveTodayMessage,
-      isSlotDoneToday: isSlotDoneToday,
-    );
-
-    final payload = RoutineNotificationActions.payloadForSlot(slot);
-
-    if (decision.weeklyAction != WeeklyAlarmAction.none &&
+    if (slotPlan.weeklyAction != WeeklyAlarmAction.none &&
         weeklyMessage != null) {
-      final slotNotBefore =
-          decision.weeklyAction == WeeklyAlarmAction.delayToNextWeek
-              ? _laterDate(pauseNotBefore, tomorrow)
-              : pauseNotBefore;
       final scheduledDate = nextInstanceOfWeekdayAndTime(
         weekday: weekday,
         hour: time.hour,
         minute: time.minute,
         now: now,
-        notBeforeDate: slotNotBefore,
+        notBeforeDate: slotPlan.weeklyNotBeforeDate,
       );
 
       // Weekly alarm always uses the PLANNED message and keeps weekly
-      // repetition even when delayed by a pause, skip, or today-only override.
+      // repetition even when delayed by a pause, skip, today override, or
+      // irritation mode / gentle restart.
       await _notificationService.scheduleWeeklyRoutineReminder(
         id: ReminderMessageBuilder.notificationId(
           weekday: weekday,
@@ -295,12 +274,33 @@ class RoutineReminderService {
       );
     }
 
-    final oneShotMessage = decision.oneShotMessage;
-    if (oneShotMessage != null) {
+    for (final oneShot in slotPlan.modeOneShots) {
+      final fireAt = tz.TZDateTime(
+        now.location,
+        oneShot.date.year,
+        oneShot.date.month,
+        oneShot.date.day,
+        time.hour,
+        time.minute,
+      );
+      await _notificationService.scheduleWeeklyRoutineReminder(
+        id: oneShot.id,
+        title: oneShot.message.title,
+        body: oneShot.message.body,
+        scheduledDate: fireAt,
+        scheduleMode: scheduleMode,
+        payload: payload,
+        repeatWeekly: false,
+        delayFirstFire: false,
+      );
+    }
+
+    final todayOneShot = slotPlan.todayOverrideOneShot;
+    if (todayOneShot != null) {
       await _notificationService.scheduleWeeklyRoutineReminder(
         id: RoutineNotificationActions.overrideOneShotNotificationId(slot),
-        title: oneShotMessage.title,
-        body: oneShotMessage.body,
+        title: todayOneShot.title,
+        body: todayOneShot.body,
         scheduledDate: normalDate,
         scheduleMode: scheduleMode,
         payload: payload,

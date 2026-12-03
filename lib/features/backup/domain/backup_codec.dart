@@ -3,13 +3,14 @@ import 'dart:convert';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
+import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 
 const String backupAppId = 'am_pm';
 const int backupSchemaVersion = 1;
-const String backupAppVersion = '1.6.1+14';
+const String backupAppVersion = '1.7.0+15';
 const Set<String> validBackupThemeModes = {'system', 'light', 'dark'};
 
 /// Full offline snapshot of AM/PM user data for export and restore.
@@ -23,6 +24,7 @@ class BackupData {
   final String themeMode;
   final RoutineConfig routineConfig;
   final Map<String, DaySlotOverrides> dayOverrides;
+  final IrritationMode? irritationMode;
 
   BackupData({
     this.schemaVersion = backupSchemaVersion,
@@ -34,6 +36,7 @@ class BackupData {
     required this.themeMode,
     this.routineConfig = RoutineConfig.defaults,
     Map<String, DaySlotOverrides> dayOverrides = const {},
+    this.irritationMode,
   })  : products = List<SkinCareProduct>.unmodifiable(products),
         dailyLogs = Map<String, DailyLogRecord>.unmodifiable(dailyLogs),
         dayOverrides = Map<String, DaySlotOverrides>.unmodifiable(dayOverrides);
@@ -50,6 +53,7 @@ class BackupData {
         other.themeMode == themeMode &&
         other.reminderSettings == reminderSettings &&
         other.routineConfig == routineConfig &&
+        other.irritationMode == irritationMode &&
         _productsEqual(other.products, products) &&
         _dailyLogsEqual(other.dailyLogs, dailyLogs) &&
         _dayOverridesEqual(other.dayOverrides, dayOverrides);
@@ -63,6 +67,7 @@ class BackupData {
         themeMode,
         reminderSettings,
         routineConfig,
+        irritationMode,
         products.length,
         dailyLogs.length,
         dayOverrides.length,
@@ -215,6 +220,8 @@ class BackupCodec {
         'themeMode': data.themeMode,
         'routineConfig': data.routineConfig.toJson(),
         'dayOverrides': DayOverrideCodec.toJsonMap(data.dayOverrides),
+        if (data.irritationMode != null)
+          'irritationMode': data.irritationMode!.toJson(),
       },
     };
 
@@ -487,6 +494,22 @@ class BackupCodec {
         dayOverrides = parsedOverrides;
       }
 
+      // 8. Validate optional irritationMode (omitted in pre-1.7.0 backups -> null)
+      IrritationMode? irritationMode;
+      if (data.containsKey('irritationMode')) {
+        final parsedMode =
+            IrritationMode.tryFromJson(data['irritationMode']);
+        if (parsedMode == null) {
+          return const BackupDecodeError(
+            BackupDecodeFailure(
+              BackupDecodeFailureType.invalidSection,
+              'Invalid irritationMode section',
+            ),
+          );
+        }
+        irritationMode = parsedMode;
+      }
+
       return BackupDecodeSuccess(
         BackupData(
           schemaVersion: rawVersion,
@@ -498,6 +521,7 @@ class BackupCodec {
           themeMode: rawThemeMode,
           routineConfig: routineConfig,
           dayOverrides: dayOverrides,
+          irritationMode: irritationMode,
         ),
       );
     } catch (e) {

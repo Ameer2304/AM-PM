@@ -49,6 +49,8 @@ enum SlotOverride {
       this == swapAha ||
       this == swapMask;
 
+  bool get isStrongSwap => this == swapRetinol || this == swapAha;
+
   bool get isAllowedForMorning => this == skipActive || this == skipSlot;
 
   NightSwapType? get swapType {
@@ -265,16 +267,19 @@ class DayOverrideResolver {
       steps.any(isRemovableActiveOrMask);
 
   /// Returns the night swap types possible for [products] on [date] (never
-  /// including expired products or actives absent from the shelf).
+  /// including expired products or actives absent from the shelf). When
+  /// [allowStrongActives] is `false` (e.g. during active Irritation Mode),
+  /// Retinol and AHA swaps are omitted.
   static List<NightSwapType> availableNightSwaps({
     required List<SkinCareProduct> products,
     required DateTime date,
+    bool allowStrongActives = true,
   }) {
     final pools = _classifyPmPools(products: products, date: date);
     return List<NightSwapType>.unmodifiable([
       NightSwapType.rest,
-      if (pools.retinol.isNotEmpty) NightSwapType.retinol,
-      if (pools.aha.isNotEmpty) NightSwapType.aha,
+      if (allowStrongActives && pools.retinol.isNotEmpty) NightSwapType.retinol,
+      if (allowStrongActives && pools.aha.isNotEmpty) NightSwapType.aha,
       if (pools.masks.isNotEmpty) NightSwapType.mask,
     ]);
   }

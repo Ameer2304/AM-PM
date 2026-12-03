@@ -8,6 +8,7 @@ import 'package:am_pm/features/reminders/domain/reminder_message_builder.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
+import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_engine.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
@@ -1021,6 +1022,112 @@ void main() {
       expect(roundTripped.am.isSkipped, isTrue);
       expect(roundTripped.pm.nightLabel, 'Retinol night');
       expect(roundTripped.pm.stepCount, 5);
+    });
+  });
+
+  group('RoutineReminderService Irritation Mode integration & idempotency', () {
+    test(
+        'schedules mode one-shots without mutating weekly text, cancels on endEarly, and is idempotent',
+        () async {
+      tz_data.initializeTimeZones();
+      final utc = tz.UTC;
+      // Wednesday 2026-12-02 08:00 (AHA night in default plan).
+      final wedNow = tz.TZDateTime(utc, 2026, 12, 2, 8, 0);
+      final shelf = _fullShelf();
+      final plan = RoutineEngine.generate(shelf, today: wedNow);
+      const settings = ReminderSettings(
+        morningEnabled: false,
+        nightEnabled: true,
+        nightTime: ReminderTime(hour: 21, minute: 30),
+      );
+      final mode = IrritationMode.start(
+        today: wedNow,
+        severity: IrritationSeverity.mild,
+        days: 3, // Wed Dec 2 .. Fri Dec 4; gentle restart Dec 5..11
+        gentleRestart: true,
+      );
+
+      final notifications = _RecordingNotificationService();
+      final service = RoutineReminderService(
+        notifications,
+        nowProvider: () => wedNow,
+      );
+
+      await service.reschedule(
+        settings: settings,
+        plan: plan,
+        irritationMode: mode,
+      );
+      final firstPass = List.of(notifications.scheduledAlarms);
+
+      // Reschedule twice -> identical scheduled alarms (idempotent).
+      notifications.scheduledAlarms.clear();
+      notifications.canceledIds.clear();
+      await service.reschedule(
+        settings: settings,
+        plan: plan,
+        irritationMode: mode,
+      );
+      expect(notifications.scheduledAlarms.length, firstPass.length);
+      for (var i = 0; i < firstPass.length; i++) {
+        expect(notifications.scheduledAlarms[i].id, firstPass[i].id);
+        expect(notifications.scheduledAlarms[i].title, firstPass[i].title);
+        expect(
+          notifications.scheduledAlarms[i].scheduledDate,
+          firstPass[i].scheduledDate,
+        );
+      }
+
+      // Wed Dec 2 & Fri Dec 4 get Recovery night one-shots; Fri Dec 11 (2nd
+      // Retinol night in restart week) gets Rest night one-shot.
+      final oneShots = notifications.scheduledAlarms
+          .where((a) => RoutineNotificationActions.isIrritationOneShotId(a.id))
+          .toList()
+        ..sort((a, b) => a.scheduledDate.compareTo(b.scheduledDate));
+      expect(oneShots.length, 3);
+      expect(oneShots.every((a) => !a.repeatWeekly), isTrue);
+      expect(
+        oneShots.map((a) => a.title).toList(),
+        [
+          'Night routine: Recovery night',
+          'Night routine: Recovery night',
+          'Night routine: Rest night',
+        ],
+      );
+
+      // Repeating Wednesday & Friday weekly alarms kept planned text and delayed past affected dates.
+      final wedWeekly = notifications.scheduledAlarms.singleWhere(
+        (a) =>
+            a.id ==
+            ReminderMessageBuilder.notificationId(
+              weekday: DateTime.wednesday,
+              slot: ReminderMessageBuilder.nightSlot,
+            ),
+      );
+      expect(wedWeekly.repeatWeekly, isTrue);
+      expect(wedWeekly.delayFirstFire, isTrue);
+      expect(wedWeekly.title, 'Night routine: AHA night');
+      expect(wedWeekly.scheduledDate, tz.TZDateTime(utc, 2026, 12, 9, 21, 30));
+
+      // Ending early cancels all 74 reserved mode IDs and restores normal 7 Night alarms.
+      notifications.scheduledAlarms.clear();
+      notifications.canceledIds.clear();
+      await service.reschedule(
+        settings: settings,
+        plan: plan,
+        irritationMode: mode.copyWith(endedEarly: true),
+      );
+      expect(
+        notifications.canceledIds,
+        containsAll(RoutineNotificationActions.allIrritationOneShotIds()),
+      );
+      expect(notifications.scheduledAlarms.length, 7);
+      expect(
+        notifications.scheduledAlarms.any(
+          (a) => RoutineNotificationActions.isIrritationOneShotId(a.id),
+        ),
+        isFalse,
+      );
     });
   });
 }

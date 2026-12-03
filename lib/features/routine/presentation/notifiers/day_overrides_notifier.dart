@@ -136,6 +136,21 @@ class DayOverridesNotifier
     return setSlotOverride(date: date, slot: slot, override: null);
   }
 
+  /// Clears tonight's swap if it is a strong-active swap (`swap_retinol` or
+  /// `swap_aha`), called when Irritation Mode starts.
+  Future<bool> dropStrongNightSwapForDate(DateTime date) async {
+    final dateKey = StreakCalculator.dateKey(date);
+    final nightOverride = state[dateKey]?.night;
+    if (nightOverride == null || !nightOverride.isStrongSwap) {
+      return true;
+    }
+    return setSlotOverride(
+      date: date,
+      slot: WidgetSlot.night,
+      override: null,
+    );
+  }
+
   Future<void> _cancelNotificationSafe(int id) async {
     final cancel = _cancelNotification;
     if (cancel == null) return;

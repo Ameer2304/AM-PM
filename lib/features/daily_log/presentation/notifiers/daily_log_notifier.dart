@@ -253,6 +253,10 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
     for (final id in [
       RoutineNotificationActions.snoozeNotificationId(slot),
       RoutineNotificationActions.overrideOneShotNotificationId(slot),
+      RoutineNotificationActions.irritationOneShotNotificationId(
+        dayIndex: 0,
+        slot: slot,
+      ),
     ]) {
       try {
         await cancel(id);

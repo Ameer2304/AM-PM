@@ -11,9 +11,12 @@ import 'package:am_pm/features/nav_bar/nav_bar_notifier.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
 import 'package:am_pm/features/reminders/presentation/views/reminders_view.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
+import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
+import 'package:am_pm/features/routine/presentation/widgets/irritation_mode_sheet.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 import 'package:am_pm/features/widget/domain/widget_summary.dart';
@@ -89,6 +92,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
 
   void _refreshTodayIfNeeded() {
     ref.read(reminderSettingsProvider.notifier).clearExpiredPauseIfNeeded();
+    ref.read(irritationModeProvider.notifier).clearExpiredIfNeeded();
     final nowDate = _calendarDate(DateTime.now());
     if (nowDate != _today) {
       setState(() {
@@ -96,13 +100,15 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
       });
       ref.invalidate(routinePlanProvider);
       ref.invalidate(dayOverridesProvider);
+      ref.invalidate(irritationModeProvider);
     }
   }
 
   Future<void> _applySlotOverride({
     required WidgetSlot slot,
     required SlotOverride? override,
-    required DayRoutine plannedDayRoutine,
+    required RoutinePlan plan,
+    required IrritationMode? irritationMode,
     required List<SkinCareProduct> products,
     bool isUndo = false,
   }) async {
@@ -118,11 +124,12 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
 
     final updatedOverride =
         ref.read(dayOverridesProvider)[StreakCalculator.dateKey(_today)];
-    final effectiveRoutine = DayOverrideResolver.apply(
-      planned: plannedDayRoutine,
+    final effectiveRoutine = IrritationModeResolver.resolveEffectiveDay(
+      plan: plan,
       products: products,
       date: _today,
-      override: updatedOverride,
+      mode: irritationMode,
+      dayOverride: updatedOverride,
     );
     final logOk =
         await ref.read(dailyLogProvider.notifier).recomputeDoneForDate(
@@ -138,9 +145,10 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
   void _showAdjustSheet({
     required BuildContext context,
     required WidgetSlot slot,
-    required DayRoutine plannedDayRoutine,
+    required DayRoutine modeBaselineDayRoutine,
     required DayRoutine effectiveDayRoutine,
     required RoutinePlan plan,
+    required IrritationMode? irritationMode,
     required List<SkinCareProduct> products,
     required bool isDark,
   }) {
@@ -148,11 +156,14 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
     final currentSteps = isMorning ? effectiveDayRoutine.am : effectiveDayRoutine.pm;
     final canSkipActive =
         DayOverrideResolver.hasRemovableActiveOrMask(currentSteps);
+    final isIrritationActive =
+        irritationMode != null && irritationMode.isActiveOn(_today);
     final availableSwaps = isMorning
         ? const <NightSwapType>[]
         : DayOverrideResolver.availableNightSwaps(
             products: products,
             date: _today,
+            allowStrongActives: !isIrritationActive,
           );
 
     showModalBottomSheet<void>(
@@ -213,7 +224,8 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                       _applySlotOverride(
                         slot: slot,
                         override: SlotOverride.skipActive,
-                        plannedDayRoutine: plannedDayRoutine,
+                        plan: plan,
+                        irritationMode: irritationMode,
                         products: products,
                       );
                     },
@@ -231,7 +243,8 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                     _applySlotOverride(
                       slot: slot,
                       override: SlotOverride.skipSlot,
-                      plannedDayRoutine: plannedDayRoutine,
+                      plan: plan,
+                      irritationMode: irritationMode,
                       products: products,
                     );
                   },
@@ -248,9 +261,10 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                       Navigator.of(sheetContext).pop();
                       _showSwapNightSheet(
                         context: context,
-                        plannedDayRoutine: plannedDayRoutine,
+                        modeBaselineDayRoutine: modeBaselineDayRoutine,
                         effectiveDayRoutine: effectiveDayRoutine,
                         plan: plan,
+                        irritationMode: irritationMode,
                         products: products,
                         availableSwaps: availableSwaps,
                         isDark: isDark,
@@ -268,15 +282,17 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
 
   void _showSwapNightSheet({
     required BuildContext context,
-    required DayRoutine plannedDayRoutine,
+    required DayRoutine modeBaselineDayRoutine,
     required DayRoutine effectiveDayRoutine,
     required RoutinePlan plan,
+    required IrritationMode? irritationMode,
     required List<SkinCareProduct> products,
     required List<NightSwapType> availableSwaps,
     required bool isDark,
   }) {
     final swapWarnings = DayOverrideResolver.nightSwapWarnings(plan);
-    final plannedSwapType = NightSwapType.fromPmLabel(plannedDayRoutine.pmLabel);
+    final plannedSwapType =
+        NightSwapType.fromPmLabel(modeBaselineDayRoutine.pmLabel);
     final currentSwapType =
         NightSwapType.fromPmLabel(effectiveDayRoutine.pmLabel);
 
@@ -379,7 +395,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                     builder: (_) {
                       final type = availableSwaps[i];
                       final preview = DayOverrideResolver.apply(
-                        planned: plannedDayRoutine,
+                        planned: modeBaselineDayRoutine,
                         products: products,
                         date: _today,
                         override: DaySlotOverrides(night: type.override),
@@ -409,7 +425,8 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                                 _applySlotOverride(
                                   slot: WidgetSlot.night,
                                   override: isPlanned ? null : type.override,
-                                  plannedDayRoutine: plannedDayRoutine,
+                                  plan: plan,
+                                  irritationMode: irritationMode,
                                   products: products,
                                   isUndo: isPlanned,
                                 );
@@ -439,19 +456,36 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
     final logs = ref.watch(dailyLogProvider);
     final reminderSettings = ref.watch(reminderSettingsProvider);
     final overrides = ref.watch(dayOverridesProvider);
+    final irritationMode = ref.watch(irritationModeProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final formattedDate = DateFormat('EEEE, d MMM yyyy').format(_today);
     final plannedDayRoutine = plan.forDate(_today);
+    final modeBaselineDayRoutine = IrritationModeResolver.applyToDay(
+      planned: plannedDayRoutine,
+      plan: plan,
+      date: _today,
+      mode: irritationMode,
+    );
     final todayKey = StreakCalculator.dateKey(_today);
     final todayOverride = overrides[todayKey];
-    final dayRoutine = DayOverrideResolver.apply(
-      planned: plannedDayRoutine,
+    final dayRoutine = IrritationModeResolver.resolveEffectiveDay(
+      plan: plan,
       products: products,
       date: _today,
-      override: todayOverride,
+      mode: irritationMode,
+      dayOverride: todayOverride,
     );
     final record = logs[todayKey] ?? const DailyLogRecord();
+
+    final isIrritationActive =
+        irritationMode != null && irritationMode.isActiveOn(_today);
+    final isIrritationEffective =
+        irritationMode != null && irritationMode.isEffectiveOn(_today);
+    final hasStrongActives = IrritationModeResolver.hasStrongActiveProducts(
+      products,
+      date: _today,
+    );
 
     final amPlanIds = dayRoutine.am.map((step) => step.product.id).toSet();
     final pmPlanIds = dayRoutine.pm.map((step) => step.product.id).toSet();
@@ -464,13 +498,14 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
         dayRoutine.pm.isNotEmpty && checkedPmIds.length == dayRoutine.pm.length;
     final canAdjustMorning = !amDone &&
         todayOverride?.isMorningSkipped != true &&
-        plannedDayRoutine.am.isNotEmpty;
+        modeBaselineDayRoutine.am.isNotEmpty;
     final canAdjustNight = !pmDone &&
         todayOverride?.isNightSkipped != true &&
-        (plannedDayRoutine.pm.isNotEmpty ||
+        (modeBaselineDayRoutine.pm.isNotEmpty ||
             DayOverrideResolver.availableNightSwaps(
               products: products,
               date: _today,
+              allowStrongActives: !isIrritationActive,
             ).length >
                 1);
 
@@ -487,6 +522,14 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
       skippedDates: excusedDates,
     );
     final streakText = 'Streak: $streak ${streak == 1 ? 'day' : 'days'}';
+
+    final nightRecoveryNote = isIrritationActive &&
+            todayOverride?.isNightSkipped != true &&
+            dayRoutine.pmLabel == IrritationModeResolver.recoveryNightLabel
+        ? (hasStrongActives
+            ? 'Strong actives paused. Keeping gentle steps.'
+            : 'No strong actives on shelf to pause. Keeping gentle steps.')
+        : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -597,6 +640,18 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                     label: streakText,
                     isDark: isDark,
                   ),
+                  if (isIrritationEffective) ...[
+                    12.h.verticalSpace,
+                    IrritationStatusBanner(
+                      mode: irritationMode,
+                      today: _today,
+                      isDark: isDark,
+                      onEndEarly: () => endIrritationModeWithUiEffects(
+                        ref: ref,
+                        today: _today,
+                      ),
+                    ),
+                  ],
                   14.h.verticalSpace,
                   _ChecklistSectionCard(
                     title: 'Morning',
@@ -609,9 +664,10 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                         ? () => _showAdjustSheet(
                               context: context,
                               slot: WidgetSlot.morning,
-                              plannedDayRoutine: plannedDayRoutine,
+                              modeBaselineDayRoutine: modeBaselineDayRoutine,
                               effectiveDayRoutine: dayRoutine,
                               plan: plan,
+                              irritationMode: irritationMode,
                               products: products,
                               isDark: isDark,
                             )
@@ -620,7 +676,8 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                         ? () => _applySlotOverride(
                               slot: WidgetSlot.morning,
                               override: null,
-                              plannedDayRoutine: plannedDayRoutine,
+                              plan: plan,
+                              irritationMode: irritationMode,
                               products: products,
                               isUndo: true,
                             )
@@ -645,6 +702,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                     badgeLabel: todayOverride?.isNightSkipped == true
                         ? null
                         : dayRoutine.pmLabel,
+                    noteText: nightRecoveryNote,
                     steps: dayRoutine.pm,
                     checkedIds: checkedPmIds,
                     activeOverride: todayOverride?.night,
@@ -653,9 +711,10 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                         ? () => _showAdjustSheet(
                               context: context,
                               slot: WidgetSlot.night,
-                              plannedDayRoutine: plannedDayRoutine,
+                              modeBaselineDayRoutine: modeBaselineDayRoutine,
                               effectiveDayRoutine: dayRoutine,
                               plan: plan,
+                              irritationMode: irritationMode,
                               products: products,
                               isDark: isDark,
                             )
@@ -664,7 +723,8 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                         ? () => _applySlotOverride(
                               slot: WidgetSlot.night,
                               override: null,
-                              plannedDayRoutine: plannedDayRoutine,
+                              plan: plan,
+                              irritationMode: irritationMode,
                               products: products,
                               isUndo: true,
                             )
@@ -682,6 +742,33 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                       }
                     },
                   ),
+                  if (!isIrritationEffective) ...[
+                    14.h.verticalSpace,
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => showIrritationModeSheet(
+                          context: context,
+                          ref: ref,
+                          today: _today,
+                        ),
+                        icon: const Icon(Icons.healing_outlined, size: 18),
+                        label: const Text('Skin feels irritated'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Palette.primaryColor,
+                          side: BorderSide(
+                            color: isDark
+                                ? Palette.darkGrey
+                                : Palette.borderColor,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: EdgeInsets.symmetric(vertical: 12.h),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -897,6 +984,7 @@ class _ChecklistSectionCard extends StatelessWidget {
   final String title;
   final IconData icon;
   final String? badgeLabel;
+  final String? noteText;
   final List<RoutineStep> steps;
   final Set<int> checkedIds;
   final SlotOverride? activeOverride;
@@ -913,6 +1001,7 @@ class _ChecklistSectionCard extends StatelessWidget {
     required this.isDark,
     required this.onToggle,
     this.badgeLabel,
+    this.noteText,
     this.activeOverride,
     this.onAdjust,
     this.onUndoOverride,
@@ -990,6 +1079,15 @@ class _ChecklistSectionCard extends StatelessWidget {
               ],
             ],
           ),
+          if (noteText != null) ...[
+            6.h.verticalSpace,
+            TextWidget(
+              noteText!,
+              fontSize: kfsVeryTiny,
+              fontWeight: w400,
+              textColor: isDark ? Colors.white70 : Palette.text1,
+            ),
+          ],
           if (activeOverride != null && onUndoOverride != null) ...[
             10.h.verticalSpace,
             _OverrideBanner(

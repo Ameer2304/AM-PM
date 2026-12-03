@@ -4,6 +4,7 @@ import 'package:am_pm/features/backup/domain/backup_codec.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
+import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
@@ -127,6 +128,12 @@ BackupData _sampleBackup() {
         night: SlotOverride.skipSlot,
       ),
     },
+    irritationMode: IrritationMode(
+      startDate: DateTime(2026, 11, 28),
+      endDate: DateTime(2026, 12, 4),
+      severity: IrritationSeverity.moderate,
+      gentleRestart: true,
+    ),
   );
 }
 
@@ -159,6 +166,7 @@ void main() {
             'themeMode',
             'routineConfig',
             'dayOverrides',
+            'irritationMode',
           },
         );
         expect(
@@ -240,18 +248,20 @@ void main() {
     });
 
     test(
-      'old-format schemaVersion 1 backup without routineConfig or dayOverrides imports with defaults',
+      'old-format schemaVersion 1 backup without routineConfig, dayOverrides, or irritationMode imports with defaults',
       () {
         final legacyJson = _sampleJsonMap();
         final data = legacyJson['data'] as Map<String, dynamic>;
         data.remove('routineConfig');
         data.remove('dayOverrides');
+        data.remove('irritationMode');
 
         final result = BackupCodec.decode(jsonEncode(legacyJson));
         expect(result, isA<BackupDecodeSuccess>());
         final decoded = (result as BackupDecodeSuccess).data;
         expect(decoded.routineConfig, equals(RoutineConfig.defaults));
         expect(decoded.dayOverrides, isEmpty);
+        expect(decoded.irritationMode, isNull);
       },
     );
   });
@@ -524,6 +534,55 @@ void main() {
       for (final bad in badOverrides) {
         final json = _sampleJsonMap();
         (json['data'] as Map<String, dynamic>)['dayOverrides'] = bad;
+        expectFailure(
+          jsonEncode(json),
+          BackupDecodeFailureType.invalidSection,
+          'The file is damaged',
+        );
+      }
+    });
+
+    test('invalid irritationMode rejects the entire backup with invalidSection',
+        () {
+      const badModes = <dynamic>[
+        null,
+        'active',
+        <String, dynamic>{},
+        {
+          'startDate': '2026-02-30',
+          'endDate': '2026-03-03',
+          'severity': 'mild',
+          'gentleRestart': true,
+        },
+        {
+          'startDate': '2026-12-05',
+          'endDate': '2026-12-04',
+          'severity': 'mild',
+          'gentleRestart': true,
+        },
+        {
+          'startDate': '2026-12-01',
+          'endDate': '2026-12-31', // 31 days (> 30)
+          'severity': 'strong',
+          'gentleRestart': true,
+        },
+        {
+          'startDate': '2026-12-01',
+          'endDate': '2026-12-07',
+          'severity': 'severe',
+          'gentleRestart': true,
+        },
+        {
+          'startDate': '2026-12-01',
+          'endDate': '2026-12-07',
+          'severity': 'mild',
+          'gentleRestart': 1,
+        },
+      ];
+
+      for (final bad in badModes) {
+        final json = _sampleJsonMap();
+        (json['data'] as Map<String, dynamic>)['irritationMode'] = bad;
         expectFailure(
           jsonEncode(json),
           BackupDecodeFailureType.invalidSection,

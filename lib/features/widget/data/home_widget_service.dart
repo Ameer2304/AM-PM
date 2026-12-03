@@ -17,9 +17,11 @@ import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
+import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_engine.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
@@ -42,16 +44,18 @@ final widgetSyncProvider = Provider<void>((ref) {
   final logs = ref.watch(dailyLogProvider);
   final settings = ref.watch(reminderSettingsProvider);
   final overrides = ref.watch(dayOverridesProvider);
+  final irritationMode = ref.watch(irritationModeProvider);
   final themeMode = ref.watch(themeModeProvider);
   final service = ref.read(homeWidgetServiceProvider);
 
   final now = DateTime.now();
   final todayOverride = overrides[StreakCalculator.dateKey(now)];
-  final effectiveRoutine = DayOverrideResolver.apply(
-    planned: plan.forDate(now),
+  final effectiveRoutine = IrritationModeResolver.resolveEffectiveDay(
+    plan: plan,
     products: products,
     date: now,
-    override: todayOverride,
+    mode: irritationMode,
+    dayOverride: todayOverride,
   );
   final excusedDates = settings.pausedDates.union(
     DayOverrideCodec.fullySkippedDates(overrides),
@@ -279,11 +283,17 @@ Future<String> _runBackgroundAction({
         ) ??
         const <String, DaySlotOverrides>{};
     final todayOverride = overrides[StreakCalculator.dateKey(now)];
-    final effectiveRoutine = DayOverrideResolver.apply(
-      planned: plan.forDate(now),
+    final parsedMode = IrritationMode.tryFromStorageJsonString(
+      session.getRaw(irritationModeStorageKey),
+    );
+    final irritationMode =
+        parsedMode != null && !parsedMode.isExpiredOn(now) ? parsedMode : null;
+    final effectiveRoutine = IrritationModeResolver.resolveEffectiveDay(
+      plan: plan,
       products: products,
       date: now,
-      override: todayOverride,
+      mode: irritationMode,
+      dayOverride: todayOverride,
     );
 
     // Re-read the latest daily logs directly from Hive before any write.
@@ -316,12 +326,16 @@ Future<String> _runBackgroundAction({
           },
         );
       }
-      // Cancel any pending snooze or override one-shot for this slot now that
-      // it is marked done.
+      // Cancel any pending snooze, override, or today irritation-mode
+      // one-shot for this slot now that it is marked done.
       final notifications = FlutterLocalNotificationsPlugin();
       for (final id in [
         RoutineNotificationActions.snoozeNotificationId(slot),
         RoutineNotificationActions.overrideOneShotNotificationId(slot),
+        RoutineNotificationActions.irritationOneShotNotificationId(
+          dayIndex: 0,
+          slot: slot,
+        ),
       ]) {
         try {
           await notifications.cancel(id);

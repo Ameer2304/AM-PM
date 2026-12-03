@@ -14,8 +14,10 @@ import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
+import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
@@ -82,6 +84,7 @@ class BackupService {
     reminderSettingsStorageKey,
     dailyLogStorageKey,
     dayOverridesStorageKey,
+    irritationModeStorageKey,
     productsStorageKey,
   ];
 
@@ -107,6 +110,7 @@ class BackupService {
       themeMode: _ref.read(themeModeProvider).name,
       routineConfig: _ref.read(routineConfigProvider),
       dayOverrides: _ref.read(dayOverridesProvider),
+      irritationMode: _ref.read(irritationModeProvider),
     );
 
     final jsonString = BackupCodec.encode(backup);
@@ -160,6 +164,7 @@ class BackupService {
     _ref.invalidate(reminderSettingsProvider);
     _ref.invalidate(dailyLogProvider);
     _ref.invalidate(dayOverridesProvider);
+    _ref.invalidate(irritationModeProvider);
     _ref.invalidate(skinCareProductProvider);
     _ref.invalidate(routinePlanProvider);
   }
@@ -171,10 +176,14 @@ class BackupService {
   /// Only after all writes succeed does it reschedule notifications, request
   /// notification permission (when reminders are enabled), and refresh the
   /// home screen widget.
-  Future<BackupRestoreStatus> applyBackup(BackupData backup) async {
+  Future<BackupRestoreStatus> applyBackup(
+    BackupData backup, {
+    DateTime? now,
+  }) async {
     final sessionManager = _storage;
     final notificationService = _ref.read(notificationServiceProvider);
     final previousProducts = _ref.read(skinCareProductProvider);
+    final currentNow = now ?? DateTime.now();
 
     // 1. Snapshot current raw values for every key this restore will touch.
     final snapshot = <String, dynamic>{
@@ -206,6 +215,16 @@ class BackupService {
         backup.dayOverrides,
         DayOverrideCodec.toJsonMap,
       );
+      final restoredMode = backup.irritationMode;
+      if (restoredMode != null && !restoredMode.isExpiredOn(currentNow)) {
+        await sessionManager.storeObject<IrritationMode>(
+          irritationModeStorageKey,
+          restoredMode,
+          (obj) => obj.toJson(),
+        );
+      } else {
+        await sessionManager.deleteStoredBuiltInType(irritationModeStorageKey);
+      }
       await sessionManager.storeObjectList<SkinCareProduct>(
         productsStorageKey,
         backup.products,
@@ -242,17 +261,19 @@ class BackupService {
 
     _reloadProviders();
 
-    final now = DateTime.now();
     final restoredProducts = _ref.read(skinCareProductProvider);
     final restoredPlan = _ref.read(routinePlanProvider);
     final restoredSettings = _ref.read(reminderSettingsProvider);
     final restoredOverrides = _ref.read(dayOverridesProvider);
-    final todayOverride = restoredOverrides[StreakCalculator.dateKey(now)];
-    final todayEffectiveRoutine = DayOverrideResolver.apply(
-      planned: restoredPlan.forDate(now),
+    final restoredIrritationMode = _ref.read(irritationModeProvider);
+    final todayOverride =
+        restoredOverrides[StreakCalculator.dateKey(currentNow)];
+    final todayEffectiveRoutine = IrritationModeResolver.resolveEffectiveDay(
+      plan: restoredPlan,
       products: restoredProducts,
-      date: now,
-      override: todayOverride,
+      date: currentNow,
+      mode: restoredIrritationMode,
+      dayOverride: todayOverride,
     );
 
     await _ref
@@ -262,17 +283,18 @@ class BackupService {
     await _ref.read(routineReminderServiceProvider).reschedule(
           settings: restoredSettings,
           plan: restoredPlan,
+          irritationMode: restoredIrritationMode,
           todayOverride: todayOverride,
           todayEffectiveRoutine: todayEffectiveRoutine,
           isMorningDoneToday: RoutineNotificationActions.isSlotDone(
             logs: restoredLogs,
-            date: now,
+            date: currentNow,
             slot: WidgetSlot.morning,
             dayRoutine: todayEffectiveRoutine,
           ),
           isNightDoneToday: RoutineNotificationActions.isSlotDone(
             logs: restoredLogs,
-            date: now,
+            date: currentNow,
             slot: WidgetSlot.night,
             dayRoutine: todayEffectiveRoutine,
           ),
@@ -286,7 +308,7 @@ class BackupService {
       logs: _ref.read(dailyLogProvider),
       pausedDates: excusedDates,
       themeMode: _ref.read(themeModeProvider).name,
-      now: now,
+      now: currentNow,
       effectiveDayRoutine: todayEffectiveRoutine,
       morningSkipped: todayOverride?.isMorningSkipped == true,
       nightSkipped: todayOverride?.isNightSkipped == true,

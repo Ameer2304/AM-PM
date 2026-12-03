@@ -118,6 +118,7 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
     RoutinePlan plan,
     DayRoutine effectiveRoutine,
     DaySlotOverrides? todayOverride,
+    IrritationMode? irritationMode,
     Set<String> fullySkippedDates,
   }) _resolveTodayState(DateTime now) {
     final products = ref.read(skinCareProductProvider);
@@ -128,16 +129,19 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
     );
     final overrides = ref.read(dayOverridesProvider);
     final todayOverride = overrides[StreakCalculator.dateKey(now)];
-    final effectiveRoutine = DayOverrideResolver.apply(
-      planned: plan.forDate(now),
+    final irritationMode = ref.read(irritationModeProvider);
+    final effectiveRoutine = IrritationModeResolver.resolveEffectiveDay(
+      plan: plan,
       products: products,
       date: now,
-      override: todayOverride,
+      mode: irritationMode,
+      dayOverride: todayOverride,
     );
     return (
       plan: plan,
       effectiveRoutine: effectiveRoutine,
       todayOverride: todayOverride,
+      irritationMode: irritationMode,
       fullySkippedDates: DayOverrideCodec.fullySkippedDates(overrides),
     );
   }
@@ -164,6 +168,7 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
       slot: request.slot,
       settings: ref.read(reminderSettingsProvider),
       plan: resolved.plan,
+      irritationMode: resolved.irritationMode,
     );
   }
 
@@ -189,6 +194,7 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
             slot: request.slot,
             settings: settings,
             plan: resolved.plan,
+            irritationMode: resolved.irritationMode,
           );
           await _pushWidgetSnapshot(now, resolved);
         }
@@ -258,6 +264,7 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
       RoutinePlan plan,
       DayRoutine effectiveRoutine,
       DaySlotOverrides? todayOverride,
+      IrritationMode? irritationMode,
       Set<String> fullySkippedDates,
     }) resolved,
   ) async {

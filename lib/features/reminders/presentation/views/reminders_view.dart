@@ -5,9 +5,12 @@ import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/backup/backup.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
+import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
+import 'package:am_pm/features/routine/presentation/widgets/irritation_mode_sheet.dart';
 
 class RemindersView extends ConsumerStatefulWidget {
   const RemindersView({super.key});
@@ -150,10 +153,12 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
     final routineConfig = ref.watch(routineConfigProvider);
     final routineConfigNotifier = ref.read(routineConfigProvider.notifier);
     final routinePlan = ref.watch(routinePlanProvider);
+    final irritationMode = ref.watch(irritationModeProvider);
     final themeMode = ref.watch(themeModeProvider);
     final themeNotifier = ref.read(themeModeProvider.notifier);
     final lastBackup = ref.watch(lastBackupProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final today = IrritationMode.calendarDate(DateTime.now());
 
     final morningFormatted = TimeOfDay(
       hour: settings.morningTime.hour,
@@ -329,6 +334,21 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
                   _runSave(() => routineConfigNotifier.setAhaNights(v)),
               onChangeMask: (v) =>
                   _runSave(() => routineConfigNotifier.setMaskNights(v)),
+            ),
+            14.h.verticalSpace,
+            _IrritationModeRowCard(
+              mode: irritationMode,
+              today: today,
+              isDark: isDark,
+              onStartOrChange: () => showIrritationModeSheet(
+                context: context,
+                ref: ref,
+                today: today,
+              ),
+              onEndEarly: () => endIrritationModeWithUiEffects(
+                ref: ref,
+                today: today,
+              ),
             ),
             24.h.verticalSpace,
             TextWidget(
@@ -928,6 +948,96 @@ class _NightStepperRow extends StatelessWidget {
           visualDensity: VisualDensity.compact,
         ),
       ],
+    );
+  }
+}
+
+class _IrritationModeRowCard extends StatelessWidget {
+  final IrritationMode? mode;
+  final DateTime today;
+  final bool isDark;
+  final VoidCallback onStartOrChange;
+  final VoidCallback onEndEarly;
+
+  const _IrritationModeRowCard({
+    required this.mode,
+    required this.today,
+    required this.isDark,
+    required this.onStartOrChange,
+    required this.onEndEarly,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bannerText = irritationBannerText(mode: mode, date: today);
+    final isEffective = bannerText != null;
+    final isActive = mode?.isActiveOn(today) == true;
+
+    return Material(
+      color: isDark ? Palette.text2 : Palette.white,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onStartOrChange,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: double.infinity,
+          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isEffective
+                  ? Palette.primaryColor.withValues(alpha: isDark ? 0.6 : 0.45)
+                  : (isDark ? Palette.darkGrey : Palette.borderColor),
+            ),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.healing_outlined,
+                size: 20,
+                color: Palette.primaryColor,
+              ),
+              10.w.horizontalSpace,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextWidget(
+                      'Skin feels irritated',
+                      fontSize: kfsTiny,
+                      fontWeight: w600,
+                      textColor: isDark ? Colors.white : Palette.text2,
+                    ),
+                    2.h.verticalSpace,
+                    TextWidget(
+                      bannerText ?? 'Pause strong actives for a few days',
+                      fontSize: kfsVeryTiny,
+                      fontWeight: w400,
+                      textColor: isDark ? Colors.white70 : Palette.text1,
+                    ),
+                  ],
+                ),
+              ),
+              if (isEffective)
+                TextButton(
+                  onPressed: onEndEarly,
+                  style: TextButton.styleFrom(
+                    foregroundColor: Palette.primaryColor,
+                    padding: EdgeInsets.symmetric(horizontal: 8.w),
+                    minimumSize: const Size(48, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(isActive ? 'End early' : 'Turn off'),
+                )
+              else
+                Icon(
+                  Icons.chevron_right,
+                  color: isDark ? Colors.white70 : Palette.text1,
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

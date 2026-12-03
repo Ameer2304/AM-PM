@@ -1,7 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
+import 'package:am_pm/features/routine/presentation/widgets/irritation_mode_sheet.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 
 class RoutineView extends ConsumerStatefulWidget {
@@ -36,8 +40,57 @@ class _RoutineViewState extends ConsumerState<RoutineView> {
   Widget build(BuildContext context) {
     final products = ref.watch(skinCareProductProvider);
     final plan = ref.watch(routinePlanProvider);
+    final irritationMode = ref.watch(irritationModeProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final todayWeekday = DateTime.now().weekday;
+    final now = DateTime.now();
+    final today = IrritationMode.calendarDate(now);
+    final todayWeekday = today.weekday;
+    final isIrritationEffective =
+        irritationMode != null && irritationMode.isEffectiveOn(today);
+
+    String? bannerExtraLine;
+    String? nightRestartNote;
+    if (isIrritationEffective && irritationMode.gentleRestart) {
+      final restartWindow = IrritationModeResolver.analyzeRestartWindow(
+        plan: plan,
+        mode: irritationMode,
+      );
+      final cappedDays = restartWindow.where((d) => d.isCapped).toList();
+      final isInRestart = irritationMode.isInGentleRestartOn(today);
+      final rangeText =
+          '${DateFormat('d MMM').format(irritationMode.restartStartDate)}–'
+          '${DateFormat('d MMM').format(irritationMode.restartEndDate)}';
+      if (cappedDays.isEmpty) {
+        bannerExtraLine = isInRestart
+            ? 'Max 1 Retinol night and 1 AHA night this week.'
+            : 'Gentle restart ($rangeText): max 1 Retinol & 1 AHA night.';
+      } else {
+        final cappedText = cappedDays
+            .map((d) => DateFormat('E d MMM').format(d.date))
+            .join(', ');
+        bannerExtraLine = isInRestart
+            ? 'Max 1 Retinol & 1 AHA this week ($cappedText capped to Rest night).'
+            : 'Gentle restart ($rangeText): max 1 Retinol & 1 AHA ($cappedText capped to Rest night).';
+      }
+
+      GentleRestartDayInfo? selectedRestartDay;
+      for (final item in restartWindow) {
+        if (item.date.weekday == _selectedWeekday) {
+          selectedRestartDay = item;
+          break;
+        }
+      }
+      if (selectedRestartDay != null &&
+          (selectedRestartDay.isCapped ||
+              selectedRestartDay.plannedLabel == 'Retinol night' ||
+              selectedRestartDay.plannedLabel == 'AHA night')) {
+        final dateLabel = DateFormat('E d MMM').format(selectedRestartDay.date);
+        final prefix = isInRestart ? 'Restart week' : 'Following week';
+        nightRestartNote = selectedRestartDay.isCapped
+            ? '$prefix ($dateLabel): Capped to Rest night during gentle restart.'
+            : '$prefix ($dateLabel): Kept (${selectedRestartDay.plannedLabel}) during gentle restart.';
+      }
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -74,6 +127,19 @@ class _RoutineViewState extends ConsumerState<RoutineView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (isIrritationEffective) ...[
+                    IrritationStatusBanner(
+                      mode: irritationMode,
+                      today: today,
+                      isDark: isDark,
+                      extraLine: bannerExtraLine,
+                      onEndEarly: () => endIrritationModeWithUiEffects(
+                        ref: ref,
+                        today: today,
+                      ),
+                    ),
+                    14.h.verticalSpace,
+                  ],
                   if (plan.warnings.isNotEmpty) ...[
                     _WarningsCard(
                       warnings: plan.warnings,
@@ -104,6 +170,7 @@ class _RoutineViewState extends ConsumerState<RoutineView> {
                     title: 'Night',
                     icon: Icons.nightlight_outlined,
                     badgeLabel: plan.days[_selectedWeekday]!.pmLabel,
+                    noteText: nightRestartNote,
                     steps: plan.days[_selectedWeekday]!.pm,
                     isDark: isDark,
                   ),
@@ -262,6 +329,7 @@ class _RoutineSectionCard extends StatelessWidget {
   final String title;
   final IconData icon;
   final String? badgeLabel;
+  final String? noteText;
   final List<RoutineStep> steps;
   final bool isDark;
 
@@ -271,6 +339,7 @@ class _RoutineSectionCard extends StatelessWidget {
     required this.steps,
     required this.isDark,
     this.badgeLabel,
+    this.noteText,
   });
 
   @override
@@ -311,6 +380,15 @@ class _RoutineSectionCard extends StatelessWidget {
               ],
             ],
           ),
+          if (noteText != null) ...[
+            8.h.verticalSpace,
+            TextWidget(
+              noteText!,
+              fontSize: kfsVeryTiny,
+              fontWeight: w500,
+              textColor: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+            ),
+          ],
           12.h.verticalSpace,
           if (steps.isEmpty)
             const TextWidget(

@@ -7,8 +7,10 @@ import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
+import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 
@@ -57,6 +59,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     required bool isDark,
     required DayRoutine? todayRoutine,
     required DaySlotOverrides? dayOverride,
+    required IrritationMode? irritationMode,
   }) {
     final record = cell.record;
     final dateTitle = DateFormat('EEEE, d MMM yyyy').format(cell.date);
@@ -175,6 +178,28 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                     ],
                   ),
                 ],
+                if (irritationMode != null &&
+                    irritationMode.isEffectiveOn(cell.date)) ...[
+                  8.h.verticalSpace,
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.healing_outlined,
+                        size: 16,
+                        color: Palette.primaryColor,
+                      ),
+                      6.w.horizontalSpace,
+                      TextWidget(
+                        irritationMode.isActiveOn(cell.date)
+                            ? 'Irritation mode'
+                            : 'Easing back in',
+                        fontSize: kfsVeryTiny,
+                        fontWeight: w600,
+                        textColor: Palette.primaryColor,
+                      ),
+                    ],
+                  ),
+                ],
                 16.h.verticalSpace,
                 _SheetSlotRow(
                   icon: Icons.wb_sunny_outlined,
@@ -230,6 +255,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     final plan = ref.watch(routinePlanProvider);
     final products = ref.watch(skinCareProductProvider);
     final overrides = ref.watch(dayOverridesProvider);
+    final irritationMode = ref.watch(irritationModeProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final now = DateTime.now();
@@ -267,11 +293,12 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       skippedDates: fullySkippedDates,
       today: today,
     );
-    final todayEffectiveRoutine = DayOverrideResolver.resolveForDate(
-      planned: plan.forDate(today),
+    final todayEffectiveRoutine = IrritationModeResolver.resolveEffectiveDay(
+      plan: plan,
       products: products,
       date: today,
-      allOverrides: overrides,
+      mode: irritationMode,
+      dayOverride: overrides[StreakCalculator.dateKey(today)],
     );
 
     final monthTitle = DateFormat('MMMM yyyy').format(_displayedMonth);
@@ -472,6 +499,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                             todayRoutine:
                                 cell.isToday ? todayEffectiveRoutine : null,
                             dayOverride: overrides[cell.dateKey],
+                            irritationMode: irritationMode,
                           ),
                         ),
                         14.h.verticalSpace,

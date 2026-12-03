@@ -3,6 +3,7 @@ import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/reminders/domain/reminder_message_builder.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
+import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/widget/domain/widget_summary.dart';
 
@@ -22,9 +23,9 @@ enum WeeklyAlarmAction {
 /// Pure scheduling decision for one `(weekday, slot)` routine reminder.
 ///
 /// The repeating weekly alarm ALWAYS uses the planned weekly message (never
-/// swapped or active-skipped text). When a single-day override changes today's
-/// message before today's reminder time, the weekly alarm is delayed to next
-/// week and [oneShotMessage] is scheduled once for today.
+/// swapped, active-skipped, or irritation-mode text). When a single-day override
+/// changes today's message before today's reminder time, the weekly alarm is
+/// delayed to next week and [oneShotMessage] is scheduled once for today.
 class SlotReminderDecision {
   final WeeklyAlarmAction weeklyAction;
   final ReminderMessage? oneShotMessage;
@@ -50,8 +51,53 @@ class SlotReminderDecision {
       'SlotReminderDecision(weeklyAction: $weeklyAction, oneShotMessage: $oneShotMessage)';
 }
 
+/// A single non-repeating irritation-mode or gentle-restart one-shot reminder
+/// scheduled at the slot's normal clock time on [date].
+class ModeOneShotPlan {
+  final int id;
+  final int dayIndex;
+  final DateTime date;
+  final ReminderMessage message;
+
+  const ModeOneShotPlan({
+    required this.id,
+    required this.dayIndex,
+    required this.date,
+    required this.message,
+  });
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is ModeOneShotPlan &&
+        other.id == id &&
+        other.dayIndex == dayIndex &&
+        other.date == date &&
+        other.message == message;
+  }
+
+  @override
+  int get hashCode => Object.hash(id, dayIndex, date, message);
+}
+
+/// Full pure-Dart schedule plan for one `(weekday, slot)` combining pause,
+/// today-only override, and any active/gentle-restart [IrritationMode].
+class WeekdaySlotSchedulePlan {
+  final WeeklyAlarmAction weeklyAction;
+  final DateTime? weeklyNotBeforeDate;
+  final List<ModeOneShotPlan> modeOneShots;
+  final ReminderMessage? todayOverrideOneShot;
+
+  const WeekdaySlotSchedulePlan({
+    required this.weeklyAction,
+    this.weeklyNotBeforeDate,
+    this.modeOneShots = const [],
+    this.todayOverrideOneShot,
+  });
+}
+
 /// Pure-Dart logic for routine reminder notification actions, payloads,
-/// snooze IDs/fire times, and snooze eligibility.
+/// snooze IDs/fire times, and irritation-mode scheduling bounds.
 class RoutineNotificationActions {
   const RoutineNotificationActions._();
 
@@ -63,14 +109,31 @@ class RoutineNotificationActions {
 
   /// Base ID for one-shot snooze notifications (`2147483100` = Morning,
   /// `2147483101` = Night). Disjoint from product IDs (`1..2147482999`), the
-  /// 14 weekly routine reminder IDs (`2147483002..2147483015`), and override
-  /// one-shot IDs (`2147483102..2147483103`).
+  /// 14 weekly routine reminder IDs (`2147483002..2147483015`), override
+  /// one-shot IDs (`2147483102..2147483103`), and irritation-mode one-shot IDs
+  /// (`2147483200..2147483273`).
   static const int snoozeIdBase = 2147483100;
 
   /// Base ID for today-only override one-shot notifications (`2147483102` =
-  /// Morning, `2147483103` = Night). Used when a swap or active-skip changes
-  /// today's reminder text so the repeating weekly alarm stays planned.
+  /// Morning, `2147483103` = Night).
   static const int overrideOneShotIdBase = 2147483102;
+
+  /// Base ID for irritation-mode / gentle-restart one-shot notifications:
+  /// `2147483200 + dayIndex * 2 + slot` (`dayIndex` 0..36, covers up to 30-day
+  /// backup mode + 7-day restart -> `2147483200..2147483273`).
+  static const int irritationOneShotIdBase = 2147483200;
+  static const int maxIrritationOneShotDays =
+      IrritationMode.maxDurationDays + IrritationMode.gentleRestartDays;
+
+  /// Worst-case pending alarms for UI-started modes (max 14d + 7d restart):
+  /// 14 weekly + 2 snoozes + 2 today overrides + 16 strong-night mode
+  /// one-shots = 34 alarms.
+  static const int maxPendingAlarmsUiBound = 34;
+
+  /// Worst-case pending alarms including 30-day backup-restored modes + 7-day
+  /// restart: 14 weekly + 2 snoozes + 2 today overrides + 30 strong-night mode
+  /// one-shots = 48 alarms.
+  static const int maxPendingAlarmsBound = 48;
 
   static const Duration snoozeDuration = Duration(minutes: 15);
 
@@ -85,9 +148,6 @@ class RoutineNotificationActions {
   }
 
   /// Extracts the routine slot from a notification payload.
-  ///
-  /// Keeps backwards compatibility with `1.4.1` payloads (`routine:morning`,
-  /// `routine:night`) and safely returns `null` for expiry or unknown payloads.
   static WidgetSlot? slotFromPayload(String? payload) {
     if (payload == null || payload.isEmpty) return null;
     if (payload == payloadRoutineMorning ||
@@ -109,8 +169,7 @@ class RoutineNotificationActions {
   }
 
   /// Fixed one-shot snooze notification ID for [slot] (`2147483100` morning,
-  /// `2147483101` night). Reusing the slot ID guarantees a second snooze
-  /// replaces the first.
+  /// `2147483101` night).
   static int snoozeNotificationId(WidgetSlot slot) {
     final slotOffset = slot == WidgetSlot.morning
         ? ReminderMessageBuilder.morningSlot
@@ -138,6 +197,37 @@ class RoutineNotificationActions {
         overrideOneShotNotificationId(WidgetSlot.morning),
         overrideOneShotNotificationId(WidgetSlot.night),
       ];
+
+  /// Reserved one-shot notification ID for an irritation-mode / gentle-restart
+  /// day (`dayIndex` 0..36 from today, `slot` Morning/Night).
+  static int irritationOneShotNotificationId({
+    required int dayIndex,
+    required WidgetSlot slot,
+  }) {
+    if (dayIndex < 0 || dayIndex >= maxIrritationOneShotDays) {
+      throw RangeError.range(
+        dayIndex,
+        0,
+        maxIrritationOneShotDays - 1,
+        'dayIndex',
+      );
+    }
+    final slotOffset = slot == WidgetSlot.morning
+        ? ReminderMessageBuilder.morningSlot
+        : ReminderMessageBuilder.nightSlot;
+    return irritationOneShotIdBase + dayIndex * 2 + slotOffset;
+  }
+
+  /// All 74 reserved irritation-mode one-shot notification IDs
+  /// (`2147483200..2147483273`).
+  static List<int> allIrritationOneShotIds() => [
+        for (var i = 0; i < maxIrritationOneShotDays * 2; i++)
+          irritationOneShotIdBase + i,
+      ];
+
+  static bool isIrritationOneShotId(int id) =>
+      id >= irritationOneShotIdBase &&
+      id < irritationOneShotIdBase + maxIrritationOneShotDays * 2;
 
   /// If [notificationId] belongs to the 14 weekly routine reminder IDs
   /// (`2147483002..2147483015`), returns its `(weekday, slot)`. Otherwise `null`.
@@ -198,13 +288,8 @@ class RoutineNotificationActions {
     return true;
   }
 
-  /// Pure decision for scheduling one `(weekday, slot)` routine reminder.
-  ///
-  /// The repeating weekly alarm ALWAYS carries [weeklyMessage] (planned plan).
-  /// When a today-only override (`swap_*` or `skipActive`) changes today's text
-  /// before today's reminder time and reminders are active and unpaused, the
-  /// weekly alarm is delayed to next week and a single one-shot notification
-  /// carries [effectiveTodayMessage] today (unless [isSlotDoneToday] is true).
+  /// Pure decision for scheduling one `(weekday, slot)` routine reminder
+  /// without Irritation Mode.
   static SlotReminderDecision decideSlotSchedule({
     required bool slotEnabled,
     required bool isPaused,
@@ -257,5 +342,261 @@ class RoutineNotificationActions {
           : WeeklyAlarmAction.delayToNextWeek,
       oneShotMessage: isSlotDoneToday ? null : effectiveTodayMessage,
     );
+  }
+
+  /// Full pure-Dart scheduling plan for one `(weekday, slot)` combining
+  /// reminder pause, today-only override (`2147483102..2147483103`), and any
+  /// active/gentle-restart [IrritationMode] (`2147483200..2147483273`).
+  ///
+  /// Only occurrences covered by active mode or restart window whose planned
+  /// slot contains a strong active and whose effective text differs from the
+  /// repeating weekly plan emit a mode one-shot and push [weeklyNotBeforeDate]
+  /// past that affected date.
+  static WeekdaySlotSchedulePlan planWeekdaySlotSchedule({
+    required int weekday,
+    required WidgetSlot slot,
+    required bool slotEnabled,
+    required ReminderTime time,
+    required DateTime now,
+    required DateTime? pausedUntil,
+    required RoutinePlan plan,
+    required IrritationMode? irritationMode,
+    SlotOverride? todaySlotOverride,
+    DayRoutine? todayEffectiveRoutine,
+    bool isSlotDoneToday = false,
+  }) {
+    if (!slotEnabled) {
+      return const WeekdaySlotSchedulePlan(
+        weeklyAction: WeeklyAlarmAction.none,
+      );
+    }
+
+    final isMorning = slot == WidgetSlot.morning;
+    final plannedDayRoutine = plan.days[weekday];
+    final weeklyMessage = plannedDayRoutine == null
+        ? null
+        : ReminderMessageBuilder.build(
+            dayRoutine: plannedDayRoutine,
+            isMorning: isMorning,
+          );
+
+    final todayDate = DateTime(now.year, now.month, now.day);
+    final nowClock = DateTime.utc(
+      now.year,
+      now.month,
+      now.day,
+      now.hour,
+      now.minute,
+      now.second,
+      now.millisecond,
+      now.microsecond,
+    );
+    final isTodayWeekday = weekday == now.weekday;
+    final todayFireClock = DateTime.utc(
+      todayDate.year,
+      todayDate.month,
+      todayDate.day,
+      time.hour,
+      time.minute,
+    );
+    final timeHasPassedToday =
+        isTodayWeekday && !todayFireClock.isAfter(nowClock);
+    final pauseDate = pausedUntil == null
+        ? null
+        : DateTime(pausedUntil.year, pausedUntil.month, pausedUntil.day);
+    final isPausedToday =
+        pauseDate != null && todayDate.isBefore(pauseDate);
+
+    final effectiveTodayMessage =
+        isTodayWeekday && todayEffectiveRoutine != null
+            ? ReminderMessageBuilder.build(
+                dayRoutine: todayEffectiveRoutine,
+                isMorning: isMorning,
+              )
+            : null;
+
+    final todayDecision = decideSlotSchedule(
+      slotEnabled: slotEnabled,
+      isPaused: isPausedToday,
+      isTodayWeekday: isTodayWeekday,
+      timeHasPassedToday: timeHasPassedToday,
+      todayOverride: todaySlotOverride,
+      weeklyMessage: weeklyMessage,
+      effectiveTodayMessage: effectiveTodayMessage,
+      isSlotDoneToday: isSlotDoneToday,
+    );
+
+    final modeOneShots = <ModeOneShotPlan>[];
+    DateTime? modeNotBeforeDate;
+
+    if (irritationMode != null &&
+        !irritationMode.isExpiredOn(todayDate) &&
+        plannedDayRoutine != null) {
+      final plannedSteps =
+          isMorning ? plannedDayRoutine.am : plannedDayRoutine.pm;
+      final hasStrongPlanned =
+          plannedSteps.any(IrritationModeResolver.isStrongActiveStep);
+
+      if (hasStrongPlanned) {
+        final daysToEnd = _utcDaysBetween(
+          todayDate,
+          irritationMode.effectiveEndDate,
+        );
+        final lastDayIndex =
+            daysToEnd.clamp(-1, maxIrritationOneShotDays - 1);
+
+        for (var dayIndex = 0; dayIndex <= lastDayIndex; dayIndex++) {
+          final candidateDate = DateTime(
+            todayDate.year,
+            todayDate.month,
+            todayDate.day + dayIndex,
+          );
+          if (candidateDate.weekday != weekday) continue;
+
+          final candidateFireClock = DateTime.utc(
+            candidateDate.year,
+            candidateDate.month,
+            candidateDate.day,
+            time.hour,
+            time.minute,
+          );
+          if (!candidateFireClock.isAfter(nowClock)) continue;
+
+          if (!irritationMode.isEffectiveOn(candidateDate)) continue;
+          if (pauseDate != null && candidateDate.isBefore(pauseDate)) continue;
+
+          final modeRoutine = IrritationModeResolver.applyToDay(
+            planned: plannedDayRoutine,
+            plan: plan,
+            date: candidateDate,
+            mode: irritationMode,
+          );
+          final modeMessage = ReminderMessageBuilder.build(
+            dayRoutine: modeRoutine,
+            isMorning: isMorning,
+          );
+          if (modeMessage == weeklyMessage) {
+            // Unchanged day (e.g., 1st Retinol/AHA kept in gentle restart).
+            continue;
+          }
+
+          final nextDay = DateTime(
+            candidateDate.year,
+            candidateDate.month,
+            candidateDate.day + 1,
+          );
+          modeNotBeforeDate = _laterDate(modeNotBeforeDate, nextDay);
+
+          if (dayIndex == 0 &&
+              (todaySlotOverride != null || isSlotDoneToday)) {
+            continue;
+          }
+
+          if (modeMessage != null) {
+            modeOneShots.add(
+              ModeOneShotPlan(
+                id: irritationOneShotNotificationId(
+                  dayIndex: dayIndex,
+                  slot: slot,
+                ),
+                dayIndex: dayIndex,
+                date: candidateDate,
+                message: modeMessage,
+              ),
+            );
+          }
+        }
+      }
+    }
+
+    final pauseFloor = isPausedToday ? pauseDate : null;
+    final tomorrow =
+        DateTime(todayDate.year, todayDate.month, todayDate.day + 1);
+    final overrideFloor =
+        todayDecision.weeklyAction == WeeklyAlarmAction.delayToNextWeek
+            ? tomorrow
+            : null;
+    final weeklyNotBeforeDate = _laterDate(
+      _laterDate(pauseFloor, overrideFloor),
+      modeNotBeforeDate,
+    );
+
+    final WeeklyAlarmAction weeklyAction;
+    if (weeklyMessage == null) {
+      weeklyAction = WeeklyAlarmAction.none;
+    } else if (todayDecision.weeklyAction == WeeklyAlarmAction.delayToNextWeek ||
+        modeNotBeforeDate != null) {
+      weeklyAction = WeeklyAlarmAction.delayToNextWeek;
+    } else {
+      weeklyAction = WeeklyAlarmAction.normal;
+    }
+
+    return WeekdaySlotSchedulePlan(
+      weeklyAction: weeklyAction,
+      weeklyNotBeforeDate: weeklyNotBeforeDate,
+      modeOneShots: List<ModeOneShotPlan>.unmodifiable(modeOneShots),
+      todayOverrideOneShot: todayDecision.oneShotMessage,
+    );
+  }
+
+  /// Plans all 14 `(weekday, slot)` combinations for pure-Dart verification
+  /// of alarm bounds and ID collision invariants.
+  static List<WeekdaySlotSchedulePlan> planFullSchedule({
+    required ReminderSettings settings,
+    required RoutinePlan plan,
+    required DateTime now,
+    IrritationMode? irritationMode,
+    DaySlotOverrides? todayOverride,
+    DayRoutine? todayEffectiveRoutine,
+    bool isMorningDoneToday = false,
+    bool isNightDoneToday = false,
+  }) {
+    final result = <WeekdaySlotSchedulePlan>[];
+    for (var weekday = 1; weekday <= 7; weekday++) {
+      final isToday = weekday == now.weekday;
+      result.add(
+        planWeekdaySlotSchedule(
+          weekday: weekday,
+          slot: WidgetSlot.morning,
+          slotEnabled: settings.morningEnabled,
+          time: settings.morningTime,
+          now: now,
+          pausedUntil: settings.pausedUntil,
+          plan: plan,
+          irritationMode: irritationMode,
+          todaySlotOverride: isToday ? todayOverride?.morning : null,
+          todayEffectiveRoutine: isToday ? todayEffectiveRoutine : null,
+          isSlotDoneToday: isToday && isMorningDoneToday,
+        ),
+      );
+      result.add(
+        planWeekdaySlotSchedule(
+          weekday: weekday,
+          slot: WidgetSlot.night,
+          slotEnabled: settings.nightEnabled,
+          time: settings.nightTime,
+          now: now,
+          pausedUntil: settings.pausedUntil,
+          plan: plan,
+          irritationMode: irritationMode,
+          todaySlotOverride: isToday ? todayOverride?.night : null,
+          todayEffectiveRoutine: isToday ? todayEffectiveRoutine : null,
+          isSlotDoneToday: isToday && isNightDoneToday,
+        ),
+      );
+    }
+    return List<WeekdaySlotSchedulePlan>.unmodifiable(result);
+  }
+
+  static int _utcDaysBetween(DateTime from, DateTime to) {
+    final a = DateTime.utc(from.year, from.month, from.day);
+    final b = DateTime.utc(to.year, to.month, to.day);
+    return b.difference(a).inDays;
+  }
+
+  static DateTime? _laterDate(DateTime? a, DateTime? b) {
+    if (a == null) return b;
+    if (b == null) return a;
+    return a.isAfter(b) ? a : b;
   }
 }

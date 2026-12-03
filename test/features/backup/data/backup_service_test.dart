@@ -9,8 +9,10 @@ import 'package:am_pm/features/reminders/data/routine_reminder_service.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
+import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
@@ -104,6 +106,7 @@ class _FakeRoutineReminderService extends RoutineReminderService {
   Future<void> reschedule({
     required ReminderSettings settings,
     required RoutinePlan plan,
+    IrritationMode? irritationMode,
     DaySlotOverrides? todayOverride,
     DayRoutine? todayEffectiveRoutine,
     bool isMorningDoneToday = false,
@@ -147,11 +150,19 @@ Map<String, dynamic> _initialStoreMap() {
         '2026-12-01': DaySlotOverrides(night: SlotOverride.skipActive),
       }),
     ),
+    irritationModeStorageKey: jsonEncode(
+      IrritationMode(
+        startDate: DateTime(2026, 12, 1),
+        endDate: DateTime(2026, 12, 5),
+        severity: IrritationSeverity.mild,
+        gentleRestart: true,
+      ).toJson(),
+    ),
     productsStorageKey: jsonEncode([originalProduct.toJson()]),
   };
 }
 
-BackupData _incomingBackup() {
+BackupData _incomingBackup({IrritationMode? irritationMode}) {
   return BackupData(
     exportedAt: DateTime(2026, 12, 2, 10, 0),
     products: [
@@ -187,12 +198,19 @@ BackupData _incomingBackup() {
         night: SlotOverride.swapRest,
       ),
     },
+    irritationMode: irritationMode ??
+        IrritationMode(
+          startDate: DateTime(2026, 12, 2),
+          endDate: DateTime(2026, 12, 8),
+          severity: IrritationSeverity.moderate,
+          gentleRestart: true,
+        ),
   );
 }
 
 void main() {
   group('BackupService.applyBackup atomic restore', () {
-    for (final failOnWrite in [1, 3, 5, 6]) {
+    for (final failOnWrite in [1, 3, 5, 6, 7]) {
       test('rolls back all keys when write #$failOnWrite throws', () async {
         final initialData = _initialStoreMap();
         final store = _FakeKeyValueStore(initialData);
@@ -217,7 +235,10 @@ void main() {
         store.failOnWriteNumber = failOnWrite;
         final status = await container
             .read(backupServiceProvider)
-            .applyBackup(_incomingBackup());
+            .applyBackup(
+              _incomingBackup(),
+              now: DateTime(2026, 12, 2),
+            );
 
         expect(status, BackupRestoreStatus.failedRolledBack);
 
@@ -248,6 +269,15 @@ void main() {
             '2026-12-01': DaySlotOverrides(night: SlotOverride.skipActive),
           },
         );
+        expect(
+          container.read(irritationModeProvider),
+          IrritationMode(
+            startDate: DateTime(2026, 12, 1),
+            endDate: DateTime(2026, 12, 5),
+            severity: IrritationSeverity.mild,
+            gentleRestart: true,
+          ),
+        );
         expect(container.read(skinCareProductProvider).single.id, 11);
 
         // Side effects must not run when writes fail.
@@ -277,7 +307,7 @@ void main() {
       store.failOnWriteNumber = 4;
       final status = await container
           .read(backupServiceProvider)
-          .applyBackup(_incomingBackup());
+          .applyBackup(_incomingBackup(), now: DateTime(2026, 12, 2));
 
       expect(status, BackupRestoreStatus.failedRolledBack);
       expect(store.data, isEmpty);
@@ -307,7 +337,7 @@ void main() {
 
       final status = await container
           .read(backupServiceProvider)
-          .applyBackup(_incomingBackup());
+          .applyBackup(_incomingBackup(), now: DateTime(2026, 12, 2));
 
       expect(status, BackupRestoreStatus.success);
       expect(container.read(themeModeProvider), ThemeMode.dark);
@@ -337,12 +367,55 @@ void main() {
           ),
         },
       );
+      expect(
+        container.read(irritationModeProvider),
+        IrritationMode(
+          startDate: DateTime(2026, 12, 2),
+          endDate: DateTime(2026, 12, 8),
+          severity: IrritationSeverity.moderate,
+          gentleRestart: true,
+        ),
+      );
       expect(container.read(skinCareProductProvider).single.id, 22);
 
       expect(notifications.canceledIds, [11]);
       expect(notifications.scheduledExpiryIds, [22]);
       expect(reminders.rescheduleCount, 1);
       expect(notifications.permissionRequests, 1);
+    });
+
+    test('ignores restored irritationMode that has already ended', () async {
+      final store = _FakeKeyValueStore(_initialStoreMap());
+      final notifications = _FakeNotificationService()..permissionResult = true;
+      final reminders = _FakeRoutineReminderService(notifications);
+
+      final container = ProviderContainer(
+        overrides: [
+          sessionManagerProvider.overrideWithValue(
+            SessionManager(store: store),
+          ),
+          notificationServiceProvider.overrideWithValue(notifications),
+          routineReminderServiceProvider.overrideWithValue(reminders),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      // Ended 2026-11-10 + 7d restart (2026-11-17) < 2026-12-02 -> ignored.
+      final expiredMode = IrritationMode(
+        startDate: DateTime(2026, 11, 5),
+        endDate: DateTime(2026, 11, 10),
+        severity: IrritationSeverity.mild,
+        gentleRestart: true,
+      );
+
+      final status = await container.read(backupServiceProvider).applyBackup(
+            _incomingBackup(irritationMode: expiredMode),
+            now: DateTime(2026, 12, 2),
+          );
+
+      expect(status, BackupRestoreStatus.success);
+      expect(store.data.containsKey(irritationModeStorageKey), isFalse);
+      expect(container.read(irritationModeProvider), isNull);
     });
   });
 }

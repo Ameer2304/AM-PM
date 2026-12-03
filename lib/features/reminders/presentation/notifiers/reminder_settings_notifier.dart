@@ -5,8 +5,9 @@ import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifi
 import 'package:am_pm/features/reminders/data/routine_reminder_service.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
-import 'package:am_pm/features/routine/domain/day_override.dart';
+import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 import 'package:am_pm/features/widget/domain/widget_summary.dart';
@@ -28,13 +29,14 @@ final reminderSettingsProvider =
 });
 
 /// Keeps scheduled daily routine reminders in sync on app start, whenever
-/// reminder settings change, whenever today's overrides change, or whenever
-/// the Shelf product list changes.
+/// reminder settings change, whenever today's overrides change, whenever
+/// Irritation Mode changes, or whenever the Shelf product list changes.
 final reminderSchedulerProvider = Provider<void>((ref) {
   final settings = ref.watch(reminderSettingsProvider);
   final products = ref.watch(skinCareProductProvider);
   final plan = ref.watch(routinePlanProvider);
   final overrides = ref.watch(dayOverridesProvider);
+  final irritationMode = ref.watch(irritationModeProvider);
   final service = ref.read(routineReminderServiceProvider);
   // Read (not watch) daily logs so checkbox taps never trigger full 14-alarm
   // reschedules, while unrelated reschedules avoid resurrecting a completed
@@ -43,15 +45,17 @@ final reminderSchedulerProvider = Provider<void>((ref) {
 
   final now = DateTime.now();
   final todayOverride = overrides[StreakCalculator.dateKey(now)];
-  final todayEffectiveRoutine = DayOverrideResolver.apply(
-    planned: plan.forDate(now),
+  final todayEffectiveRoutine = IrritationModeResolver.resolveEffectiveDay(
+    plan: plan,
     products: products,
     date: now,
-    override: todayOverride,
+    mode: irritationMode,
+    dayOverride: todayOverride,
   );
   service.reschedule(
     settings: settings,
     plan: plan,
+    irritationMode: irritationMode,
     todayOverride: todayOverride,
     todayEffectiveRoutine: todayEffectiveRoutine,
     isMorningDoneToday: RoutineNotificationActions.isSlotDone(

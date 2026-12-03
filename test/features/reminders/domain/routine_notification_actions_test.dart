@@ -8,6 +8,8 @@ import 'package:am_pm/features/reminders/domain/reminder_message_builder.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
+import 'package:am_pm/features/routine/domain/irritation_mode.dart';
+import 'package:am_pm/features/routine/domain/routine_engine.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/widget/domain/widget_summary.dart';
@@ -340,6 +342,10 @@ void main() {
           RoutineNotificationActions.overrideOneShotNotificationId(
             WidgetSlot.morning,
           ),
+          RoutineNotificationActions.irritationOneShotNotificationId(
+            dayIndex: 0,
+            slot: WidgetSlot.morning,
+          ),
         ],
       );
     });
@@ -364,7 +370,7 @@ void main() {
       expect(failed, isFalse);
       expect(cancelledIds, isEmpty);
 
-      // Successful write cancels night snooze and override one-shot.
+      // Successful write cancels night snooze, override one-shot, and day-0 mode one-shot.
       store.throwOnWrite = false;
       final saved = await notifier.markSlotDone(
         date: today,
@@ -378,6 +384,10 @@ void main() {
           RoutineNotificationActions.snoozeNotificationId(WidgetSlot.night),
           RoutineNotificationActions.overrideOneShotNotificationId(
             WidgetSlot.night,
+          ),
+          RoutineNotificationActions.irritationOneShotNotificationId(
+            dayIndex: 0,
+            slot: WidgetSlot.night,
           ),
         ],
       );
@@ -645,6 +655,286 @@ void main() {
       expect(actions[1].title, 'Snooze 15 min');
       expect(actions[1].showsUserInterface, isFalse);
       expect(actions[1].cancelNotification, isTrue);
+    });
+  });
+
+  group('RoutineNotificationActions.planWeekdaySlotSchedule (Irritation Mode)',
+      () {
+    List<SkinCareProduct> fullShelf() => [
+          SkinCareProduct(
+            id: 101,
+            name: 'Gentle Cleanser',
+            type: ProductType.cleanser,
+            useTime: UseTime.both,
+          ),
+          SkinCareProduct(
+            id: 102,
+            name: 'Retinol Treatment',
+            type: ProductType.treatment,
+            useTime: UseTime.pm,
+            actives: const {ActiveIngredient.retinol},
+          ),
+          SkinCareProduct(
+            id: 103,
+            name: 'AHA Toner',
+            type: ProductType.toner,
+            useTime: UseTime.pm,
+            actives: const {ActiveIngredient.aha},
+          ),
+          SkinCareProduct(
+            id: 104,
+            name: 'Barrier Moisturizer',
+            type: ProductType.moisturizer,
+            useTime: UseTime.both,
+          ),
+          SkinCareProduct(
+            id: 105,
+            name: 'Daily Sunscreen',
+            type: ProductType.sunscreen,
+            useTime: UseTime.am,
+          ),
+        ];
+
+    test(
+        'decision table covers outside mode, strong night in mode, rest night in mode, restart week, ended, ended early, paused, and disabled slot',
+        () {
+      // Thu Dec 3 09:00; plan: 3 Retinol, 2 AHA
+      // Mon=Ret, Tue=AHA, Wed=Ret, Thu=Rest, Fri=AHA, Sat=Ret, Sun=Rest
+      final now = DateTime(2026, 12, 3, 9, 0);
+      final plan = RoutineEngine.generate(
+        fullShelf(),
+        today: now,
+        config: const RoutineConfig(
+          retinolNightsPerWeek: 3,
+          ahaNightsPerWeek: 2,
+          maskNightsPerWeek: 0,
+        ),
+      );
+      const nightTime = ReminderTime(hour: 21, minute: 30);
+
+      // 1. Outside mode -> normal weekly, 0 mode one-shots.
+      final outside = RoutineNotificationActions.planWeekdaySlotSchedule(
+        weekday: DateTime.friday,
+        slot: WidgetSlot.night,
+        slotEnabled: true,
+        time: nightTime,
+        now: now,
+        pausedUntil: null,
+        plan: plan,
+        irritationMode: null,
+      );
+      expect(outside.weeklyAction, WeeklyAlarmAction.normal);
+      expect(outside.modeOneShots, isEmpty);
+
+      // Active 7d mode (Dec 3..9) + 7d gentle restart (Dec 10..16).
+      final mode = IrritationMode.start(
+        today: now,
+        severity: IrritationSeverity.moderate,
+        days: 7,
+        gentleRestart: true,
+      );
+
+      // 2. In mode WITH strong night + restart week kept (Fri = AHA #1 in restart):
+      // Dec 4 (Fri) gets Recovery night one-shot; Dec 11 (Fri restart #1 AHA) is KEPT
+      // so Dec 11 keeps weekly alarm and does NOT get a one-shot!
+      final friInMode = RoutineNotificationActions.planWeekdaySlotSchedule(
+        weekday: DateTime.friday,
+        slot: WidgetSlot.night,
+        slotEnabled: true,
+        time: nightTime,
+        now: now,
+        pausedUntil: null,
+        plan: plan,
+        irritationMode: mode,
+      );
+      expect(friInMode.weeklyAction, WeeklyAlarmAction.delayToNextWeek);
+      expect(friInMode.weeklyNotBeforeDate, DateTime(2026, 12, 5));
+      expect(friInMode.modeOneShots.length, 1);
+      expect(friInMode.modeOneShots.single.date, DateTime(2026, 12, 4));
+      expect(friInMode.modeOneShots.single.id, 2147483200 + 1 * 2 + 1);
+      expect(
+        friInMode.modeOneShots.single.message.title,
+        'Night routine: Recovery night',
+      );
+      expect(
+        friInMode.modeOneShots.single.message.body,
+        isNot(contains('AHA Toner')),
+      );
+
+      // Mon has strong night in active mode (Dec 7) AND capped strong night in restart (Dec 14):
+      final monInMode = RoutineNotificationActions.planWeekdaySlotSchedule(
+        weekday: DateTime.monday,
+        slot: WidgetSlot.night,
+        slotEnabled: true,
+        time: nightTime,
+        now: now,
+        pausedUntil: null,
+        plan: plan,
+        irritationMode: mode,
+      );
+      expect(monInMode.weeklyAction, WeeklyAlarmAction.delayToNextWeek);
+      expect(monInMode.weeklyNotBeforeDate, DateTime(2026, 12, 15));
+      expect(monInMode.modeOneShots.length, 2);
+      expect(monInMode.modeOneShots[0].date, DateTime(2026, 12, 7));
+      expect(monInMode.modeOneShots[0].message.title, 'Night routine: Recovery night');
+      expect(monInMode.modeOneShots[1].date, DateTime(2026, 12, 14));
+      expect(monInMode.modeOneShots[1].message.title, 'Night routine: Rest night');
+
+      // 3. In mode WITHOUT strong night (Thu = Rest night): normal weekly, 0 mode one-shots.
+      final thuRestInMode = RoutineNotificationActions.planWeekdaySlotSchedule(
+        weekday: DateTime.thursday,
+        slot: WidgetSlot.night,
+        slotEnabled: true,
+        time: nightTime,
+        now: now,
+        pausedUntil: null,
+        plan: plan,
+        irritationMode: mode,
+      );
+      expect(thuRestInMode.weeklyAction, WeeklyAlarmAction.normal);
+      expect(thuRestInMode.modeOneShots, isEmpty);
+
+      // 4. Ended mode (Dec 17) -> normal weekly, 0 mode one-shots.
+      final afterEnded = RoutineNotificationActions.planWeekdaySlotSchedule(
+        weekday: DateTime.monday,
+        slot: WidgetSlot.night,
+        slotEnabled: true,
+        time: nightTime,
+        now: DateTime(2026, 12, 17, 9, 0),
+        pausedUntil: null,
+        plan: plan,
+        irritationMode: mode,
+      );
+      expect(afterEnded.weeklyAction, WeeklyAlarmAction.normal);
+      expect(afterEnded.modeOneShots, isEmpty);
+
+      // 5. Ended early -> normal weekly, 0 mode one-shots.
+      final endedEarly = RoutineNotificationActions.planWeekdaySlotSchedule(
+        weekday: DateTime.monday,
+        slot: WidgetSlot.night,
+        slotEnabled: true,
+        time: nightTime,
+        now: now,
+        pausedUntil: null,
+        plan: plan,
+        irritationMode: mode.copyWith(endedEarly: true),
+      );
+      expect(endedEarly.weeklyAction, WeeklyAlarmAction.normal);
+      expect(endedEarly.modeOneShots, isEmpty);
+
+      // 6. Paused across Dec 3..5 -> Dec 4 Fri one-shot is suppressed, weekly pausedUntil kept.
+      final pausedFri = RoutineNotificationActions.planWeekdaySlotSchedule(
+        weekday: DateTime.friday,
+        slot: WidgetSlot.night,
+        slotEnabled: true,
+        time: nightTime,
+        now: now,
+        pausedUntil: DateTime(2026, 12, 6),
+        plan: plan,
+        irritationMode: mode,
+      );
+      expect(pausedFri.modeOneShots, isEmpty);
+      expect(pausedFri.weeklyNotBeforeDate, DateTime(2026, 12, 6));
+
+      // 7. Slot disabled -> WeeklyAlarmAction.none, 0 mode one-shots.
+      final disabledMon = RoutineNotificationActions.planWeekdaySlotSchedule(
+        weekday: DateTime.monday,
+        slot: WidgetSlot.night,
+        slotEnabled: false,
+        time: nightTime,
+        now: now,
+        pausedUntil: null,
+        plan: plan,
+        irritationMode: mode,
+      );
+      expect(disabledMon.weeklyAction, WeeklyAlarmAction.none);
+      expect(disabledMon.modeOneShots, isEmpty);
+    });
+
+    test(
+        'pending alarm count never exceeds documented bounds and reserved IDs never collide',
+        () {
+      final shelf = fullShelf();
+      final maxConfig = const RoutineConfig(
+        retinolNightsPerWeek: 3,
+        ahaNightsPerWeek: 3,
+        maskNightsPerWeek: 0,
+      );
+      final settings = const ReminderSettings(
+        morningEnabled: true,
+        nightEnabled: true,
+      );
+
+      final usedProductIds = shelf.map((p) => p.id).toSet();
+      final weeklyIds = ReminderMessageBuilder.allReminderIds().toSet();
+      final snoozeIds = RoutineNotificationActions.allSnoozeIds().toSet();
+      final overrideIds =
+          RoutineNotificationActions.allOverrideOneShotIds().toSet();
+      final irritationIds =
+          RoutineNotificationActions.allIrritationOneShotIds().toSet();
+
+      // All ID blocks are pairwise disjoint.
+      expect(usedProductIds.intersection(weeklyIds), isEmpty);
+      expect(weeklyIds.intersection(snoozeIds), isEmpty);
+      expect(weeklyIds.intersection(overrideIds), isEmpty);
+      expect(weeklyIds.intersection(irritationIds), isEmpty);
+      expect(snoozeIds.intersection(overrideIds), isEmpty);
+      expect(snoozeIds.intersection(irritationIds), isEmpty);
+      expect(overrideIds.intersection(irritationIds), isEmpty);
+
+      // Test every weekday start with max 14d UI mode and max 30d backup mode.
+      for (var dayOffset = 0; dayOffset < 7; dayOffset++) {
+        final now = DateTime(2026, 12, 1 + dayOffset, 6, 0);
+        final plan = RoutineEngine.generate(shelf, today: now, config: maxConfig);
+
+        final uiMode = IrritationMode.start(
+          today: now,
+          severity: IrritationSeverity.strong,
+          days: 14,
+          gentleRestart: true,
+        );
+        final uiSchedule = RoutineNotificationActions.planFullSchedule(
+          settings: settings,
+          plan: plan,
+          now: now,
+          irritationMode: uiMode,
+        );
+        final uiModeOneShots = uiSchedule.expand((s) => s.modeOneShots).toList();
+        final uiWeeklyCount = uiSchedule
+            .where((s) => s.weeklyAction != WeeklyAlarmAction.none)
+            .length;
+        // Max UI alarms: 14 weekly + mode one-shots + 2 snoozes + 2 overrides <= 34.
+        expect(
+          uiWeeklyCount + uiModeOneShots.length + 4,
+          lessThanOrEqualTo(RoutineNotificationActions.maxPendingAlarmsUiBound),
+        );
+        expect(
+          uiModeOneShots.map((m) => m.id).toSet().length,
+          uiModeOneShots.length,
+        );
+
+        final maxBackupMode = IrritationMode.start(
+          today: now,
+          severity: IrritationSeverity.strong,
+          days: 30,
+          gentleRestart: true,
+        );
+        final backupSchedule = RoutineNotificationActions.planFullSchedule(
+          settings: settings,
+          plan: plan,
+          now: now,
+          irritationMode: maxBackupMode,
+        );
+        final backupModeOneShots =
+            backupSchedule.expand((s) => s.modeOneShots).toList();
+        final backupWeeklyCount = backupSchedule
+            .where((s) => s.weeklyAction != WeeklyAlarmAction.none)
+            .length;
+        expect(
+          backupWeeklyCount + backupModeOneShots.length + 4,
+          lessThanOrEqualTo(RoutineNotificationActions.maxPendingAlarmsBound),
+        );
+      }
     });
   });
 }
