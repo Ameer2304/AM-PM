@@ -1,6 +1,6 @@
 # AM/PM Requirements
 
-- **Version:** `1.8.0` (`1.8.0+17`)
+- **Version:** `1.9.0` (`1.9.0+18`)
 - **Last updated:** 2026-12-03
 
 ## 1. Purpose & Problem Statement
@@ -193,6 +193,17 @@
   - Acceptance: Tapping **Notification sound and vibration** in Settings creates channel `am_pm_reminders` only if missing (without altering existing channel settings), opens `ACTION_CHANNEL_NOTIFICATION_SETTINGS` for `am_pm_reminders`, falls back to `ACTION_APP_NOTIFICATION_SETTINGS` (and legacy app notification settings on API 24–25) and then `openAppSettings()`, requires zero new permissions, and shows a short toast if opening fails.
   - Status: `Implemented`
 
+### Streak Milestone Labels & Weekly Plan Text Share
+
+- **FR-029** — The app shall display a calm milestone label on Today when the current streak reaches 7, 30, or 100 days (`AMPM-063`).
+  - Acceptance: Pure `StreakCalculator.milestoneFor(int streak)` returns `null` below `7` (including `0` and negatives), `7` for `7..29`, `30` for `30..99`, and `100` for `100+`.
+  - Acceptance: Today's streak card displays `"<N>-day streak"` and `"Nice and steady."` for the highest reached milestone without sound, confetti, notifications, storage, streak-loss messages, or display on excused (paused/skipped) days or streaks below `7`, wrapping cleanly at `2.0×` text scale.
+  - Status: `Implemented`
+- **FR-030** — The app shall allow sharing the planned Monday–Sunday routine as plain text from the Routine tab (`AMPM-069`).
+  - Acceptance: Tapping the Routine tab app bar share icon formats the planned weekly `RoutinePlan` (ignoring today's overrides and Irritation Mode) via pure `formatWeeklyPlan` (`AM/PM weekly plan`, Monday first, Morning and Night with night label and `" > "`-separated product names, plus any warnings under `Notes`) and opens the Android share sheet (`share_plus`).
+  - Acceptance: Shows `"Add products first."` without opening the share sheet when the shelf is empty, and shows the existing error toast if sharing fails.
+  - Status: `Implemented`
+
 ## 4. Non-Functional Requirements
 
 - **NFR-001 (Offline-only):** The release app shall operate with zero network calls and no remote dependencies. — `Implemented` (no network client code in `lib/`; no `INTERNET` permission in release APK).
@@ -260,6 +271,8 @@ Note: Automated coverage consists of domain/data unit tests plus `text_scaling_o
 | `FR-026` | `lib/features/routine/domain/irritation_mode.dart` | `test/features/routine/domain/irritation_mode_test.dart` | `Implemented` |
 | `FR-027` | `lib/features/daily_log/domain/history_csv_formatter.dart`, `lib/features/backup/data/backup_service.dart` | `test/features/daily_log/domain/history_csv_formatter_test.dart` | `Implemented` |
 | `FR-028` | `packages/am_pm_widget_bridge/android/src/main/kotlin/com/example/am_pm_widget_bridge/AmPmWidgetBridgePlugin.kt`, `lib/features/reminders/presentation/views/reminders_view.dart` | `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-029` | `lib/features/daily_log/domain/streak_calculator.dart`, `lib/features/daily_log/presentation/daily_log_view.dart` | `test/features/daily_log/domain/streak_calculator_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-030` | `lib/features/routine/domain/weekly_plan_formatter.dart`, `lib/features/routine/presentation/views/routine_view.dart` | `test/features/routine/domain/weekly_plan_formatter_test.dart` | `Implemented` |
 | `NFR-001` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-002` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-003` | `lib/cores/utils/session_manager.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |

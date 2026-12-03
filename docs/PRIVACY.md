@@ -1,6 +1,6 @@
 # AM/PM Privacy & Data Handling
 
-- **Version:** `1.8.0` (`1.8.0+17`)
+- **Version:** `1.9.0` (`1.9.0+18`)
 - **Last updated:** 2026-12-03
 
 ## 1. Local-Only Storage
@@ -15,7 +15,7 @@ AM/PM has no user accounts, no sign-in, no cloud sync, no telemetry, and no ads.
 ## 2. Network Audit
 
 - **Application code (`lib/`):** Audited with regex search across `lib/` for HTTP clients, sockets, and URL network requests — **zero network calls exist**.
-- **Release APK permissions (`dist/AM-PM-1.8.0-arm64.apk`):** Verified with `aapt2 dump badging` — **no `INTERNET` and no `ACCESS_NETWORK_STATE` permission** exist in the release build.
+- **Release APK permissions (`dist/AM-PM-1.9.0-arm64.apk`):** Verified with `aapt2 dump permissions` and `badging` — **no `INTERNET` and no `ACCESS_NETWORK_STATE` permission** exist in the release build.
 - **Debug/Profile builds only:** `android/app/src/debug/AndroidManifest.xml` and `android/app/src/profile/AndroidManifest.xml` include `android.permission.INTERNET` as required by Flutter's development toolchain (hot reload and DevTools). These manifests are excluded from release builds.
 
 ## 3. Android Permissions
@@ -45,6 +45,12 @@ When you tap **Export history as CSV** (in Settings -> Backup or the History scr
 - AM/PM writes `am_pm_history_YYYY-MM-DD.csv` to the app's private cache directory (`Directory.systemTemp`) and opens the Android share sheet (`share_plus`).
 - **Contents:** Calendar dates (`yyyy-MM-dd`) and daily completion status only (`date,morning,night,status` with `done`/`skipped`/`missing` and `done`/`partial`/`missed`/`paused`/`empty`). **No product names, notes, or personal data** are included.
 - **Unencrypted CSV:** Exported CSV files are **plain, unencrypted UTF-8 text** and go wherever you choose to share or save them.
+
+When you tap the **Share weekly plan** button in the Routine tab app bar:
+
+- AM/PM passes plain text (`AM/PM weekly plan`, Monday–Sunday Morning/Night step names, night labels, and any routine warnings under `Notes`) directly to the Android share sheet (`share_plus`).
+- **Contents:** Contains your own product names, layering order, and routine warnings; it does not include dates, streak counts, or history logs.
+- **Destination:** The shared text is plain unencrypted text and goes wherever you choose to send it (messaging app, notes app, clipboard, etc.).
 
 ## 5. Deleting All Data
 

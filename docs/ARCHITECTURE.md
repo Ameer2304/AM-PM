@@ -19,8 +19,8 @@ lib/
 └── features/
     ├── features.dart                  # Feature barrel
     ├── nav_bar/                       # 3-tab bottom navigation shell: Today (0), Routine (1), Shelf (2)
-    ├── daily_log/                     # Today checklist & History calendar UI, DailyLogNotifier, DailyLogRecord, StreakCalculator, HistoryCalendarBuilder, HistoryCsvFormatter
-    ├── routine/                       # Pure-Dart RoutineEngine, routine models, day_override.dart, irritation_mode.dart, notifiers, routinePlanProvider, Routine tab UI & irritation sheet
+    ├── daily_log/                     # Today checklist & History calendar UI, DailyLogNotifier, DailyLogRecord, StreakCalculator (with milestoneFor), HistoryCalendarBuilder, HistoryCsvFormatter
+    ├── routine/                       # Pure-Dart RoutineEngine, routine models, weekly_plan_formatter.dart, day_override.dart, irritation_mode.dart, notifiers, routinePlanProvider, Routine tab UI & irritation sheet
     ├── track_product/                 # Shelf UI, Add/Edit bottom sheet (with UI-only PAO helper), pao_date.dart, ProductNotifier, SkinCareProduct & ExpiryReminder
     ├── reminders/                     # Settings UI (including notification channel shortcut), ReminderSettingsNotifier, RoutineReminderService, message builder, NotificationActionCoordinator, notification action handler
     ├── backup/                        # Pure-Dart BackupCodec (JSON v1), BackupService (JSON backup export/restore + CSV history export)
@@ -58,7 +58,7 @@ UI bindings:
 - `NavBarView` watches `navNotifier`.
 - `DailyLogView` watches `skinCareProductProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, `dayOverridesProvider`, `irritationModeProvider`, and listens to `navNotifier`.
 - `HistoryView` (pushed from Today's header) watches `dailyLogProvider`, `reminderSettingsProvider`, `dayOverridesProvider`, `irritationModeProvider`, and `routinePlanProvider` (for today's step totals in the day sheet), rendering monthly views in-memory via `HistoryCalendarBuilder` and `StreakCalculator`.
-- `RoutineView` watches `skinCareProductProvider`, `routinePlanProvider`, and `irritationModeProvider`.
+- `RoutineView` watches `skinCareProductProvider`, `routinePlanProvider`, and `irritationModeProvider`, and formats `routinePlanProvider` via `formatWeeklyPlan` for the app bar share action.
 - `TrackProductView` watches `skinCareProductProvider`.
 - `RemindersView` (Settings) watches `reminderSettingsProvider`, `routineConfigProvider`, `routinePlanProvider`, `irritationModeProvider`, `themeModeProvider`, and `lastBackupProvider`.
 

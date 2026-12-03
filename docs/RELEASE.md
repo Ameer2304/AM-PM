@@ -1,6 +1,6 @@
 # AM/PM Release Build Guide
 
-Current version in `pubspec.yaml`: **`1.8.0+17`** (personal Android sideload, no Play Store).
+Current version in `pubspec.yaml`: **`1.9.0+18`** (personal Android sideload, no Play Store).
 
 ## Keystore Location & Safety
 
@@ -37,7 +37,30 @@ keyPassword=YOUR_KEY_PASSWORD
 - If `android/key.properties` is missing, any of the four keys is blank/missing, or `storeFile` does not exist, release builds fail early with a clear error pointing to this guide.
 - Debug builds (`flutter build apk --debug`), `flutter analyze`, and `flutter test` do **not** require `android/key.properties`.
 
-## Build Signed Split-ABI Release APKs
+## Local Release Script (`tool/release.ps1`)
+
+Use [`tool/release.ps1`](../tool/release.ps1) (Windows PowerShell 5.1+) to run the full release flow in one command:
+
+```powershell
+# Build, verify, and copy arm64 APK to dist\AM-PM-<version>-arm64.apk (deletes older dist APKs)
+powershell -ExecutionPolicy Bypass -File tool\release.ps1
+
+# Also copy x86_64 APK to dist\AM-PM-<version>-x86_64.apk for emulator testing
+powershell -ExecutionPolicy Bypass -File tool\release.ps1 -Emulator
+
+# Keep older APKs in dist\ instead of deleting them after success
+powershell -ExecutionPolicy Bypass -File tool\release.ps1 -KeepOld
+```
+
+What `tool/release.ps1` checks and does:
+1. Reads `versionName+versionCode` from `pubspec.yaml`.
+2. Locates the newest `build-tools` folder under `ANDROID_HOME` or `ANDROID_SDK_ROOT` (`apksigner.bat` and `aapt2.exe`) and checks `android/key.properties` exists (never reads or prints passwords, key contents, or keystore paths; Gradle enforces signing).
+3. Runs `flutter analyze` (stops on any issue other than the single known `material_ui` `info` in `lib/cores/cores.dart`) and `flutter test`.
+4. Runs `flutter build apk --release --split-per-abi`.
+5. Verifies `package` (`com.example.am_pm`), `versionName`, and `versionCode` (`+2000` for `arm64-v8a`, `+4000` for `x86_64`) with `aapt2 dump badging`, and verifies the signing certificate SHA-256 matches `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026` with `apksigner`.
+6. Copies the verified `arm64` APK (and `x86_64` with `-Emulator`) to `dist/`, prints size, file SHA-256, and `aapt2 dump permissions`, and removes older `dist/AM-PM-*.apk` files only after everything succeeds (unless `-KeepOld` is passed).
+
+## Manual Build Signed Split-ABI Release APKs
 
 From the project root:
 
@@ -58,13 +81,13 @@ Copy the arm64 APK to `dist/` (git-ignored). The `x86_64` build is for emulator 
 
 ```powershell
 New-Item -ItemType Directory -Force -Path dist | Out-Null
-Copy-Item build\app\outputs\flutter-apk\app-arm64-v8a-release.apk dist\AM-PM-1.8.0-arm64.apk
+Copy-Item build\app\outputs\flutter-apk\app-arm64-v8a-release.apk dist\AM-PM-1.9.0-arm64.apk
 ```
 
 ## Verify Signature
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.1.0\apksigner.bat" verify --print-certs dist\AM-PM-1.8.0-arm64.apk
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.1.0\apksigner.bat" verify --print-certs dist\AM-PM-1.9.0-arm64.apk
 ```
 
 Confirm the SHA-256 certificate digest matches `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`.
@@ -75,9 +98,9 @@ Install or upgrade over an existing release build signed with the same key (pres
 
 ```powershell
 # Arm64 phone
-adb install -r dist\AM-PM-1.8.0-arm64.apk
+adb install -r dist\AM-PM-1.9.0-arm64.apk
 
-# x86_64 emulator (straight from build output; not kept in dist/ unless needed)
+# x86_64 emulator (straight from build output; or dist\AM-PM-1.9.0-x86_64.apk when built with -Emulator)
 adb install -r build\app\outputs\flutter-apk\app-x86_64-release.apk
 ```
 
@@ -85,5 +108,5 @@ If switching from a debug build to a release build (different signing key), unin
 
 ```powershell
 adb uninstall com.example.am_pm
-adb install dist\AM-PM-1.7.1-arm64.apk
+adb install dist\AM-PM-1.9.0-arm64.apk
 ```
