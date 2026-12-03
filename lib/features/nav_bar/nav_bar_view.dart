@@ -24,7 +24,6 @@ class NavBarView extends ConsumerWidget {
       ),
       useSingleScroll: false,
       bottomNavigationBar: Container(
-        height: screenHeight * .1,
         decoration: BoxDecoration(
           color: Theme.of(context).brightness == Brightness.dark
               ? Palette.grey
@@ -37,29 +36,47 @@ class NavBarView extends ConsumerWidget {
             ),
           ],
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            Tile(
-              isSelected: currentIndex == 0,
-              image: Assets.log,
-              title: 'Today',
-              onTap: () => ref.read(navNotifier.notifier).setNavBarIndex(0),
+        child: SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 64),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Expanded(
+                    child: Tile(
+                      isSelected: currentIndex == 0,
+                      image: Assets.log,
+                      title: 'Today',
+                      onTap: () =>
+                          ref.read(navNotifier.notifier).setNavBarIndex(0),
+                    ),
+                  ),
+                  Expanded(
+                    child: Tile(
+                      isSelected: currentIndex == 1,
+                      icon: Icons.event_note_outlined,
+                      title: 'Routine',
+                      onTap: () =>
+                          ref.read(navNotifier.notifier).setNavBarIndex(1),
+                    ),
+                  ),
+                  Expanded(
+                    child: Tile(
+                      isSelected: currentIndex == 2,
+                      image: Assets.flower,
+                      title: 'Shelf',
+                      onTap: () =>
+                          ref.read(navNotifier.notifier).setNavBarIndex(2),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            Tile(
-              isSelected: currentIndex == 1,
-              icon: Icons.event_note_outlined,
-              title: 'Routine',
-              onTap: () => ref.read(navNotifier.notifier).setNavBarIndex(1),
-            ),
-            Tile(
-              isSelected: currentIndex == 2,
-              image: Assets.flower,
-              title: 'Shelf',
-              onTap: () => ref.read(navNotifier.notifier).setNavBarIndex(2),
-            ),
-          ],
-        ).padding(horizontal: kfsExtraLarge.w, vertical: 0),
+          ),
+        ),
       ),
     );
   }
@@ -84,31 +101,43 @@ class Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = isSelected ? Palette.primaryColor : Palette.text1;
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (image != null)
-            ImageWidget(
-              url: image!,
-              color: color,
-            )
-          else
-            Icon(
-              icon,
-              size: 24,
-              color: color,
-            ),
-          4.verticalSpace,
-          TextWidget(
-            title,
-            textColor: color,
-            fontWeight: w500,
-            fontSize: kfsVeryTiny,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: title,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (image != null)
+                ImageWidget(
+                  url: image!,
+                  color: color,
+                )
+              else
+                Icon(
+                  icon,
+                  size: 24,
+                  color: color,
+                ),
+              4.verticalSpace,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: TextWidget(
+                  title,
+                  textColor: color,
+                  fontWeight: w500,
+                  fontSize: kfsVeryTiny,
+                  maxLines: 1,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

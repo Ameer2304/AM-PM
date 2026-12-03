@@ -319,14 +319,9 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
       home: const NavBarView(),
       builder: (context, child) {
         final mediaQueryData = MediaQuery.of(context);
-        final scale = mediaQueryData.textScaler.clamp(
-          minScaleFactor: 0.85,
-          maxScaleFactor: .99,
-        );
         final pixelRatio = mediaQueryData.devicePixelRatio.clamp(1.0, 4.0);
         return MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: scale,
+          data: mediaQueryData.copyWith(
             devicePixelRatio: pixelRatio,
           ),
           child: Overlay(

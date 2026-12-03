@@ -170,7 +170,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           TextWidget(
             _isEditing ? "Edit product" : "Add product",
             fontWeight: w600,
-            fontSize: kfsMedium.sp,
+            fontSize: kfsMedium,
           ).padding(vertical: 16.h),
           Expanded(
             child: SingleChildScrollView(
@@ -181,7 +181,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                   TextWidget(
                     "Product name",
                     fontWeight: w500,
-                    fontSize: kfsTiny.sp,
+                    fontSize: kfsTiny,
                   ).padding(bottom: 6.h),
                   TextFieldWidget(
                     textController: _controller,
@@ -197,7 +197,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                   TextWidget(
                     "Type",
                     fontWeight: w500,
-                    fontSize: kfsTiny.sp,
+                    fontSize: kfsTiny,
                   ).padding(bottom: 6.h),
                   Wrap(
                     spacing: 8.w,
@@ -233,7 +233,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                   TextWidget(
                     "Use time",
                     fontWeight: w500,
-                    fontSize: kfsTiny.sp,
+                    fontSize: kfsTiny,
                   ).padding(bottom: 6.h),
                   SizedBox(
                     width: double.infinity,
@@ -243,11 +243,15 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                           .map(
                             (time) => ButtonSegment<UseTime>(
                               value: time,
-                              label: Text(
-                                time.label,
-                                style: TextStyle(
-                                  fontFamily: Assets.poppins,
-                                  fontWeight: FontWeight.w500,
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  time.label,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontFamily: Assets.poppins,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ),
                             ),
@@ -262,6 +266,9 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                         }
                       },
                       style: ButtonStyle(
+                        padding: WidgetStateProperty.all(
+                          EdgeInsets.symmetric(horizontal: 6.w),
+                        ),
                         backgroundColor:
                             WidgetStateProperty.resolveWith((states) {
                           if (states.contains(WidgetState.selected)) {
@@ -289,7 +296,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                   TextWidget(
                     "Active ingredients",
                     fontWeight: w500,
-                    fontSize: kfsTiny.sp,
+                    fontSize: kfsTiny,
                   ).padding(bottom: 6.h),
                   Wrap(
                     spacing: 8.w,
@@ -335,7 +342,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                   TextWidget(
                     "Opened date (optional)",
                     fontWeight: w500,
-                    fontSize: kfsTiny.sp,
+                    fontSize: kfsTiny,
                   ).padding(bottom: 6.h),
                   CalendarDropdown(
                     text: "Opened date",
@@ -355,7 +362,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                   TextWidget(
                     "Expiry date (optional)",
                     fontWeight: w500,
-                    fontSize: kfsTiny.sp,
+                    fontSize: kfsTiny,
                   ).padding(bottom: 6.h),
                   CalendarDropdown(
                     text: "Expiration date",
@@ -385,7 +392,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                     TextWidget(
                       "Expiry reminder (optional)",
                       fontWeight: w500,
-                      fontSize: kfsTiny.sp,
+                      fontSize: kfsTiny,
                     ).padding(bottom: 6.h),
                     DropDownWidget(
                       dropDownList: [

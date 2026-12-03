@@ -15,8 +15,6 @@ import 'package:am_pm/features/routine/presentation/widgets/irritation_mode_shee
 class RemindersView extends ConsumerStatefulWidget {
   const RemindersView({super.key});
 
-  static const String route = '/settings';
-
   @override
   ConsumerState<RemindersView> createState() => _RemindersViewState();
 }
@@ -123,6 +121,7 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
     return showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const TextWidget(
           'Restore backup?',
           fontWeight: w600,
@@ -169,9 +168,13 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
       minute: settings.nightTime.minute,
     ).format(context);
 
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 56 + 24 * (textScale - 1.0).clamp(0.0, 1.5),
         leading: IconButton(
+          tooltip: 'Back',
           icon: Icon(
             Icons.arrow_back,
             color: isDark ? Colors.white : Palette.text2,
@@ -300,28 +303,33 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
               ),
             ),
             24.h.verticalSpace,
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                TextWidget(
-                  'Routine',
-                  fontSize: kfsMedium,
-                  fontWeight: w600,
-                  textColor: isDark ? Colors.white : Palette.text2,
-                ),
-                TextButton(
-                  onPressed: routineConfig.isDefault
-                      ? null
-                      : () => _runSave(routineConfigNotifier.resetToDefaults),
-                  style: TextButton.styleFrom(
-                    foregroundColor: Palette.primaryColor,
-                    padding: EdgeInsets.symmetric(horizontal: 8.w),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8.w,
+                children: [
+                  TextWidget(
+                    'Routine',
+                    fontSize: kfsMedium,
+                    fontWeight: w600,
+                    textColor: isDark ? Colors.white : Palette.text2,
                   ),
-                  child: const Text('Reset to defaults'),
-                ),
-              ],
+                  TextButton(
+                    onPressed: routineConfig.isDefault
+                        ? null
+                        : () => _runSave(routineConfigNotifier.resetToDefaults),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Palette.primaryColor,
+                      padding: EdgeInsets.symmetric(horizontal: 8.w),
+                      minimumSize: const Size(48, 48),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text('Reset to defaults'),
+                  ),
+                ],
+              ),
             ),
             10.h.verticalSpace,
             _RoutineConfigCard(
@@ -551,7 +559,8 @@ class _ThemeOptionButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
         child: Container(
-          padding: EdgeInsets.symmetric(vertical: 10.h),
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 4.w),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
@@ -561,13 +570,17 @@ class _ThemeOptionButton extends StatelessWidget {
             ),
           ),
           alignment: Alignment.center,
-          child: TextWidget(
-            label,
-            fontSize: kfsTiny,
-            fontWeight: selected ? w600 : w500,
-            textColor: selected
-                ? Colors.white
-                : (isDark ? Colors.white70 : Palette.text2),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: TextWidget(
+              label,
+              fontSize: kfsTiny,
+              fontWeight: selected ? w600 : w500,
+              textColor: selected
+                  ? Colors.white
+                  : (isDark ? Colors.white70 : Palette.text2),
+              maxLines: 1,
+            ),
           ),
         ),
       ),
@@ -628,24 +641,29 @@ class _ReminderSlotCard extends StatelessWidget {
                 InkWell(
                   onTap: onTapTime,
                   borderRadius: BorderRadius.circular(6),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 2.h),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        TextWidget(
-                          timeLabel,
-                          fontSize: kfsTiny,
-                          fontWeight: w500,
-                          textColor: Palette.primaryColor,
-                        ),
-                        4.w.horizontalSpace,
-                        const Icon(
-                          Icons.schedule,
-                          size: 16,
-                          color: Palette.primaryColor,
-                        ),
-                      ],
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 4.h),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: TextWidget(
+                              timeLabel,
+                              fontSize: kfsTiny,
+                              fontWeight: w500,
+                              textColor: Palette.primaryColor,
+                            ),
+                          ),
+                          4.w.horizontalSpace,
+                          const Icon(
+                            Icons.schedule,
+                            size: 16,
+                            color: Palette.primaryColor,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -709,11 +727,13 @@ class _PauseRemindersCard extends StatelessWidget {
                 color: Palette.primaryColor,
               ),
               8.w.horizontalSpace,
-              TextWidget(
-                'Pause reminders',
-                fontSize: kfsMedium,
-                fontWeight: w600,
-                textColor: isDark ? Colors.white : Palette.text2,
+              Expanded(
+                child: TextWidget(
+                  'Pause reminders',
+                  fontSize: kfsMedium,
+                  fontWeight: w600,
+                  textColor: isDark ? Colors.white : Palette.text2,
+                ),
               ),
             ],
           ),
@@ -926,10 +946,9 @@ class _NightStepperRow extends StatelessWidget {
                 ? Palette.primaryColor
                 : disabledColor,
           ),
-          visualDensity: VisualDensity.compact,
         ),
-        SizedBox(
-          width: 28.w,
+        ConstrainedBox(
+          constraints: BoxConstraints(minWidth: 28.w),
           child: TextWidget(
             '$value',
             fontSize: kfsMedium,
@@ -945,7 +964,6 @@ class _NightStepperRow extends StatelessWidget {
             Icons.add_circle_outline,
             color: value < maxValue ? Palette.primaryColor : disabledColor,
           ),
-          visualDensity: VisualDensity.compact,
         ),
       ],
     );
@@ -1024,7 +1042,7 @@ class _IrritationModeRowCard extends StatelessWidget {
                   style: TextButton.styleFrom(
                     foregroundColor: Palette.primaryColor,
                     padding: EdgeInsets.symmetric(horizontal: 8.w),
-                    minimumSize: const Size(48, 32),
+                    minimumSize: const Size(48, 48),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   child: Text(isActive ? 'End early' : 'Turn off'),

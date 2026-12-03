@@ -35,12 +35,6 @@ class AppLogger {
     }
   }
 
-  static void logSuccess(String message, {String? tag}) {
-    if (kDebugMode) {
-      ColorLogger.green.logger("[✅✅✅ ${tag ?? 'No tag'}: $message]");
-    }
-  }
-
   static void logWarning(String message, {String? tag}) {
     if (kDebugMode) {
       ColorLogger.yellow.logger(

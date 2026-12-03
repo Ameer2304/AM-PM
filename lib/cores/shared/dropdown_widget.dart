@@ -31,10 +31,9 @@ class DropDownWidget extends StatelessWidget {
         children: [
           label != null
               ? TextWidget(
-                  // textColor: const Color(0xff101828),
                   label!,
                   fontWeight: w500,
-                  fontSize: kfsTiny.sp,
+                  fontSize: kfsTiny,
                 )
               : const SizedBox.shrink(),
           _CustomDropdown(
@@ -72,7 +71,6 @@ class _CustomDropdown extends StatefulWidget {
 class _CustomDropdownState extends State<_CustomDropdown> {
   bool _isDropDown = false;
   String? _selectedText;
-  final double _unitHeight = 45.h;
 
   @override
   void initState() {
@@ -91,12 +89,8 @@ class _CustomDropdownState extends State<_CustomDropdown> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return AnimatedContainer(
+    return Container(
       width: double.maxFinite,
-      duration: duration300,
-      height: _isDropDown
-          ? (_unitHeight * widget.dropDownList.length) + 58.h
-          : 58.h,
       decoration: BoxDecoration(
         border: Border.all(
             color: isDark ? Palette.darkGrey : const Color(0xffF1F1F1),
@@ -104,51 +98,56 @@ class _CustomDropdownState extends State<_CustomDropdown> {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Center(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                setState(() {
-                  _isDropDown = !_isDropDown;
-                });
-                widget.onTapped(_isDropDown);
-              },
-              child: SizedBox(
-                height: 54.h,
+          InkWell(
+            onTap: () {
+              setState(() {
+                _isDropDown = !_isDropDown;
+              });
+              widget.onTapped(_isDropDown);
+            },
+            borderRadius: BorderRadius.circular(10),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 54),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: kfsVeryTiny.w,
+                  vertical: 10.h,
+                ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    TextWidget(
-                      widget.hintText,
-                      fontWeight: FontWeight.w500,
-                      // textColor: Colors.black,
-                      fontSize: 12.sp,
+                    Expanded(
+                      child: TextWidget(
+                        widget.hintText,
+                        fontWeight: FontWeight.w500,
+                        fontSize: 12,
+                      ),
                     ),
-                    //trailing
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_selectedText != null)
-                          TextWidget(
-                            _selectedText!,
-                            textColor: const Color(0xff999999),
-                            fontWeight: FontWeight.w500,
-                            fontSize: 12.sp,
-                          ).padding(right: 5.w),
-                        AnimatedRotation(
-                          turns: _isDropDown ? 0.5 : 0,
-                          duration: const Duration(milliseconds: 300),
-                          child: const Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            color: Color(0xff999999),
-                          ),
+                    if (_selectedText != null) ...[
+                      8.w.horizontalSpace,
+                      Flexible(
+                        child: TextWidget(
+                          _selectedText!,
+                          textColor: const Color(0xff999999),
+                          fontWeight: FontWeight.w500,
+                          fontSize: 12,
+                          textAlign: TextAlign.end,
                         ),
-                      ],
-                    )
+                      ),
+                      5.w.horizontalSpace,
+                    ],
+                    AnimatedRotation(
+                      turns: _isDropDown ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 300),
+                      child: const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: Color(0xff999999),
+                      ),
+                    ),
                   ],
-                ).padding(horizontal: kfsVeryTiny.w),
+                ),
               ),
             ),
           ),
@@ -156,52 +155,52 @@ class _CustomDropdownState extends State<_CustomDropdown> {
             Divider(height: .1.h, color: Colors.grey.withValues(alpha: 0.5))
                 .padding(horizontal: kfsTiny.w),
           AnimatedCrossFade(
-            firstChild: const SizedBox(),
-            secondChild: SizedBox(
-              height: (_unitHeight * widget.dropDownList.length),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: List.generate(
-                    widget.dropDownList.length * 2 - 1,
-                    (index) {
-                      if (index.isOdd) {
-                        return Padding(
-                          padding: EdgeInsets.symmetric(horizontal: kfsTiny.w),
-                          child: Divider(
-                            color: Colors.grey.withValues(alpha: 0.2),
-                            thickness: 1,
-                            height: 1,
-                          ),
-                        );
-                      }
-                      final itemIndex = index ~/ 2;
-                      final item = widget.dropDownList[itemIndex];
-                      return GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _selectedText = item;
-                            _isDropDown = false;
-                          });
-                          widget.onTapped(false);
-                          widget.onChanged(item);
-                        },
-                        child: Container(
-                          height: _unitHeight,
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: kfsMedium, vertical: kfsVeryTiny),
-                          child: TextWidget(
-                            item,
-                            // textColor: const Color(0xff0D0D0D),
-                            fontWeight: w500,
-                            fontSize: kfsVeryTiny.sp,
-                          ),
-                        ),
-                      );
+            firstChild: const SizedBox.shrink(),
+            secondChild: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: List.generate(
+                widget.dropDownList.length * 2 - 1,
+                (index) {
+                  if (index.isOdd) {
+                    return Padding(
+                      padding: EdgeInsets.symmetric(horizontal: kfsTiny.w),
+                      child: Divider(
+                        color: Colors.grey.withValues(alpha: 0.2),
+                        thickness: 1,
+                        height: 1,
+                      ),
+                    );
+                  }
+                  final itemIndex = index ~/ 2;
+                  final item = widget.dropDownList[itemIndex];
+                  return InkWell(
+                    onTap: () {
+                      setState(() {
+                        _selectedText = item;
+                        _isDropDown = false;
+                      });
+                      widget.onTapped(false);
+                      widget.onChanged(item);
                     },
-                  ),
-                ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Container(
+                        width: double.infinity,
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: kfsMedium,
+                          vertical: kfsVeryTiny,
+                        ),
+                        child: TextWidget(
+                          item,
+                          fontWeight: w500,
+                          fontSize: kfsVeryTiny,
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
             crossFadeState: _isDropDown

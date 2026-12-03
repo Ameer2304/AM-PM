@@ -28,16 +28,6 @@ class Toast {
     );
   }
 
-  static void showSuccessToast({
-    required String message,
-    VoidCallback? onTap,
-  }) {
-    _toast(
-      message: message,
-      type: _ToastType.success,
-    );
-  }
-
   static void _toast({
     required String message,
     required _ToastType type,
@@ -50,12 +40,13 @@ class Toast {
 
     overlayEntry = OverlayEntry(
       builder: (BuildContext context) => Positioned(
+        left: 0,
+        right: 0,
         bottom: MediaQuery.of(context).viewInsets.bottom + 50.0,
         child: Material(
           color: Colors.transparent,
-          child: Container(
+          child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24.0),
-            width: MediaQuery.of(context).size.width,
             child: Center(
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0.0, end: 1.0),
@@ -75,7 +66,6 @@ class Toast {
                   decoration: BoxDecoration(
                     color: switch (type) {
                       _ToastType.error => Palette.red,
-                      _ToastType.success => Palette.green,
                       _ToastType.warning => Palette.primaryColor,
                     },
                     borderRadius: BorderRadius.circular(10.0),
@@ -113,4 +103,4 @@ class Toast {
   }
 }
 
-enum _ToastType { error, warning, success }
+enum _ToastType { error, warning }

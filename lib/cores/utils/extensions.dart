@@ -15,13 +15,6 @@ extension WidgetsList on List<Widget> {
 }
 
 extension WidgetExtension on Widget {
-  Widget expand({int? flex}) {
-    return Expanded(
-      flex: flex ?? 1,
-      child: this,
-    );
-  }
-
   Widget padding({
     double? all,
     double? horizontal,

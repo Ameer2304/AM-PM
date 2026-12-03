@@ -100,13 +100,14 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
 
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: isDark ? Palette.text2 : Palette.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetContext) {
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
               kGlobalPadding,
               16.h,
@@ -138,6 +139,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                         textColor: isDark ? Colors.white : Palette.text2,
                       ),
                     ),
+                    8.w.horizontalSpace,
                     _StatusBadge(status: cell.status, isDark: isDark),
                   ],
                 ),
@@ -151,11 +153,13 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                         color: _pausedColor(isDark),
                       ),
                       6.w.horizontalSpace,
-                      TextWidget(
-                        'Skipped by you',
-                        fontSize: kfsVeryTiny,
-                        fontWeight: w600,
-                        textColor: _pausedColor(isDark),
+                      Expanded(
+                        child: TextWidget(
+                          'Skipped by you',
+                          fontSize: kfsVeryTiny,
+                          fontWeight: w600,
+                          textColor: _pausedColor(isDark),
+                        ),
                       ),
                     ],
                   ),
@@ -169,11 +173,13 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                         color: _pausedColor(isDark),
                       ),
                       6.w.horizontalSpace,
-                      TextWidget(
-                        'Paused',
-                        fontSize: kfsVeryTiny,
-                        fontWeight: w600,
-                        textColor: _pausedColor(isDark),
+                      Expanded(
+                        child: TextWidget(
+                          'Paused',
+                          fontSize: kfsVeryTiny,
+                          fontWeight: w600,
+                          textColor: _pausedColor(isDark),
+                        ),
                       ),
                     ],
                   ),
@@ -189,13 +195,15 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                         color: Palette.primaryColor,
                       ),
                       6.w.horizontalSpace,
-                      TextWidget(
-                        irritationMode.isActiveOn(cell.date)
-                            ? 'Irritation mode'
-                            : 'Easing back in',
-                        fontSize: kfsVeryTiny,
-                        fontWeight: w600,
-                        textColor: Palette.primaryColor,
+                      Expanded(
+                        child: TextWidget(
+                          irritationMode.isActiveOn(cell.date)
+                              ? 'Irritation mode'
+                              : 'Easing back in',
+                          fontSize: kfsVeryTiny,
+                          fontWeight: w600,
+                          textColor: Palette.primaryColor,
+                        ),
                       ),
                     ],
                   ),
@@ -310,8 +318,10 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         '${monthData.stats.totalDays} '
         '${monthData.stats.totalDays == 1 ? 'day' : 'days'} done';
 
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 56 + 24 * (textScale - 1.0).clamp(0.0, 1.5),
         leading: IconButton(
           tooltip: 'Back',
           icon: Icon(
@@ -363,36 +373,39 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _StatCard(
-                          icon: currentStreak > 0
-                              ? Icons.local_fire_department_rounded
-                              : Icons.local_fire_department_outlined,
-                          iconColor: currentStreak > 0
-                              ? Palette.primaryColor
-                              : Palette.text1,
-                          value:
-                              '$currentStreak ${currentStreak == 1 ? 'day' : 'days'}',
-                          label: 'Current streak',
-                          isDark: isDark,
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _StatCard(
+                            icon: currentStreak > 0
+                                ? Icons.local_fire_department_rounded
+                                : Icons.local_fire_department_outlined,
+                            iconColor: currentStreak > 0
+                                ? Palette.primaryColor
+                                : Palette.text1,
+                            value:
+                                '$currentStreak ${currentStreak == 1 ? 'day' : 'days'}',
+                            label: 'Current streak',
+                            isDark: isDark,
+                          ),
                         ),
-                      ),
-                      10.w.horizontalSpace,
-                      Expanded(
-                        child: _StatCard(
-                          icon: Icons.emoji_events_outlined,
-                          iconColor: bestStreak > 0
-                              ? Palette.primaryColor
-                              : Palette.text1,
-                          value:
-                              '$bestStreak ${bestStreak == 1 ? 'day' : 'days'}',
-                          label: 'Best streak',
-                          isDark: isDark,
+                        10.w.horizontalSpace,
+                        Expanded(
+                          child: _StatCard(
+                            icon: Icons.emoji_events_outlined,
+                            iconColor: bestStreak > 0
+                                ? Palette.primaryColor
+                                : Palette.text1,
+                            value:
+                                '$bestStreak ${bestStreak == 1 ? 'day' : 'days'}',
+                            label: 'Best streak',
+                            isDark: isDark,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   10.h.verticalSpace,
                   Container(
@@ -478,12 +491,16 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                           children: [
                             for (final label in _weekdayLabels)
                               Expanded(
-                                child: TextWidget(
-                                  label,
-                                  fontSize: kfsVeryTiny,
-                                  fontWeight: w600,
-                                  textAlign: TextAlign.center,
-                                  textColor: Palette.text1,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: TextWidget(
+                                    label,
+                                    fontSize: kfsVeryTiny,
+                                    fontWeight: w600,
+                                    textAlign: TextAlign.center,
+                                    textColor: Palette.text1,
+                                    maxLines: 1,
+                                  ),
                                 ),
                               ),
                           ],
@@ -708,7 +725,8 @@ class _DayCellTile extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(10),
           child: Container(
-            height: 48,
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(10),
               border: cell.isToday
@@ -718,13 +736,18 @@ class _DayCellTile extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                TextWidget(
-                  '${cell.date.day}',
-                  fontSize: kfsVeryTiny,
-                  fontWeight: cell.isToday || cell.status == HistoryDayStatus.done
-                      ? w600
-                      : w500,
-                  textColor: textColor,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: TextWidget(
+                    '${cell.date.day}',
+                    fontSize: kfsVeryTiny,
+                    fontWeight:
+                        cell.isToday || cell.status == HistoryDayStatus.done
+                            ? w600
+                            : w500,
+                    textColor: textColor,
+                    maxLines: 1,
+                  ),
                 ),
                 2.h.verticalSpace,
                 _StatusGlyph(status: cell.status, isDark: isDark),
@@ -933,18 +956,27 @@ class _SheetSlotRow extends StatelessWidget {
         children: [
           Icon(icon, size: 18, color: Palette.primaryColor),
           10.w.horizontalSpace,
-          TextWidget(
-            label,
-            fontSize: kfsTiny,
-            fontWeight: w600,
-            textColor: isDark ? Colors.white : Palette.text2,
-          ),
-          const Spacer(),
-          TextWidget(
-            statusText,
-            fontSize: kfsTiny,
-            fontWeight: w400,
-            textColor: isDark ? Colors.white70 : Palette.text1,
+          Expanded(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8.w,
+              runSpacing: 2.h,
+              children: [
+                TextWidget(
+                  label,
+                  fontSize: kfsTiny,
+                  fontWeight: w600,
+                  textColor: isDark ? Colors.white : Palette.text2,
+                ),
+                TextWidget(
+                  statusText,
+                  fontSize: kfsTiny,
+                  fontWeight: w400,
+                  textColor: isDark ? Colors.white70 : Palette.text1,
+                ),
+              ],
+            ),
           ),
         ],
       ),

@@ -180,8 +180,8 @@ class IrritationStatusBanner extends StatelessWidget {
               TextButton(
                 onPressed: onEndEarly,
                 style: TextButton.styleFrom(
-                  padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 2.h),
-                  minimumSize: const Size(48, 32),
+                  padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+                  minimumSize: const Size(48, 48),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: TextWidget(
@@ -490,6 +490,7 @@ class _ChoiceChipButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
         child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
           padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 6.w),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
@@ -503,13 +504,17 @@ class _ChoiceChipButton extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextWidget(
-                label,
-                fontSize: kfsTiny,
-                fontWeight: selected ? w600 : w500,
-                textColor: selected
-                    ? Colors.white
-                    : (isDark ? Colors.white : Palette.text2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: TextWidget(
+                  label,
+                  fontSize: kfsTiny,
+                  fontWeight: selected ? w600 : w500,
+                  textColor: selected
+                      ? Colors.white
+                      : (isDark ? Colors.white : Palette.text2),
+                  maxLines: 1,
+                ),
               ),
               2.h.verticalSpace,
               TextWidget(
@@ -552,6 +557,7 @@ class _DurationChipButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
         child: Container(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
           padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
@@ -561,13 +567,19 @@ class _DurationChipButton extends StatelessWidget {
                   : (isDark ? Palette.darkGrey : Palette.borderColor),
             ),
           ),
-          child: TextWidget(
-            label,
-            fontSize: kfsVeryTiny,
-            fontWeight: selected ? w600 : w500,
-            textColor: selected
-                ? Colors.white
-                : (isDark ? Colors.white : Palette.text2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              TextWidget(
+                label,
+                fontSize: kfsVeryTiny,
+                fontWeight: selected ? w600 : w500,
+                textColor: selected
+                    ? Colors.white
+                    : (isDark ? Colors.white : Palette.text2),
+              ),
+            ],
           ),
         ),
       ),

@@ -104,6 +104,7 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const TextWidget(
           'Delete product?',
           fontWeight: w600,
@@ -150,9 +151,12 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        toolbarHeight: 56 + 24 * (textScale - 1.0).clamp(0.0, 1.5),
         title: TextWidget(
           'Shelf',
           fontSize: kfsExtraLarge,
@@ -234,6 +238,7 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
                       ),
                       suffixIcon: _searchQuery.isNotEmpty
                           ? IconButton(
+                              tooltip: 'Clear search',
                               icon: const Icon(
                                 Icons.clear,
                                 color: Palette.text1,
@@ -276,46 +281,50 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
                   ),
                 ),
                 8.h.verticalSpace,
-                SizedBox(
-                  height: 38.h,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: kGlobalPadding,
-                    ),
-                    itemCount: ShelfSortOption.values.length,
-                    separatorBuilder: (_, __) => 8.w.horizontalSpace,
-                    itemBuilder: (context, index) {
-                      final option = ShelfSortOption.values[index];
-                      final selected = _sortOption == option;
-                      return ChoiceChip(
-                        label: TextWidget(
-                          option.label,
-                          fontSize: kfsVeryTiny,
-                          fontWeight: selected ? w600 : w500,
-                          textColor: selected
-                              ? Colors.white
-                              : (isDark ? Colors.white70 : Palette.text2),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: kGlobalPadding,
+                  ),
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < ShelfSortOption.values.length; i++) ...[
+                        if (i > 0) 8.w.horizontalSpace,
+                        Builder(
+                          builder: (_) {
+                            final option = ShelfSortOption.values[i];
+                            final selected = _sortOption == option;
+                            return ChoiceChip(
+                              label: TextWidget(
+                                option.label,
+                                fontSize: kfsVeryTiny,
+                                fontWeight: selected ? w600 : w500,
+                                textColor: selected
+                                    ? Colors.white
+                                    : (isDark ? Colors.white70 : Palette.text2),
+                              ),
+                              selected: selected,
+                              selectedColor: Palette.primaryColor,
+                              backgroundColor:
+                                  isDark ? Palette.text2 : Palette.white,
+                              side: BorderSide(
+                                color: selected
+                                    ? Palette.primaryColor
+                                    : (isDark
+                                        ? Palette.darkGrey
+                                        : Palette.borderColor),
+                              ),
+                              showCheckmark: false,
+                              onSelected: (_) {
+                                setState(() {
+                                  _sortOption = option;
+                                });
+                              },
+                            );
+                          },
                         ),
-                        selected: selected,
-                        selectedColor: Palette.primaryColor,
-                        backgroundColor:
-                            isDark ? Palette.text2 : Palette.white,
-                        side: BorderSide(
-                          color: selected
-                              ? Palette.primaryColor
-                              : (isDark
-                                  ? Palette.darkGrey
-                                  : Palette.borderColor),
-                        ),
-                        showCheckmark: false,
-                        onSelected: (_) {
-                          setState(() {
-                            _sortOption = option;
-                          });
-                        },
-                      );
-                    },
+                      ],
+                    ],
                   ),
                 ),
                 4.h.verticalSpace,
@@ -354,6 +363,7 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
               ],
             ),
       floatingActionButton: FloatingActionButton(
+        tooltip: 'Add product',
         onPressed: () => showAddProductBottomSheet(context),
         child: const Icon(Icons.add),
       ),
@@ -464,6 +474,7 @@ class _ProductCard extends StatelessWidget {
                       fontWeight: w600,
                     ),
                     PopupMenuButton<String>(
+                      tooltip: 'Product options',
                       padding: EdgeInsets.zero,
                       icon: Icon(
                         Icons.more_horiz,

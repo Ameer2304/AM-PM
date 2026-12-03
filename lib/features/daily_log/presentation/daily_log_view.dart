@@ -168,111 +168,117 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
 
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: isDark ? Palette.text2 : Palette.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetContext) {
         return SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              kGlobalPadding,
-              16.h,
-              kGlobalPadding,
-              24.h,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.85,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: isDark ? Palette.darkGrey : Palette.dividerColor,
-                      borderRadius: BorderRadius.circular(2),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                kGlobalPadding,
+                16.h,
+                kGlobalPadding,
+                24.h,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: isDark ? Palette.darkGrey : Palette.dividerColor,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
-                ),
-                14.h.verticalSpace,
-                TextWidget(
-                  isMorning ? 'Adjust Morning' : 'Adjust Night',
-                  fontSize: kfsMedium,
-                  fontWeight: w600,
-                  textColor: isDark ? Colors.white : Palette.text2,
-                ),
-                4.h.verticalSpace,
-                const TextWidget(
-                  'Today only. Your weekly schedule stays the same.',
-                  fontSize: kfsVeryTiny,
-                  fontWeight: w400,
-                  textColor: Palette.text1,
-                ),
-                14.h.verticalSpace,
-                if (canSkipActive) ...[
+                  14.h.verticalSpace,
+                  TextWidget(
+                    isMorning ? 'Adjust Morning' : 'Adjust Night',
+                    fontSize: kfsMedium,
+                    fontWeight: w600,
+                    textColor: isDark ? Colors.white : Palette.text2,
+                  ),
+                  4.h.verticalSpace,
+                  const TextWidget(
+                    'Today only. Your weekly schedule stays the same.',
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w400,
+                    textColor: Palette.text1,
+                  ),
+                  14.h.verticalSpace,
+                  if (canSkipActive) ...[
+                    _AdjustOptionTile(
+                      icon: Icons.spa_outlined,
+                      title: isMorning
+                          ? "Skip today's active"
+                          : "Skip tonight's active",
+                      subtitle:
+                          'Removes strong actives and masks today. Gentle steps stay.',
+                      isDark: isDark,
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        _applySlotOverride(
+                          slot: slot,
+                          override: SlotOverride.skipActive,
+                          plan: plan,
+                          irritationMode: irritationMode,
+                          products: products,
+                        );
+                      },
+                    ),
+                    8.h.verticalSpace,
+                  ],
                   _AdjustOptionTile(
-                    icon: Icons.spa_outlined,
-                    title: isMorning
-                        ? "Skip today's active"
-                        : "Skip tonight's active",
+                    icon: Icons.pause_circle_outline,
+                    title: 'Skip this routine',
                     subtitle:
-                        'Removes strong actives and masks today. Gentle steps stay.',
+                        'Excused for today and neutral for your streak.',
                     isDark: isDark,
                     onTap: () {
                       Navigator.of(sheetContext).pop();
                       _applySlotOverride(
                         slot: slot,
-                        override: SlotOverride.skipActive,
+                        override: SlotOverride.skipSlot,
                         plan: plan,
                         irritationMode: irritationMode,
                         products: products,
                       );
                     },
                   ),
-                  8.h.verticalSpace,
+                  if (!isMorning && availableSwaps.isNotEmpty) ...[
+                    8.h.verticalSpace,
+                    _AdjustOptionTile(
+                      icon: Icons.swap_horiz_rounded,
+                      title: 'Swap tonight',
+                      subtitle:
+                          'Switch tonight to another night type from your shelf.',
+                      isDark: isDark,
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        _showSwapNightSheet(
+                          context: context,
+                          modeBaselineDayRoutine: modeBaselineDayRoutine,
+                          effectiveDayRoutine: effectiveDayRoutine,
+                          plan: plan,
+                          irritationMode: irritationMode,
+                          products: products,
+                          availableSwaps: availableSwaps,
+                          isDark: isDark,
+                        );
+                      },
+                    ),
+                  ],
                 ],
-                _AdjustOptionTile(
-                  icon: Icons.pause_circle_outline,
-                  title: 'Skip this routine',
-                  subtitle:
-                      'Excused for today and neutral for your streak.',
-                  isDark: isDark,
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _applySlotOverride(
-                      slot: slot,
-                      override: SlotOverride.skipSlot,
-                      plan: plan,
-                      irritationMode: irritationMode,
-                      products: products,
-                    );
-                  },
-                ),
-                if (!isMorning && availableSwaps.isNotEmpty) ...[
-                  8.h.verticalSpace,
-                  _AdjustOptionTile(
-                    icon: Icons.swap_horiz_rounded,
-                    title: 'Swap tonight',
-                    subtitle:
-                        'Switch tonight to another night type from your shelf.',
-                    isDark: isDark,
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      _showSwapNightSheet(
-                        context: context,
-                        modeBaselineDayRoutine: modeBaselineDayRoutine,
-                        effectiveDayRoutine: effectiveDayRoutine,
-                        plan: plan,
-                        irritationMode: irritationMode,
-                        products: products,
-                        availableSwaps: availableSwaps,
-                        isDark: isDark,
-                      );
-                    },
-                  ),
-                ],
-              ],
+              ),
             ),
           ),
         );
@@ -531,10 +537,11 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
             : 'No strong actives on shelf to pause. Keeping gentle steps.')
         : null;
 
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        toolbarHeight: 72,
+        toolbarHeight: 72 + 44 * (textScale - 1.0).clamp(0.0, 1.5),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -753,7 +760,10 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                           today: _today,
                         ),
                         icon: const Icon(Icons.healing_outlined, size: 18),
-                        label: const Text('Skin feels irritated'),
+                        label: const Text(
+                          'Skin feels irritated',
+                          textAlign: TextAlign.center,
+                        ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Palette.primaryColor,
                           side: BorderSide(
@@ -831,15 +841,16 @@ class _AdjustOptionTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8.w,
+                      runSpacing: 2.h,
                       children: [
-                        Expanded(
-                          child: TextWidget(
-                            title,
-                            fontSize: kfsTiny,
-                            fontWeight: w600,
-                            textColor: isDark ? Colors.white : Palette.text2,
-                          ),
+                        TextWidget(
+                          title,
+                          fontSize: kfsTiny,
+                          fontWeight: w600,
+                          textColor: isDark ? Colors.white : Palette.text2,
                         ),
                         if (trailingLabel != null)
                           TextWidget(
@@ -906,11 +917,13 @@ class _StreakLine extends StatelessWidget {
             color: active ? Palette.primaryColor : Palette.text1,
           ),
           8.w.horizontalSpace,
-          TextWidget(
-            label,
-            fontSize: kfsTiny,
-            fontWeight: w600,
-            textColor: isDark ? Colors.white : Palette.text2,
+          Expanded(
+            child: TextWidget(
+              label,
+              fontSize: kfsTiny,
+              fontWeight: w600,
+              textColor: isDark ? Colors.white : Palette.text2,
+            ),
           ),
         ],
       ),
@@ -960,18 +973,21 @@ class _OverrideBanner extends StatelessWidget {
               textColor: isDark ? Colors.white : Palette.text2,
             ),
           ),
-          TextButton(
-            onPressed: onUndo,
-            style: TextButton.styleFrom(
-              padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 2.h),
-              minimumSize: const Size(48, 32),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: TextWidget(
-              'Undo',
-              fontSize: kfsVeryTiny,
-              fontWeight: w600,
-              textColor: accent,
+          Tooltip(
+            message: 'Undo',
+            child: TextButton(
+              onPressed: onUndo,
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: TextWidget(
+                'Undo',
+                fontSize: kfsVeryTiny,
+                fontWeight: w600,
+                textColor: accent,
+              ),
             ),
           ),
         ],
@@ -1036,21 +1052,28 @@ class _ChecklistSectionCard extends StatelessWidget {
                 color: Palette.primaryColor,
               ),
               8.w.horizontalSpace,
-              TextWidget(
-                title,
-                fontSize: kfsMedium,
-                fontWeight: w600,
-                textColor: isDark ? Colors.white : Palette.text2,
-              ),
-              if (badgeLabel != null) ...[
-                8.w.horizontalSpace,
-                _PmLabelChip(
-                  label: badgeLabel!,
-                  isDark: isDark,
+              Expanded(
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8.w,
+                  runSpacing: 4.h,
+                  children: [
+                    TextWidget(
+                      title,
+                      fontSize: kfsMedium,
+                      fontWeight: w600,
+                      textColor: isDark ? Colors.white : Palette.text2,
+                    ),
+                    if (badgeLabel != null)
+                      _PmLabelChip(
+                        label: badgeLabel!,
+                        isDark: isDark,
+                      ),
+                  ],
                 ),
-              ],
-              const Spacer(),
-              if (!isSkipped && steps.isNotEmpty)
+              ),
+              if (!isSkipped && steps.isNotEmpty) ...[
+                8.w.horizontalSpace,
                 TextWidget(
                   '$checkedCount/${steps.length}',
                   fontSize: kfsVeryTiny,
@@ -1059,8 +1082,8 @@ class _ChecklistSectionCard extends StatelessWidget {
                       ? Palette.primaryColor
                       : Palette.text1,
                 ),
-              if (onAdjust != null) ...[
-                4.w.horizontalSpace,
+              ],
+              if (onAdjust != null)
                 IconButton(
                   tooltip: 'Adjust $title',
                   icon: Icon(
@@ -1070,13 +1093,11 @@ class _ChecklistSectionCard extends StatelessWidget {
                   ),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
-                    minWidth: 32,
-                    minHeight: 32,
+                    minWidth: 48,
+                    minHeight: 48,
                   ),
-                  visualDensity: VisualDensity.compact,
                   onPressed: onAdjust,
                 ),
-              ],
             ],
           ),
           if (noteText != null) ...[
@@ -1154,8 +1175,10 @@ class _ChecklistStepRow extends StatelessWidget {
       child: InkWell(
         onTap: onToggle,
         borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 6.h, horizontal: 2.w),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 6.h, horizontal: 2.w),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -1196,6 +1219,7 @@ class _ChecklistStepRow extends StatelessWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

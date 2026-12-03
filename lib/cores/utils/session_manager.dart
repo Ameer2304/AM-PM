@@ -51,10 +51,6 @@ class SessionManager {
     await _store.putRaw(key, value);
   }
 
-  Future<String?> getCachedBuiltInType(String key) async {
-    return _store.getRaw(key) as String?;
-  }
-
   Future<void> storeObject<T>(
     String key,
     T object,

@@ -11,8 +11,6 @@ import 'package:am_pm/features/track_product/presentation/notifiers/skin_product
 class RoutineView extends ConsumerStatefulWidget {
   const RoutineView({super.key});
 
-  static const String route = '/routine';
-
   @override
   ConsumerState<RoutineView> createState() => _RoutineViewState();
 }
@@ -92,9 +90,11 @@ class _RoutineViewState extends ConsumerState<RoutineView> {
       }
     }
 
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        toolbarHeight: 56 + 24 * (textScale - 1.0).clamp(0.0, 1.5),
         title: TextWidget(
           'Routine',
           fontSize: kfsExtraLarge,
@@ -284,19 +284,25 @@ class _WeekdayBar extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                   onTap: () => onSelect(weekday),
                   child: Container(
-                    padding: EdgeInsets.symmetric(vertical: 10.h),
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 2),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: borderColor),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        TextWidget(
-                          labels[index],
-                          fontSize: kfsVeryTiny,
-                          fontWeight: isSelected ? w600 : w500,
-                          textColor: textColor,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: TextWidget(
+                            labels[index],
+                            fontSize: kfsVeryTiny,
+                            fontWeight: isSelected ? w600 : w500,
+                            textColor: textColor,
+                            maxLines: 1,
+                          ),
                         ),
                         4.h.verticalSpace,
                         SizedBox(
@@ -365,19 +371,27 @@ class _RoutineSectionCard extends StatelessWidget {
                 color: Palette.primaryColor,
               ),
               8.w.horizontalSpace,
-              TextWidget(
-                title,
-                fontSize: kfsMedium,
-                fontWeight: w600,
-                textColor: isDark ? Colors.white : Palette.text2,
-              ),
-              if (badgeLabel != null) ...[
-                const Spacer(),
-                _PmLabelChip(
-                  label: badgeLabel!,
-                  isDark: isDark,
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8.w,
+                  runSpacing: 6.h,
+                  children: [
+                    TextWidget(
+                      title,
+                      fontSize: kfsMedium,
+                      fontWeight: w600,
+                      textColor: isDark ? Colors.white : Palette.text2,
+                    ),
+                    if (badgeLabel != null)
+                      _PmLabelChip(
+                        label: badgeLabel!,
+                        isDark: isDark,
+                      ),
+                  ],
                 ),
-              ],
+              ),
             ],
           ),
           if (noteText != null) ...[

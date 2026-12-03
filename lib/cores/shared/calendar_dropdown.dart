@@ -64,12 +64,13 @@ class _CalendarDropdownState extends State<CalendarDropdown> {
       initialDate = lastDate;
     }
 
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final calendarHeight = (350.h * textScale).clamp(350.0, 560.0);
+
     return Column(
       children: [
-        AnimatedContainer(
+        Container(
           width: double.maxFinite,
-          duration: const Duration(milliseconds: 500),
-          height: _isDropDown ? 350.h + 58.h : 58.h,
           decoration: BoxDecoration(
             border: Border.all(
                 color: isDark ? Palette.darkGrey : const Color(0xffF1F1F1),
@@ -79,69 +80,76 @@ class _CalendarDropdownState extends State<CalendarDropdown> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Center(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _toggleDropdown,
-                  child: SizedBox(
-                    height: 54.h,
+              InkWell(
+                onTap: _toggleDropdown,
+                borderRadius: BorderRadius.circular(10),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 54),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: kfsVeryTiny.w,
+                      vertical: 10.h,
+                    ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        TextWidget(
-                          widget.text,
-                          fontWeight: FontWeight.w500,
-                          fontSize: 12.sp,
+                        Expanded(
+                          child: TextWidget(
+                            widget.text,
+                            fontWeight: FontWeight.w500,
+                            fontSize: 12,
+                          ),
                         ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (_selectedDate != null)
-                              TextWidget(
-                                DateFormat('MMM d, yyyy')
-                                    .format(_selectedDate!),
-                                textColor: const Color(0xff999999),
-                                fontWeight: FontWeight.w500,
-                                fontSize: 12.sp,
-                              ).padding(right: 5.w),
-                            if (_selectedDate != null && widget.onClear != null)
-                              GestureDetector(
-                                onTap: () {
-                                  setState(() {
-                                    _selectedDate = null;
-                                    _isDropDown = false;
-                                  });
-                                  widget.onClear!();
-                                },
-                                child: const Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 4),
-                                  child: Icon(
-                                    Icons.close,
-                                    size: 16,
-                                    color: Color(0xff999999),
-                                  ),
-                                ),
-                              ),
-                            AnimatedRotation(
-                              turns: _isDropDown ? 0.5 : 0,
-                              duration: const Duration(milliseconds: 300),
-                              child: const Icon(
-                                Icons.keyboard_arrow_down_rounded,
-                                color: Color(0xff999999),
-                              ),
+                        if (_selectedDate != null) ...[
+                          8.w.horizontalSpace,
+                          Flexible(
+                            child: TextWidget(
+                              DateFormat('MMM d, yyyy').format(_selectedDate!),
+                              textColor: const Color(0xff999999),
+                              fontWeight: FontWeight.w500,
+                              fontSize: 12,
+                              textAlign: TextAlign.end,
                             ),
-                          ],
-                        )
+                          ),
+                        ],
+                        if (_selectedDate != null && widget.onClear != null)
+                          IconButton(
+                            tooltip: 'Clear date',
+                            onPressed: () {
+                              setState(() {
+                                _selectedDate = null;
+                                _isDropDown = false;
+                              });
+                              widget.onClear!();
+                            },
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            icon: const Icon(
+                              Icons.close,
+                              size: 16,
+                              color: Color(0xff999999),
+                            ),
+                          ),
+                        AnimatedRotation(
+                          turns: _isDropDown ? 0.5 : 0,
+                          duration: const Duration(milliseconds: 300),
+                          child: const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: Color(0xff999999),
+                          ),
+                        ),
                       ],
-                    ).padding(horizontal: kfsVeryTiny.w),
+                    ),
                   ),
                 ),
               ),
               AnimatedCrossFade(
-                firstChild: const SizedBox(),
+                firstChild: const SizedBox.shrink(),
                 secondChild: SizedBox(
-                  height: 350.h,
+                  height: calendarHeight,
                   child: CalendarDatePicker(
                     key: _calendarKey,
                     initialDate: initialDate,

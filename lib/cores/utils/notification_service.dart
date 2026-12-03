@@ -48,7 +48,6 @@ class LocalNotificationService {
   ];
 
   static bool _timezoneInitialized = false;
-  static String? _cachedTimezoneName;
 
   /// Initializes the timezone database and sets [tz.local] to the device's
   /// current timezone (falling back to [_fallbackTimezone]). Safe to call from
@@ -62,7 +61,6 @@ class LocalNotificationService {
       final timezoneInfo = await FlutterTimezone.getLocalTimezone();
       final timezoneName = timezoneInfo.identifier;
       tz.setLocalLocation(tz.getLocation(timezoneName));
-      _cachedTimezoneName = timezoneName;
       AppLogger.log(
         'Resolved device timezone: $timezoneName',
         tag: 'NotificationService',
@@ -71,7 +69,6 @@ class LocalNotificationService {
       return timezoneName;
     } catch (e) {
       tz.setLocalLocation(tz.getLocation(_fallbackTimezone));
-      _cachedTimezoneName = _fallbackTimezone;
       AppLogger.logWarning(
         'Failed to resolve device timezone ($e); falling back to $_fallbackTimezone',
         tag: 'NotificationService',
@@ -136,11 +133,7 @@ class LocalNotificationService {
       StreamController<String>.broadcast();
 
   bool _initialized = false;
-  String? _resolvedTimezoneName;
   String? _pendingLaunchPayload;
-
-  String get resolvedTimezoneName =>
-      _resolvedTimezoneName ?? _cachedTimezoneName ?? tz.local.name;
 
   Stream<String> get notificationPayloadStream => _payloadController.stream;
 
@@ -175,7 +168,7 @@ class LocalNotificationService {
   }) async {
     if (_initialized) return;
 
-    _resolvedTimezoneName = await ensureLocalTimezone();
+    await ensureLocalTimezone();
 
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@drawable/ic_launcher_monochrome');

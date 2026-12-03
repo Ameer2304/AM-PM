@@ -12,12 +12,6 @@ enum ExpiryReminder {
     return value;
   }
 
-  static ExpiryReminder fromJson(String jsonValue) {
-    return ExpiryReminder.values.firstWhere((e) => e.value == jsonValue,
-        orElse: () => throw ArgumentError(
-            "Invalid string for ExpiryReminder: $jsonValue"));
-  }
-
   static ExpiryReminder? tryFromJson(dynamic jsonValue) {
     if (jsonValue is! String) return null;
     for (final reminder in ExpiryReminder.values) {

@@ -27,13 +27,15 @@ extension Sizers on num {
   }
 
   double get sp {
+    // Text widgets apply MediaQuery.textScaler automatically; scaling here too
+    // would double-scale system font sizes.
     return switch (screenWidth > 640) {
-      true => MediaQuery.of(safeContext!).textScaler.scale(toDouble()),
+      true => toDouble(),
       false => (min(
             screenWidth / Config.baseWidth,
             screenHeight / Config.baseHeight,
           )) *
-          MediaQuery.of(safeContext!).textScaler.scale(toDouble()),
+          toDouble(),
     };
   }
 
