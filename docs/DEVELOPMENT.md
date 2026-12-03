@@ -37,7 +37,7 @@ flutter pub get
 # Static analysis (expect 0 errors, 0 warnings, 1 known material_ui info)
 flutter analyze
 
-# Unit tests (14 test files under test/, listed below)
+# Unit & widget tests (15 test files under test/, listed below)
 flutter test
 
 # Run on connected Android device or emulator
@@ -50,7 +50,7 @@ flutter build apk --debug
 flutter build apk --release --split-per-abi
 ```
 
-Test files under `test/` (14 files):
+Test files under `test/` (15 files):
 
 - `test/cores/utils/notification_service_test.dart` — Notification tap payload routing, `09:00` expiry fire-time computation, and expiry lead-time validation boundaries.
 - `test/cores/utils/safe_storage_test.dart` — Storage write failure rollback across notifiers, `am_pm_corrupt_*` preservation, and safe product ID generation.
@@ -58,6 +58,7 @@ Test files under `test/` (14 files):
 - `test/features/backup/domain/backup_codec_test.dart` — `schemaVersion: 1` backup JSON encode/decode, invalid/corrupt rejection, legacy compatibility, and product ID validation.
 - `test/features/daily_log/domain/history_calendar_test.dart` — Monday-first History calendar grid generation, day status precedence, future days, and monthly stats.
 - `test/features/daily_log/domain/streak_calculator_test.dart` — Date-key parsing/formatting, current streak, longest streak, and paused-day skipping.
+- `test/features/daily_log/presentation/text_scaling_overflow_test.dart` — Widget layout overflow checks at `TextScaler.linear(2.0)` on Today + Adjust sheet, History + Day sheet, and Settings + Irritation Mode sheet.
 - `test/features/reminders/domain/notification_action_coordinator_test.dart` — Notification action ack-first handoff, 5 s timeout fallback, `actionId` deduplication, already-done skip, and serialized FIFO UI queue.
 - `test/features/reminders/domain/reminder_message_builder_test.dart` — Routine reminder IDs (`2147483002..2147483015`), message formatting, and next-fire calculations with pause floors.
 - `test/features/reminders/domain/routine_notification_actions_test.dart` — Action/payload/snooze ID parsing, `+15 min` snooze scheduling guards, and snooze cancellation on completion.

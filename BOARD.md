@@ -3,18 +3,18 @@
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
 - **Last updated:** 2026-12-03
-- **Current version:** `1.7.0` (`1.7.0+15`)
-- **Current focus:** Shipped `1.7.0+15` (`AMPM-005` Irritation Mode + optional 7-day gentle restart without editing the weekly plan; 173 unit tests across 14 files, signed APK and emulator checks verified); ready to pick the next item from Backlog.
+- **Current version:** `1.7.1` (`1.7.1+16`)
+- **Current focus:** Shipped `1.7.1+16` (`AMPM-033` system text scaling up to `2.0×` + TalkBack tooltips/semantics and `AMPM-035` dead code/asset/`dist/` cleanup; 176 passing tests across 15 files, `-348,580` B APK reduction, signed APK and emulator checks verified); ready to pick the next item from Backlog.
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 52 |
+| Done | 54 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 64 |
+| Backlog | 62 |
 | Future / scope change | 5 |
 | Not planned | 10 |
 
@@ -32,8 +32,6 @@ Nothing queued yet — pick the next item from **Backlog**.
 
 | ID | Priority | Item | Notes |
 |---|---|---|---|
-| `AMPM-033` | Medium | Allow accessibility text scaling (remove `0.85..0.99` `textScaler` clamp) | Remove the `textScaler` clamp in `lib/app/am_pm_app.dart` (related to `AMPM-011`). |
-| `AMPM-035` | Low | Remove dead code, unused dependency/assets, and old APKs in `dist/` | Remove `lib/cores/shared/app_bar.dart`, unused helpers in `app_router.dart`, unused `Button` constructors, unused `AmPmTheme.theme` getter, `cupertino_icons`, old APKs in `dist/`; includes the former `AMPM-026` (5 unused Poppins weights). |
 | `AMPM-036` | Low | Fix the `material.dart` deprecation analyzer `info` in `lib/cores/cores.dart` | Resolve when the replacement package (`material_ui`) is acceptable (see `AMPM-012`). |
 
 ### Medium
@@ -144,6 +142,11 @@ Nothing queued yet — pick the next item from **Backlog**.
 
 ## Done
 
+### 1.7.1 (`1.7.1+16`)
+
+- `AMPM-033`: Removed the `0.85..0.99` `textScaler` clamp in `lib/app/am_pm_app.dart` and double-scaling in `Sizers.sp` (`lib/cores/utils/sizer.dart`), fixed responsive layouts, scrollable sheets/dialogs, dynamic `AppBar.toolbarHeight`, `>= 48dp` icon touch targets, and TalkBack tooltips/semantics across all screens (`NavBarView`, `DailyLogView`, `HistoryView`, `RoutineView`, `IrritationModeSheet`, `TrackProductView`, `AddProductBottomSheet`, `RemindersView`, `CalendarDropdown`, `DropDownWidget`, `HintTipCard`, `Toast`), added 3 widget overflow tests at `TextScaler.linear(2.0)` (`test/features/daily_log/presentation/text_scaling_overflow_test.dart`, 176 passing across 15 files), and verified `1.0`/`1.3`/`2.0` + Home widget on `emulator-5554` (`77227c6`, 2026-12-03)
+- `AMPM-035`: Removed `lib/cores/shared/app_bar.dart` (`CustomAppBar`) + barrel export, unused `AppRouter` helpers, unused `Button` constructors (`loading`, `smallSized`, `textOnly`, `icon`), `AmPmTheme.theme`, `ExpiryReminder.fromJson`, `Toast.showSuccessToast`, `AppLogger.logSuccess`, `WidgetExtension.expand`, `SessionManager.getCachedBuiltInType` (kept `deleteStoredBuiltInType` as actively used), `LocalNotificationService.resolvedTimezoneName`, `RoutineView.route`, `RemindersView.route`, `cupertino_icons`, 5 unused Poppins font weights/TTFs, and old APKs in `dist/` (`AM-PM-1.7.1-arm64.apk` shrunk by `348,580` bytes); bumped to `1.7.1+16` (`77227c6`, 2026-12-03)
+
 ### 1.7.0 (`1.7.0+15`)
 
 - `AMPM-005`: Added **Irritation mode** (started from Today `"Skin feels irritated"` or Settings with `Mild` 3d / `Moderate` 7d / `Strong` 14d presets, `3/5/7/10/14` day chips, `"Gentle restart afterwards"` default ON, neutral disclaimer, and **End early** / **Turn off**). Added pure-Dart `IrritationMode` + `IrritationModeResolver` (`analyzeRestartWindow`, keeping 1st planned Retinol + 1st planned AHA night in the 7-day restart and capping extras to `"Rest night"`) without mutating `RoutineEngine`, `RoutineConfig`, or weekly `RoutinePlan`; persisted in `am_pm_irritation_mode` with rollback/corrupt preservation, scheduled bounded mode one-shots `2147483200..2147483273` (`<= 34` UI / `<= 48` max alarms), synced History, Widget, and optional `schemaVersion: 1` `data.irritationMode` atomic 7-key backup restore; 173 unit tests across 14 files, signed APK + emulator checks verified, and version bump to `1.7.0+15` (`e7710f8`, 2026-12-03)
@@ -246,11 +249,9 @@ Nothing queued yet — pick the next item from **Backlog**.
 
 ## Known issues and limitations
 
-- **Single analyzer `info` (`material_ui`):** `flutter analyze` reports one `info` in `lib/cores/cores.dart:3:1` recommending `package:material_ui/material_ui.dart`, which is not bundled in the Flutter SDK (tracked in `AMPM-012`).
-- **5 unused Poppins font weights:** `Thin` (100), `ExtraLight` (200), `Light` (300), `ExtraBold` (800), and `Black` (900) are declared in `pubspec.yaml` and bundled in the APK though only weights `400`–`700` are used (see [Cleanup Report](docs/reports/CLEANUP_REPORT.md); tracked in `AMPM-035`).
+- **Single analyzer `info` (`material_ui`):** `flutter analyze` reports one `info` in `lib/cores/cores.dart:3:1` recommending `package:material_ui/material_ui.dart`, which is not bundled in the Flutter SDK (tracked in `AMPM-012` / `AMPM-036`).
 - **Android only:** iOS, web, and desktop targets have been removed (tracked in `AMPM-023`).
 - **On-device storage only (manual backups):** All data stays in local Hive storage with no automatic cloud sync; export a JSON backup from Settings before uninstalling or switching devices (see [README](README.md) and [Backup Format](docs/BACKUP_FORMAT.md)).
-- **Old APKs in `dist/`:** `dist/` is git-ignored and accumulates previous builds; delete older APKs by hand.
 
 ## Decisions log
 
@@ -277,20 +278,14 @@ Nothing queued yet — pick the next item from **Backlog**.
 
 ## Release status
 
-- **Current version:** `1.7.0` (`1.7.0+15`)
+- **Current version:** `1.7.1` (`1.7.1+16`)
 - **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.7.0-arm64.apk` — **install this on your arm64 phone**
-  - `dist/AM-PM-1.1.2-arm64.apk` — old release (delete by hand)
-  - `dist/AM-PM-1.1.1-arm64.apk` — old release (delete by hand)
-  - `dist/AM-PM-1.1.0-arm64.apk` — old release (delete by hand)
-  - `dist/AM-PM-1.0.1-arm64.apk` — old release (delete by hand)
-  - `dist/AM-PM-1.0.1-x86_64.apk` — old emulator build (delete by hand)
-  - `dist/AM-PM-1.0.0.apk` — old release (delete by hand)
+  - `dist/AM-PM-1.7.1-arm64.apk` — **install this on your arm64 phone** (`19,737,658` bytes; old APKs removed)
 - **Signing certificate SHA-256** (from [Release Guide](docs/RELEASE.md)):
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.7.0-arm64.apk
+  adb install -r dist\AM-PM-1.7.1-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 

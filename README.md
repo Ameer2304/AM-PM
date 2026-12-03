@@ -10,7 +10,7 @@ AM/PM is an offline, Android-only personal skincare routine app. Add the product
 - **Home Screen Widget:** Resizable Android home screen widget (min 2×1) showing Morning before 15:00 and Night from 15:00 with step count, first 3 steps, light/dark theme sync, one-tap **Done** check-off (including when the app is closed), and tap-to-open Today.
 - **Daily Morning & Night Reminders:** Local weekday notifications showing that day's exact product order and night label, with **Done** and **Snooze 15 min** notification actions that work without opening the app; tapping the notification body opens Today (or Shelf for expiry reminders), even from a cold start.
 - **Pause Reminders:** Pause routine notifications for 1, 3, 7, or 14 days (with instant Resume) without breaking your streak.
-- **Themes:** Persisted `System`, `Light`, and `Dark` theme selection in Settings, matching the adaptive launcher icon and light/dark native splash screen.
+- **Accessibility & Themes:** Persisted `System`, `Light`, and `Dark` theme selection in Settings (matching the adaptive launcher icon and light/dark native splash screen), Android system text scaling support, and TalkBack tooltips on icon-only controls.
 - **Offline Backup & Restore:** Export all shelf products, daily checklist history, single-day overrides, irritation mode window, routine frequency settings, reminder settings, pause dates, and theme preference to a JSON file via the Android share sheet, and restore from any validated backup file without storage permissions or network access.
 
 ## Screenshots

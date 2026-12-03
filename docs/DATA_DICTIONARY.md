@@ -1,6 +1,6 @@
 # AM/PM Data Dictionary
 
-- **Version:** `1.7.0` (`1.7.0+15`)
+- **Version:** `1.7.1` (`1.7.1+16`)
 - **Last updated:** 2026-12-03
 - **Backup schema companion:** [BACKUP_FORMAT.md](BACKUP_FORMAT.md) (`schemaVersion: 1`)
 

@@ -1,6 +1,6 @@
 # AM/PM Privacy & Data Handling
 
-- **Version:** `1.7.0` (`1.7.0+15`)
+- **Version:** `1.7.1` (`1.7.1+16`)
 - **Last updated:** 2026-12-03
 
 ## 1. Local-Only Storage
@@ -15,7 +15,7 @@ AM/PM has no user accounts, no sign-in, no cloud sync, no telemetry, and no ads.
 ## 2. Network Audit
 
 - **Application code (`lib/`):** Audited with regex search across `lib/` for HTTP clients, sockets, and URL network requests — **zero network calls exist**.
-- **Release APK permissions (`dist/AM-PM-1.7.0-arm64.apk`):** Verified with `aapt2 dump badging` — **no `INTERNET` and no `ACCESS_NETWORK_STATE` permission** exist in the release build.
+- **Release APK permissions (`dist/AM-PM-1.7.1-arm64.apk`):** Verified with `aapt2 dump badging` — **no `INTERNET` and no `ACCESS_NETWORK_STATE` permission** exist in the release build.
 - **Debug/Profile builds only:** `android/app/src/debug/AndroidManifest.xml` and `android/app/src/profile/AndroidManifest.xml` include `android.permission.INTERNET` as required by Flutter's development toolchain (hot reload and DevTools). These manifests are excluded from release builds.
 
 ## 3. Android Permissions

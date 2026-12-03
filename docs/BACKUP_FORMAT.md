@@ -11,7 +11,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
   "app": "am_pm",
   "schemaVersion": 1,
   "exportedAt": "2026-12-03T10:10:00.000",
-  "appVersion": "1.7.0+15",
+  "appVersion": "1.7.1+16",
   "data": {
     "products": [
       {
@@ -68,7 +68,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 | `app` | `String` | Yes | Must be `"am_pm"`. |
 | `schemaVersion` | `int` | Yes | Format version. Supported value: `1`. |
 | `exportedAt` | `String` | Yes | ISO-8601 timestamp when the backup was generated. |
-| `appVersion` | `String` | Yes | Constant (`backupAppVersion`) in `backup_codec.dart`, updated at each release (not read from `pubspec.yaml`; e.g. `"1.7.0+15"`). |
+| `appVersion` | `String` | Yes | Constant (`backupAppVersion`) in `backup_codec.dart`, updated at each release (not read from `pubspec.yaml`; e.g. `"1.7.1+16"`). |
 | `data` | `Object` | Yes | Container for persisted data sections (`products`, `dailyLogs`, `reminderSettings`, `pausedDates`, `themeMode`, and optional `routineConfig`, `dayOverrides`, and `irritationMode`). |
 
 ### `data` Sections

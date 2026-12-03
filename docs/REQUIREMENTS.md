@@ -1,6 +1,6 @@
 # AM/PM Requirements
 
-- **Version:** `1.7.0` (`1.7.0+15`)
+- **Version:** `1.7.1` (`1.7.1+16`)
 - **Last updated:** 2026-12-03
 
 ## 1. Purpose & Problem Statement
@@ -189,7 +189,7 @@
 - **NFR-004 (Reminder resilience):** Routine and expiry reminders shall survive device reboot via `ScheduledNotificationBootReceiver` and automatically resume weekly after a reminder pause ends without opening the app. — `Implemented`.
 - **NFR-005 (Atomic restore):** Backup restore shall either persist all restored Hive keys or roll back to the pre-restore snapshot. — `Implemented`.
 - **NFR-006 (Color-blind-safe status cues):** History calendar day statuses (`Done`, `Partial`, `Missed`, `Paused`, `Empty`) shall be distinguishable by both shape and color. — `Implemented`.
-- **NFR-007 (Accessibility text scaling):** App text shall respect Android system font scale settings. — `Partly` (`lib/app/am_pm_app.dart` currently clamps `MediaQuery.textScaler` to `0.85..0.99`, preventing large-font scaling; tracked in `AMPM-033` and `AMPM-011`).
+- **NFR-007 (Accessibility text scaling):** App text shall respect Android system font scale settings. — `Implemented` (`lib/app/am_pm_app.dart` removes the `textScaler` clamp, `lib/cores/utils/sizer.dart` avoids double-scaling `sp`, icon-only controls expose tooltips/semantics with `>= 48dp` targets, and layouts render without overflow or clipping up to `2.0×`).
 - **NFR-008 (Supported Android versions):** The app shall support Android `minSdk 24` (Android 7.0) through `targetSdk 36` (`compileSdk 36`, Android 16). — `Implemented` (resolved from Flutter Gradle plugin and verified via `aapt2 dump badging` on `1.4.1+10`).
 - **NFR-009 (Release build configuration):** Release APKs shall enable R8 code shrinking and resource shrinking (`minifyEnabled true`, `shrinkResources true`) with keep rules for `flutter_local_notifications` and fail fast if `android/key.properties` or any required signing key is missing. — `Implemented` (validated at release task start in `android/app/build.gradle`; debug builds unaffected).
 
@@ -216,7 +216,7 @@ Captured on Android emulator (`emulator-5554`, `1.4.1+10`) with generic sample p
 
 ## 7. Traceability Matrix
 
-Note: Automated coverage currently consists of domain and data unit tests; widget and UI integration tests are not yet present (`none` in the Test column below; tracked in `AMPM-012`).
+Note: Automated coverage consists of domain/data unit tests plus `text_scaling_overflow_test.dart` widget checks at `2.0×` scaling; broader UI integration tests remain tracked in `AMPM-012`.
 
 | Requirement | Code (main file) | Test (file) | Status |
 |---|---|---|---|
@@ -230,10 +230,10 @@ Note: Automated coverage currently consists of domain and data unit tests; widge
 | `FR-008` | `lib/features/routine/presentation/views/routine_view.dart` | `test/features/routine/domain/routine_engine_test.dart` | `Implemented` |
 | `FR-009` | — | none | `Planned` (`AMPM-009`) |
 | `FR-010` | `lib/features/routine/presentation/views/routine_view.dart` | none | `Implemented` |
-| `FR-011` | `lib/features/daily_log/presentation/daily_log_view.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |
+| `FR-011` | `lib/features/daily_log/presentation/daily_log_view.dart` | `test/cores/utils/safe_storage_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-012` | `lib/features/daily_log/domain/streak_calculator.dart` | `test/features/daily_log/domain/streak_calculator_test.dart` | `Implemented` |
-| `FR-013` | `lib/features/daily_log/presentation/history_view.dart` | `test/features/daily_log/domain/history_calendar_test.dart`, `test/features/daily_log/domain/streak_calculator_test.dart` | `Implemented` |
-| `FR-014` | `lib/features/daily_log/presentation/history_view.dart` | `test/features/daily_log/domain/history_calendar_test.dart` | `Implemented` |
+| `FR-013` | `lib/features/daily_log/presentation/history_view.dart` | `test/features/daily_log/domain/history_calendar_test.dart`, `test/features/daily_log/domain/streak_calculator_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-014` | `lib/features/daily_log/presentation/history_view.dart` | `test/features/daily_log/domain/history_calendar_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-015` | `lib/features/reminders/data/routine_reminder_service.dart` | `test/features/reminders/domain/reminder_message_builder_test.dart` | `Implemented` |
 | `FR-016` | `lib/features/reminders/presentation/notifiers/reminder_settings_notifier.dart` | `test/features/reminders/domain/reminder_message_builder_test.dart`, `test/features/daily_log/domain/streak_calculator_test.dart` | `Implemented` |
 | `FR-017` | `lib/cores/constants/theme.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |
@@ -252,6 +252,6 @@ Note: Automated coverage currently consists of domain and data unit tests; widge
 | `NFR-004` | `lib/cores/utils/notification_service.dart` | `test/features/reminders/domain/reminder_message_builder_test.dart` | `Implemented` |
 | `NFR-005` | `lib/features/backup/data/backup_service.dart` | `test/features/backup/data/backup_service_test.dart` | `Implemented` |
 | `NFR-006` | `lib/features/daily_log/presentation/history_view.dart` | none | `Implemented` |
-| `NFR-007` | `lib/app/am_pm_app.dart` | none | `Partly` (`AMPM-033`) |
+| `NFR-007` | `lib/app/am_pm_app.dart` | `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `NFR-008` | `android/app/build.gradle` | none | `Implemented` |
 | `NFR-009` | `android/app/build.gradle` | none | `Implemented` |
