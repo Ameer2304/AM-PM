@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
+import 'package:am_pm/features/track_product/domain/actives_overview.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/ui/components/add_product_bm.dart';
@@ -31,6 +33,7 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
   String _searchQuery = '';
   ShelfSortOption _sortOption = ShelfSortOption.newest;
   bool _showHint = false;
+  bool _activesExpanded = false;
 
   @override
   void initState() {
@@ -146,10 +149,13 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
   Widget build(BuildContext context) {
     final products = ref.watch(skinCareProductProvider);
     final productsNotifier = ref.read(skinCareProductProvider.notifier);
+    final plan = ref.watch(routinePlanProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final visibleProducts = _filteredAndSorted(products);
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
+    final overview =
+        products.isEmpty ? null : activesOverview(products, plan, today);
 
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
@@ -196,170 +202,199 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
                 ),
               ],
             )
-          : Column(
-              children: [
-                if (_showHint)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: kGlobalPadding,
-                    ).copyWith(top: 8.h),
-                    child: HintTipCard(
-                      message:
-                          'Add your products and tick the active ingredients on each one so your routine can avoid clashes',
-                      onDismiss: _dismissHint,
-                    ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: kGlobalPadding,
-                  ).copyWith(top: 8.h),
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: (value) {
-                      setState(() {
-                        _searchQuery = value;
-                      });
-                    },
-                    style: TextStyle(
-                      fontFamily: Assets.poppins,
-                      fontSize: kfsTiny.sp,
-                      color: isDark ? Colors.white : Palette.text2,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: 'Search products',
-                      hintStyle: TextStyle(
-                        fontFamily: Assets.poppins,
-                        fontSize: kfsTiny.sp,
-                        color: Palette.text1,
-                      ),
-                      prefixIcon: const Icon(
-                        Icons.search,
-                        color: Palette.text1,
-                      ),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              tooltip: 'Clear search',
-                              icon: const Icon(
-                                Icons.clear,
-                                color: Palette.text1,
-                              ),
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() {
-                                  _searchQuery = '';
-                                });
-                              },
-                            )
-                          : null,
-                      filled: true,
-                      fillColor: isDark ? Palette.text2 : Palette.white,
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 12.w,
-                        vertical: 10.h,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(
-                          color:
-                              isDark ? Palette.darkGrey : Palette.borderColor,
-                        ),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(
-                          color:
-                              isDark ? Palette.darkGrey : Palette.borderColor,
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(
-                          color: Palette.primaryColor,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                8.h.verticalSpace,
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: kGlobalPadding,
-                  ),
-                  child: Row(
+          : CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (var i = 0; i < ShelfSortOption.values.length; i++) ...[
-                        if (i > 0) 8.w.horizontalSpace,
-                        Builder(
-                          builder: (_) {
-                            final option = ShelfSortOption.values[i];
-                            final selected = _sortOption == option;
-                            return ChoiceChip(
-                              label: TextWidget(
-                                option.label,
-                                fontSize: kfsVeryTiny,
-                                fontWeight: selected ? w600 : w500,
-                                textColor: selected
-                                    ? Colors.white
-                                    : (isDark ? Colors.white70 : Palette.text2),
-                              ),
-                              selected: selected,
-                              selectedColor: Palette.primaryColor,
-                              backgroundColor:
-                                  isDark ? Palette.text2 : Palette.white,
-                              side: BorderSide(
-                                color: selected
-                                    ? Palette.primaryColor
-                                    : (isDark
-                                        ? Palette.darkGrey
-                                        : Palette.borderColor),
-                              ),
-                              showCheckmark: false,
-                              onSelected: (_) {
-                                setState(() {
-                                  _sortOption = option;
-                                });
-                              },
-                            );
+                      if (_showHint)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: kGlobalPadding,
+                          ).copyWith(top: 8.h),
+                          child: HintTipCard(
+                            message:
+                                'Add your products and tick the active ingredients on each one so your routine can avoid clashes',
+                            onDismiss: _dismissHint,
+                          ),
+                        ),
+                      if (overview != null)
+                        _ActivesOverviewCard(
+                          overview: overview,
+                          expanded: _activesExpanded,
+                          isDark: isDark,
+                          onToggle: () {
+                            setState(() {
+                              _activesExpanded = !_activesExpanded;
+                            });
                           },
                         ),
-                      ],
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: kGlobalPadding,
+                        ).copyWith(top: 8.h),
+                        child: TextField(
+                          controller: _searchController,
+                          onChanged: (value) {
+                            setState(() {
+                              _searchQuery = value;
+                            });
+                          },
+                          style: TextStyle(
+                            fontFamily: Assets.poppins,
+                            fontSize: kfsTiny.sp,
+                            color: isDark ? Colors.white : Palette.text2,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: 'Search products',
+                            hintStyle: TextStyle(
+                              fontFamily: Assets.poppins,
+                              fontSize: kfsTiny.sp,
+                              color: Palette.text1,
+                            ),
+                            prefixIcon: const Icon(
+                              Icons.search,
+                              color: Palette.text1,
+                            ),
+                            suffixIcon: _searchQuery.isNotEmpty
+                                ? IconButton(
+                                    tooltip: 'Clear search',
+                                    icon: const Icon(
+                                      Icons.clear,
+                                      color: Palette.text1,
+                                    ),
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() {
+                                        _searchQuery = '';
+                                      });
+                                    },
+                                  )
+                                : null,
+                            filled: true,
+                            fillColor: isDark ? Palette.text2 : Palette.white,
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 12.w,
+                              vertical: 10.h,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(
+                                color: isDark
+                                    ? Palette.darkGrey
+                                    : Palette.borderColor,
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(
+                                color: isDark
+                                    ? Palette.darkGrey
+                                    : Palette.borderColor,
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: const BorderSide(
+                                color: Palette.primaryColor,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      8.h.verticalSpace,
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: kGlobalPadding,
+                        ),
+                        child: Row(
+                          children: [
+                            for (var i = 0;
+                                i < ShelfSortOption.values.length;
+                                i++) ...[
+                              if (i > 0) 8.w.horizontalSpace,
+                              Builder(
+                                builder: (_) {
+                                  final option = ShelfSortOption.values[i];
+                                  final selected = _sortOption == option;
+                                  return ChoiceChip(
+                                    label: TextWidget(
+                                      option.label,
+                                      fontSize: kfsVeryTiny,
+                                      fontWeight: selected ? w600 : w500,
+                                      textColor: selected
+                                          ? Colors.white
+                                          : (isDark
+                                              ? Colors.white70
+                                              : Palette.text2),
+                                    ),
+                                    selected: selected,
+                                    selectedColor: Palette.primaryColor,
+                                    backgroundColor: isDark
+                                        ? Palette.text2
+                                        : Palette.white,
+                                    side: BorderSide(
+                                      color: selected
+                                          ? Palette.primaryColor
+                                          : (isDark
+                                              ? Palette.darkGrey
+                                              : Palette.borderColor),
+                                    ),
+                                    showCheckmark: false,
+                                    onSelected: (_) {
+                                      setState(() {
+                                        _sortOption = option;
+                                      });
+                                    },
+                                  );
+                                },
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      4.h.verticalSpace,
                     ],
                   ),
                 ),
-                4.h.verticalSpace,
-                Expanded(
-                  child: visibleProducts.isEmpty
-                      ? const Center(
-                          child: TextWidget(
-                            'No matching products.',
-                            fontSize: kfsTiny,
-                            fontWeight: w500,
-                            textColor: Palette.text1,
+                if (visibleProducts.isEmpty)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: TextWidget(
+                        'No matching products.',
+                        fontSize: kfsTiny,
+                        fontWeight: w500,
+                        textColor: Palette.text1,
+                      ),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: EdgeInsets.only(top: 4.h, bottom: 88.h),
+                    sliver: SliverList.builder(
+                      itemCount: visibleProducts.length,
+                      itemBuilder: (context, index) {
+                        final product = visibleProducts[index];
+                        return _ProductCard(
+                          product: product,
+                          today: today,
+                          isDark: isDark,
+                          onTap: () => showAddProductBottomSheet(
+                            context,
+                            product: product,
                           ),
-                        )
-                      : ListView.builder(
-                          padding: EdgeInsets.only(top: 4.h, bottom: 88.h),
-                          itemCount: visibleProducts.length,
-                          itemBuilder: (context, index) {
-                            final product = visibleProducts[index];
-                            return _ProductCard(
-                              product: product,
-                              today: today,
-                              isDark: isDark,
-                              onTap: () => showAddProductBottomSheet(
-                                context,
-                                product: product,
-                              ),
-                              onDelete: () => _confirmDelete(
-                                context,
-                                productsNotifier,
-                                product,
-                              ),
-                            );
-                          },
-                        ),
-                ),
+                          onDelete: () => _confirmDelete(
+                            context,
+                            productsNotifier,
+                            product,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
               ],
             ),
       floatingActionButton: FloatingActionButton(
@@ -581,6 +616,146 @@ class _ProductCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ActivesOverviewCard extends StatelessWidget {
+  final ActivesOverview overview;
+  final bool expanded;
+  final bool isDark;
+  final VoidCallback onToggle;
+
+  const _ActivesOverviewCard({
+    required this.overview,
+    required this.expanded,
+    required this.isDark,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: kGlobalPadding)
+          .copyWith(top: 8.h),
+      decoration: BoxDecoration(
+        color: isDark ? Palette.text2 : Palette.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? Palette.darkGrey : Palette.borderColor,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            button: true,
+            expanded: expanded,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: onToggle,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.science_outlined,
+                      size: 20,
+                      color: Palette.primaryColor,
+                    ),
+                    8.w.horizontalSpace,
+                    Expanded(
+                      child: TextWidget(
+                        'Actives overview',
+                        fontSize: kfsTiny,
+                        fontWeight: w600,
+                        textColor: isDark ? Colors.white : Palette.text2,
+                      ),
+                    ),
+                    Icon(
+                      expanded ? Icons.expand_less : Icons.expand_more,
+                      color: isDark ? Colors.white70 : Palette.text1,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (expanded)
+            Padding(
+              padding: EdgeInsets.fromLTRB(12.w, 0, 12.w, 12.h),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 6.w,
+                    runSpacing: 6.h,
+                    children: [
+                      for (final active in ActiveIngredient.values)
+                        _TagChip(
+                          label:
+                              '${active.label}: ${overview.countsByActive[active] ?? 0}',
+                          backgroundColor: (overview.countsByActive[active] ??
+                                      0) >
+                                  0
+                              ? Palette.primaryColor.withValues(alpha: 0.14)
+                              : (isDark
+                                  ? Palette.darkGrey.withValues(alpha: 0.30)
+                                  : Palette.backgroundColor),
+                          textColor: (overview.countsByActive[active] ?? 0) > 0
+                              ? (isDark ? Colors.white : Palette.text2)
+                              : Palette.text1,
+                          fontWeight: (overview.countsByActive[active] ?? 0) > 0
+                              ? w600
+                              : w400,
+                        ),
+                    ],
+                  ),
+                  8.h.verticalSpace,
+                  TextWidget(
+                    'Expired excluded: ${overview.expiredCount}',
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w400,
+                    textColor: isDark ? Colors.white70 : Palette.text1,
+                  ),
+                  for (final notice in overview.duplicateNotices) ...[
+                    6.h.verticalSpace,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(top: 1),
+                          child: Icon(
+                            Icons.info_outline,
+                            size: 16,
+                            color: Palette.primaryColor,
+                          ),
+                        ),
+                        6.w.horizontalSpace,
+                        Expanded(
+                          child: TextWidget(
+                            notice,
+                            fontSize: kfsVeryTiny,
+                            fontWeight: w500,
+                            textColor: isDark ? Colors.white : Palette.text2,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  8.h.verticalSpace,
+                  TextWidget(
+                    overview.weeklyExposureSummary,
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w500,
+                    textColor: isDark ? Colors.white70 : Palette.text2,
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

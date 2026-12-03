@@ -99,7 +99,36 @@ try {
   if (-not $versionMatch) { throw 'Could not read "version: x.y.z+n" from pubspec.yaml.' }
   $versionName = $versionMatch.Matches[0].Groups[1].Value
   $versionCode = $versionMatch.Matches[0].Groups[2].Value
-  Write-Host "  pubspec.yaml: $versionName+$versionCode"
+  $fullVersion = "$versionName+$versionCode"
+  Write-Host "  pubspec.yaml: $fullVersion"
+
+  $appVersionFile = 'lib/cores/constants/app_version.dart'
+  if (-not (Test-Path $appVersionFile)) {
+    throw "Missing $appVersionFile defining kAppVersion."
+  }
+  $kAppMatch = Select-String -Path $appVersionFile -Pattern "const\s+String\s+kAppVersion\s*=\s*'([^']+)'"
+  if (-not $kAppMatch) {
+    throw "Could not read kAppVersion from $appVersionFile."
+  }
+  $kAppVersion = $kAppMatch.Matches[0].Groups[1].Value
+  if ($kAppVersion -ne $fullVersion) {
+    throw "kAppVersion ($kAppVersion) in $appVersionFile does not match pubspec.yaml ($fullVersion)."
+  }
+  Write-Host "  kAppVersion : $kAppVersion"
+
+  $whatsNewFile = 'lib/features/about/whats_new.dart'
+  if (-not (Test-Path $whatsNewFile)) {
+    throw "Missing $whatsNewFile defining kWhatsNewByVersion."
+  }
+  $whatsNewRaw = Get-Content -LiteralPath $whatsNewFile -Raw
+  $escapedSemver = [regex]::Escape($versionName)
+  $escapedFull = [regex]::Escape($fullVersion)
+  $entryPattern = "(?s)['""](?:$escapedSemver|$escapedFull)['""]\s*:\s*\[([^\]]*)\]"
+  $entryMatch = [regex]::Match($whatsNewRaw, $entryPattern)
+  if (-not $entryMatch.Success -or ($entryMatch.Groups[1].Value -notmatch "['""][^'""]+['""]")) {
+    throw "$whatsNewFile has no What's New entry for version $versionName (from pubspec.yaml $fullVersion)."
+  }
+  Write-Host "  whats_new   : entry found for $versionName"
 
   Step 'Tooling'
   $sdk = $env:ANDROID_HOME

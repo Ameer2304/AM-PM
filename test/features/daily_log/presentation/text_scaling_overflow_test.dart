@@ -1,16 +1,20 @@
 import 'dart:convert';
 
 import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/about/about_view.dart';
+import 'package:am_pm/features/about/whats_new.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/daily_log/presentation/daily_log_view.dart';
 import 'package:am_pm/features/daily_log/presentation/history_view.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/reminders/presentation/views/reminders_view.dart';
+import 'package:am_pm/features/routine/presentation/views/routine_view.dart';
 import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/ui/components/add_product_bm.dart';
+import 'package:am_pm/features/track_product/presentation/ui/views/track_product_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -326,5 +330,139 @@ void main() {
     expect(find.text('1 month before'), findsOneWidget);
     // Let the 2-second toast overlay timer complete cleanly before test teardown.
     await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('TrackProductView Actives overview wraps without overflow at textScale 2.0',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    // Empty shelf hides Actives overview.
+    await tester.pumpWidget(
+      _wrapAtScale2(const TrackProductView(), _FakeKeyValueStore()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Actives overview'), findsNothing);
+
+    // Populated shelf with duplicate retinol and an expired product.
+    final now = DateTime.now();
+    final products = [
+      SkinCareProduct(
+        id: 1,
+        name: 'Retinol A',
+        type: ProductType.treatment,
+        useTime: UseTime.pm,
+        actives: {ActiveIngredient.retinol},
+      ),
+      SkinCareProduct(
+        id: 2,
+        name: 'Retinol B',
+        type: ProductType.serum,
+        useTime: UseTime.pm,
+        actives: {ActiveIngredient.retinol},
+      ),
+      SkinCareProduct(
+        id: 3,
+        name: 'Old SPF',
+        type: ProductType.sunscreen,
+        useTime: UseTime.am,
+        expiryDate: DateTime(now.year, now.month, now.day - 2),
+      ),
+    ];
+    final store = _FakeKeyValueStore({
+      productsStorageKey: jsonEncode(products.map((p) => p.toJson()).toList()),
+    });
+
+    await tester.pumpWidget(_wrapAtScale2(const TrackProductView(), store));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // Collapsed by default.
+    expect(find.text('Actives overview'), findsOneWidget);
+    expect(find.text('2 products contain retinol'), findsNothing);
+
+    await tester.tap(find.text('Actives overview'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    expect(find.text('Retinol: 2'), findsOneWidget);
+    expect(find.text('Expired excluded: 1'), findsOneWidget);
+    expect(find.text('2 products contain retinol'), findsOneWidget);
+    expect(
+      find.textContaining('Weekly plan: 2 retinol nights'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('RoutineView date preview wraps and returns to live plan at textScale 2.0',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final now = DateTime.now();
+    final products = [
+      SkinCareProduct(
+        id: 1,
+        name: 'Gentle Cleanser',
+        type: ProductType.cleanser,
+        useTime: UseTime.both,
+        expiryDate: DateTime(now.year, now.month, now.day + 5),
+      ),
+      SkinCareProduct(
+        id: 2,
+        name: 'Daily Sunscreen',
+        type: ProductType.sunscreen,
+        useTime: UseTime.am,
+      ),
+    ];
+    final store = _FakeKeyValueStore({
+      productsStorageKey: jsonEncode(products.map((p) => p.toJson()).toList()),
+    });
+
+    await tester.pumpWidget(_wrapAtScale2(const RoutineView(), store));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final previewButton = find.byTooltip('Preview a date');
+    expect(previewButton, findsOneWidget);
+    await tester.tap(previewButton);
+    await tester.pumpAndSettle();
+
+    // Pick a date (advance by 10 days using the date picker or confirm OK on today).
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('not your live schedule'), findsOneWidget);
+
+    final backToLive = find.text('Back to live plan');
+    expect(backToLive, findsOneWidget);
+    await tester.ensureVisible(backToLive);
+    await tester.tap(backToLive);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('not your live schedule'), findsNothing);
+  });
+
+  testWidgets('AboutView displays version, privacy, medical disclaimer, and What\'s new at textScale 2.0',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(_wrapAtScale2(const AboutView(), _populatedStore()));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('About'), findsOneWidget);
+    expect(find.text('AM/PM'), findsOneWidget);
+    expect(find.text('Version $kAppVersion'), findsOneWidget);
+    expect(find.text('This app is not medical advice.'), findsOneWidget);
+    expect(find.text("What's new"), findsOneWidget);
+    for (final bullet in whatsNewForVersion(kAppVersion)) {
+      expect(find.text(bullet), findsOneWidget);
+    }
+    expect(find.text('Privacy'), findsOneWidget);
   });
 }

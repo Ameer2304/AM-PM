@@ -2,10 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/nav_bar/nav_bar_notifier.dart';
 import 'package:am_pm/features/routine/domain/irritation_mode.dart';
+import 'package:am_pm/features/routine/domain/routine_date_preview.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/routine/domain/weekly_plan_formatter.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/routine/presentation/widgets/irritation_mode_sheet.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
@@ -29,11 +33,38 @@ class _RoutineViewState extends ConsumerState<RoutineView> {
   ];
 
   late int _selectedWeekday;
+  DateTime? _previewDate;
 
   @override
   void initState() {
     super.initState();
     _selectedWeekday = DateTime.now().weekday;
+  }
+
+  Future<void> _onPickPreviewDate(DateTime today) async {
+    final firstDate = IrritationMode.calendarDate(today);
+    final lastDate = DateTime(
+      firstDate.year,
+      firstDate.month,
+      firstDate.day + RoutineDatePreview.maxPreviewDays,
+    );
+    final initialDate = (_previewDate != null &&
+            !_previewDate!.isBefore(firstDate) &&
+            !_previewDate!.isAfter(lastDate))
+        ? _previewDate!
+        : firstDate;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      helpText: 'Preview a date',
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _previewDate = IrritationMode.calendarDate(picked);
+      });
+    }
   }
 
   Future<void> _onSharePlan() async {
@@ -56,13 +87,33 @@ class _RoutineViewState extends ConsumerState<RoutineView> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(navNotifier, (_, next) {
+      if (next != 1 && _previewDate != null) {
+        setState(() {
+          _previewDate = null;
+        });
+      }
+    });
+
     final products = ref.watch(skinCareProductProvider);
     final plan = ref.watch(routinePlanProvider);
+    final config = ref.watch(routineConfigProvider);
+    final dayOverrides = ref.watch(dayOverridesProvider);
     final irritationMode = ref.watch(irritationModeProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final now = DateTime.now();
     final today = IrritationMode.calendarDate(now);
     final todayWeekday = today.weekday;
+    final preview = _previewDate != null
+        ? previewRoutineFor(
+            _previewDate!,
+            products,
+            config,
+            irritationMode,
+            today: today,
+            dayOverrides: dayOverrides,
+          )
+        : null;
     final isIrritationEffective =
         irritationMode != null && irritationMode.isEffectiveOn(today);
 
@@ -111,102 +162,260 @@ class _RoutineViewState extends ConsumerState<RoutineView> {
     }
 
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        toolbarHeight: 56 + 24 * (textScale - 1.0).clamp(0.0, 1.5),
-        title: TextWidget(
-          'Routine',
-          fontSize: kfsExtraLarge,
-          fontWeight: w600,
-          textColor: isDark ? Colors.white : Palette.text2,
+    final shownWarnings =
+        preview != null ? preview.plan.warnings : plan.warnings;
+    final morningSteps = preview != null
+        ? preview.dayRoutine.am
+        : plan.days[_selectedWeekday]!.am;
+    final nightLabel = preview != null
+        ? preview.dayRoutine.pmLabel
+        : plan.days[_selectedWeekday]!.pmLabel;
+    final nightSteps = preview != null
+        ? preview.dayRoutine.pm
+        : plan.days[_selectedWeekday]!.pm;
+
+    return PopScope(
+      canPop: preview == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _previewDate != null) {
+          setState(() {
+            _previewDate = null;
+          });
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          toolbarHeight: 56 + 24 * (textScale - 1.0).clamp(0.0, 1.5),
+          title: TextWidget(
+            'Routine',
+            fontSize: kfsExtraLarge,
+            fontWeight: w600,
+            textColor: isDark ? Colors.white : Palette.text2,
+          ),
+          centerTitle: false,
+          elevation: 0,
+          actions: [
+            IconButton(
+              tooltip: 'Preview a date',
+              onPressed: () => _onPickPreviewDate(today),
+              icon: Icon(
+                Icons.calendar_today_outlined,
+                color: isDark ? Colors.white : Palette.text2,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Share weekly plan',
+              onPressed: _onSharePlan,
+              icon: Icon(
+                Icons.share_outlined,
+                color: isDark ? Colors.white : Palette.text2,
+              ),
+            ),
+          ],
         ),
-        centerTitle: false,
-        elevation: 0,
-        actions: [
-          IconButton(
-            tooltip: 'Share weekly plan',
-            onPressed: _onSharePlan,
-            icon: Icon(
-              Icons.share_outlined,
-              color: isDark ? Colors.white : Palette.text2,
+        body: products.isEmpty
+            ? SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  kGlobalPadding,
+                  8.h,
+                  kGlobalPadding,
+                  24.h,
+                ),
+                child: Column(
+                  children: [
+                    if (preview != null) ...[
+                      _DatePreviewBanner(
+                        preview: preview,
+                        isDark: isDark,
+                        onBackToLive: () {
+                          setState(() {
+                            _previewDate = null;
+                          });
+                        },
+                      ),
+                      24.h.verticalSpace,
+                    ],
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 48),
+                        child: TextWidget(
+                          'Add products on the Shelf tab to build your routine.',
+                          fontSize: kfsTiny,
+                          fontWeight: w500,
+                          textAlign: TextAlign.center,
+                          textColor: Palette.text1,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  kGlobalPadding,
+                  8.h,
+                  kGlobalPadding,
+                  24.h,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (preview != null) ...[
+                      _DatePreviewBanner(
+                        preview: preview,
+                        isDark: isDark,
+                        onBackToLive: () {
+                          setState(() {
+                            _previewDate = null;
+                          });
+                        },
+                      ),
+                      14.h.verticalSpace,
+                    ] else ...[
+                      if (isIrritationEffective) ...[
+                        IrritationStatusBanner(
+                          mode: irritationMode,
+                          today: today,
+                          isDark: isDark,
+                          extraLine: bannerExtraLine,
+                          onEndEarly: () => endIrritationModeWithUiEffects(
+                            ref: ref,
+                            today: today,
+                          ),
+                        ),
+                        14.h.verticalSpace,
+                      ],
+                    ],
+                    if (shownWarnings.isNotEmpty) ...[
+                      _WarningsCard(
+                        warnings: shownWarnings,
+                        isDark: isDark,
+                      ),
+                      14.h.verticalSpace,
+                    ],
+                    if (preview == null) ...[
+                      _WeekdayBar(
+                        labels: _weekdayLabels,
+                        selectedWeekday: _selectedWeekday,
+                        todayWeekday: todayWeekday,
+                        isDark: isDark,
+                        onSelect: (weekday) {
+                          setState(() {
+                            _selectedWeekday = weekday;
+                          });
+                        },
+                      ),
+                      16.h.verticalSpace,
+                    ],
+                    _RoutineSectionCard(
+                      title: 'Morning',
+                      icon: Icons.wb_sunny_outlined,
+                      noteText: preview?.appliedDayOverride?.morning?.bannerText,
+                      steps: morningSteps,
+                      isDark: isDark,
+                    ),
+                    14.h.verticalSpace,
+                    _RoutineSectionCard(
+                      title: 'Night',
+                      icon: Icons.nightlight_outlined,
+                      badgeLabel: nightLabel,
+                      noteText: preview != null
+                          ? preview.appliedDayOverride?.night?.bannerText
+                          : nightRestartNote,
+                      steps: nightSteps,
+                      isDark: isDark,
+                    ),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _DatePreviewBanner extends StatelessWidget {
+  final RoutineDatePreview preview;
+  final bool isDark;
+  final VoidCallback onBackToLive;
+
+  const _DatePreviewBanner({
+    required this.preview,
+    required this.isDark,
+    required this.onBackToLive,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final formattedDate = DateFormat('EEE, d MMM yyyy').format(preview.date);
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(12.h),
+      decoration: BoxDecoration(
+        color: Palette.primaryColor.withValues(alpha: isDark ? 0.18 : 0.10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: Palette.primaryColor.withValues(alpha: isDark ? 0.50 : 0.35),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Icon(
+                  Icons.event_note_outlined,
+                  size: 18,
+                  color: Palette.primaryColor,
+                ),
+              ),
+              8.w.horizontalSpace,
+              Expanded(
+                child: TextWidget(
+                  'Preview for $formattedDate - not your live schedule',
+                  fontSize: kfsVeryTiny,
+                  fontWeight: w600,
+                  textColor: isDark ? Colors.white : Palette.text2,
+                ),
+              ),
+            ],
+          ),
+          if (preview.irritationModeApplies) ...[
+            6.h.verticalSpace,
+            TextWidget(
+              'Irritation mode applies on this date',
+              fontSize: kfsVeryTiny,
+              fontWeight: w500,
+              textColor: isDark ? Colors.white70 : Palette.text2,
+            ),
+          ],
+          for (final note in preview.expiryNotes) ...[
+            6.h.verticalSpace,
+            TextWidget(
+              note,
+              fontSize: kfsVeryTiny,
+              fontWeight: w500,
+              textColor: Palette.bg4,
+            ),
+          ],
+          8.h.verticalSpace,
+          TextButton.icon(
+            onPressed: onBackToLive,
+            icon: const Icon(Icons.arrow_back, size: 16),
+            label: const Text('Back to live plan'),
+            style: TextButton.styleFrom(
+              foregroundColor: Palette.primaryColor,
+              padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+              minimumSize: const Size(48, 48),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
           ),
         ],
       ),
-      body: products.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: kGlobalPadding),
-                child: TextWidget(
-                  'Add products on the Shelf tab to build your routine.',
-                  fontSize: kfsTiny,
-                  fontWeight: w500,
-                  textAlign: TextAlign.center,
-                  textColor: Palette.text1,
-                ),
-              ),
-            )
-          : SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                kGlobalPadding,
-                8.h,
-                kGlobalPadding,
-                24.h,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (isIrritationEffective) ...[
-                    IrritationStatusBanner(
-                      mode: irritationMode,
-                      today: today,
-                      isDark: isDark,
-                      extraLine: bannerExtraLine,
-                      onEndEarly: () => endIrritationModeWithUiEffects(
-                        ref: ref,
-                        today: today,
-                      ),
-                    ),
-                    14.h.verticalSpace,
-                  ],
-                  if (plan.warnings.isNotEmpty) ...[
-                    _WarningsCard(
-                      warnings: plan.warnings,
-                      isDark: isDark,
-                    ),
-                    14.h.verticalSpace,
-                  ],
-                  _WeekdayBar(
-                    labels: _weekdayLabels,
-                    selectedWeekday: _selectedWeekday,
-                    todayWeekday: todayWeekday,
-                    isDark: isDark,
-                    onSelect: (weekday) {
-                      setState(() {
-                        _selectedWeekday = weekday;
-                      });
-                    },
-                  ),
-                  16.h.verticalSpace,
-                  _RoutineSectionCard(
-                    title: 'Morning',
-                    icon: Icons.wb_sunny_outlined,
-                    steps: plan.days[_selectedWeekday]!.am,
-                    isDark: isDark,
-                  ),
-                  14.h.verticalSpace,
-                  _RoutineSectionCard(
-                    title: 'Night',
-                    icon: Icons.nightlight_outlined,
-                    badgeLabel: plan.days[_selectedWeekday]!.pmLabel,
-                    noteText: nightRestartNote,
-                    steps: plan.days[_selectedWeekday]!.pm,
-                    isDark: isDark,
-                  ),
-                ],
-              ),
-            ),
     );
   }
 }

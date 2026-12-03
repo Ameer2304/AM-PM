@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/about/about_view.dart';
 import 'package:am_pm/features/backup/backup.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
@@ -311,7 +312,10 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
               onResume: () => _runSave(notifier.resumeReminders),
             ),
             14.h.verticalSpace,
-            _NotificationSettingsRowCard(
+            _SettingsNavRowCard(
+              icon: Icons.notifications_active_outlined,
+              title: 'Notification sound and vibration',
+              subtitle: 'Change alert sound or vibration in system settings',
               isDark: isDark,
               onTap: _onOpenNotificationSettings,
             ),
@@ -461,6 +465,20 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
               onRestore: _onRestoreBackup,
               onExportCsv: _onExportHistoryCsv,
             ),
+            24.h.verticalSpace,
+            _SettingsNavRowCard(
+              icon: Icons.info_outline,
+              title: 'About',
+              subtitle: 'Version $kAppVersion, privacy summary, and what\'s new',
+              isDark: isDark,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AboutView(),
+                  ),
+                );
+              },
+            ),
           ],
         ),
       ),
@@ -468,11 +486,17 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
   }
 }
 
-class _NotificationSettingsRowCard extends StatelessWidget {
+class _SettingsNavRowCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
   final bool isDark;
   final VoidCallback onTap;
 
-  const _NotificationSettingsRowCard({
+  const _SettingsNavRowCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
     required this.isDark,
     required this.onTap,
   });
@@ -497,8 +521,8 @@ class _NotificationSettingsRowCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Icon(
-                Icons.notifications_active_outlined,
+              Icon(
+                icon,
                 size: 20,
                 color: Palette.primaryColor,
               ),
@@ -508,14 +532,14 @@ class _NotificationSettingsRowCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     TextWidget(
-                      'Notification sound and vibration',
+                      title,
                       fontSize: kfsTiny,
                       fontWeight: w600,
                       textColor: isDark ? Colors.white : Palette.text2,
                     ),
                     2.h.verticalSpace,
                     TextWidget(
-                      'Change alert sound or vibration in system settings',
+                      subtitle,
                       fontSize: kfsVeryTiny,
                       fontWeight: w400,
                       textColor: isDark ? Colors.white70 : Palette.text1,

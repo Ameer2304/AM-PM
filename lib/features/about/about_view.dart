@@ -1,0 +1,239 @@
+import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/about/whats_new.dart';
+
+class AboutView extends StatelessWidget {
+  const AboutView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final bullets = whatsNewForVersion(kAppVersion);
+
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 56 + 24 * (textScale - 1.0).clamp(0.0, 1.5),
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: Icon(
+            Icons.arrow_back,
+            color: isDark ? Colors.white : Palette.text2,
+          ),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: TextWidget(
+          'About',
+          fontSize: kfsExtraLarge,
+          fontWeight: w600,
+          textColor: isDark ? Colors.white : Palette.text2,
+        ),
+        centerTitle: false,
+        elevation: 0,
+      ),
+      body: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          kGlobalPadding,
+          12.h,
+          kGlobalPadding,
+          24.h,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _AboutCard(
+              isDark: isDark,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextWidget(
+                    'AM/PM',
+                    fontSize: kfsExtraLarge,
+                    fontWeight: w600,
+                    textColor: isDark ? Colors.white : Palette.text2,
+                  ),
+                  4.h.verticalSpace,
+                  TextWidget(
+                    'Version $kAppVersion',
+                    fontSize: kfsTiny,
+                    fontWeight: w500,
+                    textColor: Palette.primaryColor,
+                  ),
+                  10.h.verticalSpace,
+                  TextWidget(
+                    'This app is not medical advice.',
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w600,
+                    textColor: isDark ? Colors.white70 : Palette.text2,
+                  ),
+                ],
+              ),
+            ),
+            16.h.verticalSpace,
+            _AboutCard(
+              isDark: isDark,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextWidget(
+                    "What's new",
+                    fontSize: kfsMedium,
+                    fontWeight: w600,
+                    textColor: isDark ? Colors.white : Palette.text2,
+                  ),
+                  10.h.verticalSpace,
+                  for (var i = 0; i < bullets.length; i++) ...[
+                    if (i > 0) 8.h.verticalSpace,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TextWidget(
+                          '•',
+                          fontSize: kfsVeryTiny,
+                          fontWeight: w600,
+                          textColor: Palette.primaryColor,
+                        ),
+                        8.w.horizontalSpace,
+                        Expanded(
+                          child: TextWidget(
+                            bullets[i],
+                            fontSize: kfsVeryTiny,
+                            fontWeight: w400,
+                            textColor: isDark ? Colors.white70 : Palette.text2,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            16.h.verticalSpace,
+            _AboutCard(
+              isDark: isDark,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextWidget(
+                    'Privacy',
+                    fontSize: kfsMedium,
+                    fontWeight: w600,
+                    textColor: isDark ? Colors.white : Palette.text2,
+                  ),
+                  10.h.verticalSpace,
+                  _BulletLine(
+                    text:
+                        'Works fully offline with no accounts, no sign-in, no cloud sync, and no telemetry.',
+                    isDark: isDark,
+                  ),
+                  8.h.verticalSpace,
+                  _BulletLine(
+                    text:
+                        "All data stays on your device inside the app's private storage.",
+                    isDark: isDark,
+                  ),
+                  8.h.verticalSpace,
+                  _BulletLine(
+                    text:
+                        'Exported backups and CSV exports are plain, unencrypted files and go wherever you choose to share or save them.',
+                    isDark: isDark,
+                  ),
+                  14.h.verticalSpace,
+                  TextWidget(
+                    'Permissions used',
+                    fontSize: kfsTiny,
+                    fontWeight: w600,
+                    textColor: isDark ? Colors.white : Palette.text2,
+                  ),
+                  8.h.verticalSpace,
+                  _BulletLine(
+                    text:
+                        'Notifications: Display Morning/Night routine reminders and product expiry reminders on Android 13+.',
+                    isDark: isDark,
+                  ),
+                  6.h.verticalSpace,
+                  _BulletLine(
+                    text:
+                        'Exact alarms: Deliver routine and expiry notifications at the scheduled local time.',
+                    isDark: isDark,
+                  ),
+                  6.h.verticalSpace,
+                  _BulletLine(
+                    text:
+                        'Vibration: Enable notification vibration on scheduled reminders.',
+                    isDark: isDark,
+                  ),
+                  6.h.verticalSpace,
+                  _BulletLine(
+                    text:
+                        'Boot receiver: Restore pending local alarms after your phone reboots or the app updates.',
+                    isDark: isDark,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AboutCard extends StatelessWidget {
+  final bool isDark;
+  final Widget child;
+
+  const _AboutCard({
+    required this.isDark,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(14.h),
+      decoration: BoxDecoration(
+        color: isDark ? Palette.text2 : Palette.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? Palette.darkGrey : Palette.borderColor,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _BulletLine extends StatelessWidget {
+  final String text;
+  final bool isDark;
+
+  const _BulletLine({
+    required this.text,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextWidget(
+          '•',
+          fontSize: kfsVeryTiny,
+          fontWeight: w600,
+          textColor: Palette.primaryColor,
+        ),
+        8.w.horizontalSpace,
+        Expanded(
+          child: TextWidget(
+            text,
+            fontSize: kfsVeryTiny,
+            fontWeight: w400,
+            textColor: isDark ? Colors.white70 : Palette.text2,
+          ),
+        ),
+      ],
+    );
+  }
+}

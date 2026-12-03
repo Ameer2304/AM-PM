@@ -1,3 +1,4 @@
+export 'app_version.dart';
 export 'palette.dart';
 export 'font_size.dart';
 export 'weights.dart';
