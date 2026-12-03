@@ -528,6 +528,10 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
       skippedDates: excusedDates,
     );
     final streakText = 'Streak: $streak ${streak == 1 ? 'day' : 'days'}';
+    // No label on an excused (paused / fully skipped) day, so nothing reads as a streak status then.
+    final milestone = excusedDates.contains(StreakCalculator.dateKey(_today))
+        ? null
+        : StreakCalculator.milestoneFor(streak);
 
     final nightRecoveryNote = isIrritationActive &&
             todayOverride?.isNightSkipped != true &&
@@ -645,6 +649,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                   _StreakLine(
                     streak: streak,
                     label: streakText,
+                    milestone: milestone,
                     isDark: isDark,
                   ),
                   if (isIrritationEffective) ...[
@@ -882,12 +887,14 @@ class _AdjustOptionTile extends StatelessWidget {
 class _StreakLine extends StatelessWidget {
   final int streak;
   final String label;
+  final int? milestone;
   final bool isDark;
 
   const _StreakLine({
     required this.streak,
     required this.label,
     required this.isDark,
+    this.milestone,
   });
 
   @override
@@ -918,11 +925,31 @@ class _StreakLine extends StatelessWidget {
           ),
           8.w.horizontalSpace,
           Expanded(
-            child: TextWidget(
-              label,
-              fontSize: kfsTiny,
-              fontWeight: w600,
-              textColor: isDark ? Colors.white : Palette.text2,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextWidget(
+                  label,
+                  fontSize: kfsTiny,
+                  fontWeight: w600,
+                  textColor: isDark ? Colors.white : Palette.text2,
+                ),
+                if (milestone != null) ...[
+                  2.h.verticalSpace,
+                  TextWidget(
+                    '$milestone-day streak',
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w600,
+                    textColor: Palette.primaryColor,
+                  ),
+                  TextWidget(
+                    'Nice and steady.',
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w400,
+                    textColor: isDark ? Colors.white70 : Palette.text1,
+                  ),
+                ],
+              ],
             ),
           ),
         ],

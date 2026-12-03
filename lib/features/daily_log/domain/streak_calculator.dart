@@ -42,6 +42,14 @@ class StreakCalculator {
     return streak;
   }
 
+  /// Highest milestone (7, 30 or 100 days) reached by [streak], else null.
+  static int? milestoneFor(int streak) {
+    if (streak >= 100) return 100;
+    if (streak >= 30) return 30;
+    if (streak >= 7) return 7;
+    return null;
+  }
+
   /// Parses a strict "yyyy-MM-dd" key into a local calendar [DateTime], or
   /// returns null if [key] is malformed or not a real calendar date.
   static DateTime? parseDateKey(String key) {

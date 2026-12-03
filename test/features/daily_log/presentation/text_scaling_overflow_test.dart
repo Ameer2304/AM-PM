@@ -107,7 +107,47 @@ _FakeKeyValueStore _populatedStore() {
   });
 }
 
+/// Populated store whose last [days] days before today are all done.
+_FakeKeyValueStore _streakStore(int days) {
+  final store = _populatedStore();
+  final now = DateTime.now();
+  store.data[dailyLogStorageKey] = jsonEncode({
+    for (var i = 1; i <= days; i++)
+      StreakCalculator.dateKey(DateTime(now.year, now.month, now.day - i)):
+          const DailyLogRecord(done: true).toJson(),
+  });
+  return store;
+}
+
 void main() {
+  testWidgets('Streak milestone label wraps at textScale 2.0 and only shows from 7 days',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    Future<void> pumpStreak(int days) async {
+      await tester.pumpWidget(
+        _wrapAtScale2(const DailyLogView(), _streakStore(days)),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    await pumpStreak(10);
+    expect(find.text('Streak: 10 days'), findsOneWidget);
+    expect(find.text('7-day streak'), findsOneWidget);
+    expect(find.text('Nice and steady.'), findsOneWidget);
+
+    await pumpStreak(100);
+    expect(find.text('100-day streak'), findsOneWidget);
+    expect(find.text('7-day streak'), findsNothing);
+
+    await pumpStreak(5);
+    expect(find.text('Streak: 5 days'), findsOneWidget);
+    expect(find.text('Nice and steady.'), findsNothing);
+  });
+
   testWidgets('DailyLogView and Adjust sheet do not overflow at textScale 2.0',
       (tester) async {
     tester.view.physicalSize = const Size(360, 780);

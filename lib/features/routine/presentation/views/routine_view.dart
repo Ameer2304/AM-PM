@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/domain/weekly_plan_formatter.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/routine/presentation/widgets/irritation_mode_sheet.dart';
@@ -32,6 +34,24 @@ class _RoutineViewState extends ConsumerState<RoutineView> {
   void initState() {
     super.initState();
     _selectedWeekday = DateTime.now().weekday;
+  }
+
+  Future<void> _onSharePlan() async {
+    if (ref.read(skinCareProductProvider).isEmpty) {
+      Toast.showWarningToast(message: 'Add products first.');
+      return;
+    }
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: formatWeeklyPlan(ref.read(routinePlanProvider)),
+          subject: 'AM/PM weekly plan',
+        ),
+      );
+    } catch (e) {
+      AppLogger.logError('Share weekly plan failed: $e', tag: 'Routine');
+      Toast.showSaveErrorToast();
+    }
   }
 
   @override
@@ -103,6 +123,16 @@ class _RoutineViewState extends ConsumerState<RoutineView> {
         ),
         centerTitle: false,
         elevation: 0,
+        actions: [
+          IconButton(
+            tooltip: 'Share weekly plan',
+            onPressed: _onSharePlan,
+            icon: Icon(
+              Icons.share_outlined,
+              color: isDark ? Colors.white : Palette.text2,
+            ),
+          ),
+        ],
       ),
       body: products.isEmpty
           ? const Center(

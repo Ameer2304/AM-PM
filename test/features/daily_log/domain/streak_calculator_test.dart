@@ -286,6 +286,25 @@ void main() {
     });
   });
 
+  group('StreakCalculator.milestoneFor', () {
+    test('returns the highest reached milestone or null', () {
+      const expected = {
+        -5: null,
+        0: null,
+        6: null,
+        7: 7,
+        29: 7,
+        30: 30,
+        99: 30,
+        100: 100,
+        1000: 100,
+      };
+      expected.forEach((streak, milestone) {
+        expect(StreakCalculator.milestoneFor(streak), milestone, reason: '$streak');
+      });
+    });
+  });
+
   group('DailyLogRecord', () {
     test('computeDone requires every non-empty section to be fully checked', () {
       expect(
