@@ -2,19 +2,19 @@
 
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
-- **Last updated:** 2026-12-03
-- **Current version:** `1.9.0` (`1.9.0+18`)
-- **Current focus:** Shipped `1.9.0+18` (`AMPM-074` local release script `tool/release.ps1`, `AMPM-063` 7/30/100-day streak milestone label, and `AMPM-069` plain-text weekly plan share; 199 passing tests across 18 files, 0 new permissions/dependencies, signed APK verified via `tool/release.ps1` and emulator checks passed); ready to pick the next item from Backlog.
+- **Last updated:** 2026-12-04
+- **Current version:** `1.10.0` (`1.10.0+19`)
+- **Current focus:** Shipped `1.10.0+19` (`AMPM-076` Routine future-date preview up to 60 days, `AMPM-058` collapsible Shelf Actives overview & weekly exposure summary, and `AMPM-073` About & What's New screen with `tool/release.ps1` version/changelog guard; 214 passing tests across 21 files, 0 new permissions/dependencies, signed APK verified via `tool/release.ps1` and emulator checks passed); ready to pick the next item from Backlog.
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 59 |
+| Done | 62 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 58 |
+| Backlog | 56 |
 | Future / scope change | 5 |
 | Not planned | 10 |
 
@@ -62,7 +62,6 @@ Nothing queued yet — pick the next item from **Backlog**.
 | `AMPM-055` | Per-product rating (effectiveness, texture, irritation, satisfaction) and free-text notes | Optional descriptive product notes; no new permissions or dependencies; offline. |
 | `AMPM-056` | New product "Testing" flag for 14 days, patch-test log, and warning against starting two new actives at once | Descriptive tracking only; any warning rule needs a verified source in `docs/ROUTINE_RULES.md`; no new permissions or dependencies; offline. |
 | `AMPM-057` | "What if I buy this?" checker and wishlist | Paste an ingredient list to see where it fits and which shelf items overlap; needs `AMPM-038` and `AMPM-060`; no brand pushing; no new permissions or dependencies; offline. |
-| `AMPM-058` | Duplicate-actives notice ("3 retinoids on the shelf") and weekly active-exposure summary | Extends shelf warnings and `RoutineEngine` summary; no new permissions or dependencies; offline. |
 | `AMPM-059` | Custom avoid list (user-defined ingredients flagged on shelf and in paste matcher) | User-defined entries only, no built-in medical or sensitivity claims; relates to `AMPM-038`; no new permissions or dependencies; offline. |
 | `AMPM-060` | Offline ingredient dictionary and alias table (INCI and common names, confidence level, "unknown ingredient" flag) | Prerequisite for `AMPM-038`, `AMPM-042`, and `AMPM-043`; every entry needs a verified source and license check; bundled local asset; no new permissions or dependencies; offline. |
 | `AMPM-061` | Optional active concentration field on products | Display only; no new warnings until rules are verified in `docs/ROUTINE_RULES.md`; no new permissions or dependencies; offline. |
@@ -73,12 +72,11 @@ Nothing queued yet — pick the next item from **Backlog**.
 | `AMPM-067` | Travel mode: lighter routine for a date range with optional carry-on volume check | Needs the product volume field from `AMPM-043`; no new permissions or dependencies; offline. |
 | `AMPM-071` | Onboarding wizard on first run (add products, experience level, reminder times) and demo-data mode | Builds on `AMPM-037`; demo data must never be written into a real backup unless the user confirms; no new permissions or dependencies; offline. |
 | `AMPM-072` | Theme options: Material You dynamic color, pure-black AMOLED, accent picker | After `AMPM-024` decides the visual design direction; optional `dynamic_color` package; no new permissions; offline. |
-| `AMPM-073` | About and What's New screen with version and privacy summary, and in-app diagnostic log viewer | Local logs only (no network upload); no new permissions or dependencies; offline. |
 | `AMPM-075` | Add expiry dates to system calendar via standard calendar intent | Uses Android `ACTION_INSERT` calendar intent (`CalendarContract`); no calendar permission or new dependencies; offline. |
-| `AMPM-076` | Preview the routine for a future date without changing the live schedule | Pure `RoutineEngine` preview for any chosen date; no new permissions or dependencies; offline. |
 | `AMPM-077` | Alternatives: when a scheduled product is paused, empty, or expired, suggest an owned compatible product | Builds on `AMPM-053` and `AMPM-004`; uses only owned shelf items and `docs/ROUTINE_RULES.md`; no new permissions or dependencies; offline. |
 | `AMPM-078` | "Tonight" decision card on Today explaining what to use and why | Based on skips, irritation mode, paused, and expired products; builds on `AMPM-004`, `AMPM-005`, and `AMPM-053`; no new permissions or dependencies; offline. |
 | `AMPM-084` | GitHub Actions CI (`flutter analyze` and `flutter test` on push) | Split from `AMPM-074` after `tool/release.ps1` shipped; developer tooling only; needs a remote repository; no app permissions or dependencies. |
+| `AMPM-085` | In-app diagnostic log viewer | Split from `AMPM-073` after the About & What's New screen shipped; local logs only (no network upload); no new permissions or dependencies; offline. |
 
 ### High
 
@@ -137,6 +135,12 @@ Nothing queued yet — pick the next item from **Backlog**.
 | Medical diagnosis or prescriptions | Out of scope. |
 
 ## Done
+
+### 1.10.0 (`1.10.0+19`)
+
+- `AMPM-076`: Added **Preview a date** on the Routine tab (`today..today+60 days`) backed by pure `previewRoutineFor` (`lib/features/routine/domain/routine_date_preview.dart`) calling `RoutineEngine.generate(today: previewDate)`, displaying `"Preview for <date> - not your live schedule"`, expiry notes (`expires before/on this date`), Irritation Mode / gentle-restart indicator, today's overrides on today only, and **Back to live plan** (tab switch / Back resets to live) without touching storage, reminders, or widgets (`ae51a46`, 2026-12-04)
+- `AMPM-058`: Added collapsible **Actives overview** card on Shelf (collapsed by default, hidden when empty) backed by pure `activesOverview` (`lib/features/track_product/domain/actives_overview.dart`), counting all `ActiveIngredient`s across non-expired products + excluded expired count, neutral duplicate notices (`"<N> products contain <active>"`), and weekly exposure counted from the real `RoutinePlan`, plus unit and `textScaler: 2.0` widget tests (`ae51a46`, 2026-12-04)
+- `AMPM-073` *(About and What's New screen)*: Added **About** in Settings opening `AboutView` (`lib/features/about/about_view.dart`) with shared `kAppVersion` (`lib/cores/constants/app_version.dart`, aliased by `BackupCodec.backupAppVersion`), `"What's new"` bullets from `lib/features/about/whats_new.dart`, short privacy & permissions summary, `"This app is not medical advice."`, and `tool/release.ps1` sync checks for `kAppVersion` and `whats_new.dart`; diagnostic log viewer split to Backlog `AMPM-085` (`ae51a46`, 2026-12-04)
 
 ### 1.9.0 (`1.9.0+18`)
 
@@ -286,14 +290,15 @@ Nothing queued yet — pick the next item from **Backlog**.
 
 ## Release status
 
-- **Current version:** `1.9.0` (`1.9.0+18`)
+- **Current version:** `1.10.0` (`1.10.0+19`)
 - **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.9.0-arm64.apk` — **install this on your arm64 phone** (`19,738,026` bytes; `1.8.0` APK deleted)
+  - `dist/AM-PM-1.10.0-arm64.apk` — **install this on your arm64 phone** (`19,803,862` bytes; `1.9.0` APK deleted)
+  - `dist/AM-PM-1.10.0-x86_64.apk` — signed `x86_64` APK copied via `-Emulator` (`21,121,200` bytes; for emulator verification)
 - **Signing certificate SHA-256** (from [Release Guide](docs/RELEASE.md)):
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.9.0-arm64.apk
+  adb install -r dist\AM-PM-1.10.0-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 

@@ -37,7 +37,7 @@ flutter pub get
 # Static analysis (expect 0 errors, 0 warnings, 1 known material_ui info)
 flutter analyze
 
-# Unit & widget tests (18 test files under test/, listed below)
+# Unit & widget tests (21 test files under test/, listed below)
 flutter test
 
 # Run on connected Android device or emulator
@@ -46,28 +46,31 @@ flutter run
 # Build debug APK (does not require android/key.properties)
 flutter build apk --debug
 
-# Build, verify, and copy signed release APKs (requires android/key.properties & build-tools; see docs/RELEASE.md)
+# Build, verify, and copy signed release APKs (requires android/key.properties & build-tools; checks kAppVersion & whats_new.dart; see docs/RELEASE.md)
 powershell -ExecutionPolicy Bypass -File tool\release.ps1
 ```
 
-Test files under `test/` (18 files):
+Test files under `test/` (21 files):
 
 - `test/cores/utils/notification_service_test.dart` — Notification tap payload routing, `09:00` expiry fire-time computation, and expiry lead-time validation boundaries.
 - `test/cores/utils/safe_storage_test.dart` — Storage write failure rollback across notifiers, `am_pm_corrupt_*` preservation, and safe product ID generation.
+- `test/features/about/about_test.dart` — Verifies shared `kAppVersion` (`lib/cores/constants/app_version.dart`) equals `pubspec.yaml` and `whats_new.dart` has bullets for that version.
 - `test/features/backup/data/backup_service_test.dart` — Atomic backup restore rollback on mid-restore write failure and post-write refresh ordering.
 - `test/features/backup/domain/backup_codec_test.dart` — `schemaVersion: 1` backup JSON encode/decode, invalid/corrupt rejection, legacy compatibility, and product ID validation.
 - `test/features/daily_log/domain/history_calendar_test.dart` — Monday-first History calendar grid generation, day status precedence, future days, and monthly stats.
 - `test/features/daily_log/domain/history_csv_formatter_test.dart` — CSV export formatting, BOM/newline checks, and status parity with `HistoryCalendarBuilder`.
 - `test/features/daily_log/domain/streak_calculator_test.dart` — Date-key parsing/formatting, `milestoneFor` thresholds, current streak, longest streak, and paused-day skipping.
-- `test/features/daily_log/presentation/text_scaling_overflow_test.dart` — Widget layout overflow checks at `TextScaler.linear(2.0)` on Today (including streak milestone labels) + Adjust sheet, History + Day sheet, Settings + Irritation Mode sheet, and `AddProductBottomSheet` PAO chips.
+- `test/features/daily_log/presentation/text_scaling_overflow_test.dart` — Widget layout overflow checks at `TextScaler.linear(2.0)` on Today (including streak milestone labels) + Adjust sheet, History + Day sheet, Settings + Irritation Mode sheet, `AddProductBottomSheet` PAO chips, Shelf Actives overview, Routine date preview, and `AboutView`.
 - `test/features/reminders/domain/notification_action_coordinator_test.dart` — Notification action ack-first handoff, 5 s timeout fallback, `actionId` deduplication, already-done skip, and serialized FIFO UI queue.
 - `test/features/reminders/domain/reminder_message_builder_test.dart` — Routine reminder IDs (`2147483002..2147483015`), message formatting, and next-fire calculations with pause floors.
 - `test/features/reminders/domain/routine_notification_actions_test.dart` — Action/payload/snooze ID parsing, `+15 min` snooze scheduling guards, and snooze cancellation on completion.
 - `test/features/routine/domain/day_override_test.dart` — Single-day skip active, skip routine, night swaps (Rest/Retinol/AHA/Mask), layering/conflict guards, 60-day pruning, and reminder/widget/streak integration.
 - `test/features/routine/domain/irritation_mode_test.dart` — Irritation mode duration/phase calculation, strong-active removal, 7-day gentle restart 1st-kept cap, JSON validation, and bounded (`2147483200..2147483273`) alarm scheduling.
 - `test/features/routine/domain/routine_config_test.dart` — Weekly active/mask frequency limits (`0..3` retinol/AHA, dynamic mask ceiling), JSON parsing, and `1.3.0` storage clamping.
+- `test/features/routine/domain/routine_date_preview_test.dart` — Future-date preview (`today..today+60`), expiry filtering/notes, Irritation Mode/gentle restart, and today-only override parity.
 - `test/features/routine/domain/routine_engine_test.dart` — Layering order, strong-active separation/rotation, masks, warnings, and 80-combination config regression matrix.
 - `test/features/routine/domain/weekly_plan_formatter_test.dart` — Plain-text weekly plan formatting (Monday-first order, night labels, ordered steps, warnings under `Notes`, long names, empty shelf).
+- `test/features/track_product/domain/actives_overview_test.dart` — Shelf active counts, expired product exclusion, duplicate notices, and weekly exposure counts from `RoutinePlan`.
 - `test/features/track_product/domain/pao_date_test.dart` — Month-end clamping, leap-year handling, and `3M`–`36M` PAO calculations.
 - `test/features/widget/domain/widget_summary_test.dart` — Widget `15:00` slot switching, step previews, snapshot JSON round-trip, and one-tap `markSlotDone`.
 

@@ -68,7 +68,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 | `app` | `String` | Yes | Must be `"am_pm"`. |
 | `schemaVersion` | `int` | Yes | Format version. Supported value: `1`. |
 | `exportedAt` | `String` | Yes | ISO-8601 timestamp when the backup was generated. |
-| `appVersion` | `String` | Yes | Constant (`backupAppVersion`) in `backup_codec.dart`, updated at each release (not read from `pubspec.yaml`; e.g. `"1.7.1+16"`). |
+| `appVersion` | `String` | Yes | Shared constant `kAppVersion` (`lib/cores/constants/app_version.dart`, aliased as `backupAppVersion` in `backup_codec.dart`), verified against `pubspec.yaml` by tests and `tool/release.ps1` (e.g. `"1.10.0+19"`). |
 | `data` | `Object` | Yes | Container for persisted data sections (`products`, `dailyLogs`, `reminderSettings`, `pausedDates`, `themeMode`, and optional `routineConfig`, `dayOverrides`, and `irritationMode`). |
 
 ### `data` Sections

@@ -95,6 +95,15 @@ Related non-engine notices shown elsewhere in the UI:
 - **Precedence (`IrritationModeResolver.resolveEffectiveDay`):** Applies `IrritationModeResolver.applyToDay` first and `DayOverrideResolver.apply` second (suppressing strong swaps while active), so skipping a slot or swapping to `Mask night` / `Rest night` still works during recovery or gentle restart.
 - **End early / Expiry:** Ending early sets `endedEarly = true`, immediately restoring planned routines and reminders; after `effectiveEndDate`, the mode becomes inactive and is cleared automatically on reload or midnight refresh.
 
+## Future-Date Preview (AMPM-076)
+
+`previewRoutineFor` (`lib/features/routine/domain/routine_date_preview.dart`) computes a read-only preview for any date in `today..today+60 days` (`clampPreviewDate`) without modifying the live schedule, storage, reminders, or widget:
+
+- **Fresh engine pass for target date:** Calls `RoutineEngine.generate(shelf, today: previewDate, config: config)`, so products expiring strictly before `previewDate` are excluded on that date.
+- **Expiry notices:** Collects `"<Name> expires before this date"` (or `"<Name> expires on this date"`) for any shelf product with `expiryDate <= previewDate`.
+- **Irritation mode & gentle restart:** Resolves `IrritationModeResolver.resolveEffectiveDay` for `previewDate` and flags `irritationModeApplies` (`"Irritation mode applies on this date"`) whenever `previewDate` falls inside an active Irritation Mode or its 7-day gentle-restart window.
+- **Today-only overrides:** Applies today's `DaySlotOverrides` only when `previewDate == today` (so previewing today matches the Today tab's effective routine); ignores today's overrides on all other dates.
+
 ## Sample 6-Product Shelf Example
 
 Given the 6-product sample shelf:

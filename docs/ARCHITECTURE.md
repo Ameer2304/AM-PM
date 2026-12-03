@@ -12,18 +12,19 @@ lib/
 │   └── am_pm_app.dart                 # Root ConsumerStatefulWidget (MaterialApp, theme, reminder sync, tap listener)
 ├── cores/
 │   ├── cores.dart                     # Central barrel exporting Flutter Material + constants/navigator/shared/utils/app
-│   ├── constants/                     # Palette, typography sizes/weights, asset paths, ThemeModeNotifier & AmPmTheme
+│   ├── constants/                     # App version constant (kAppVersion), palette, typography, asset paths, ThemeModeNotifier & AmPmTheme
 │   ├── navigator/                     # Global navigatorKey, helper functions, RouteGenerator ('/', '/nav_bar', '/track_product')
 │   ├── shared/                        # Reusable UI widgets (BaseScaffold, TextWidget, Button, HintTipCard, dropdowns, etc.)
 │   └── utils/                         # Setup, SessionManager (Hive), LocalNotificationService, AppLogger, Sizer, Toast
 └── features/
     ├── features.dart                  # Feature barrel
+    ├── about/                         # Static AboutView & versioned whats_new.dart bullets
     ├── nav_bar/                       # 3-tab bottom navigation shell: Today (0), Routine (1), Shelf (2)
     ├── daily_log/                     # Today checklist & History calendar UI, DailyLogNotifier, DailyLogRecord, StreakCalculator (with milestoneFor), HistoryCalendarBuilder, HistoryCsvFormatter
-    ├── routine/                       # Pure-Dart RoutineEngine, routine models, weekly_plan_formatter.dart, day_override.dart, irritation_mode.dart, notifiers, routinePlanProvider, Routine tab UI & irritation sheet
-    ├── track_product/                 # Shelf UI, Add/Edit bottom sheet (with UI-only PAO helper), pao_date.dart, ProductNotifier, SkinCareProduct & ExpiryReminder
-    ├── reminders/                     # Settings UI (including notification channel shortcut), ReminderSettingsNotifier, RoutineReminderService, message builder, NotificationActionCoordinator, notification action handler
-    ├── backup/                        # Pure-Dart BackupCodec (JSON v1), BackupService (JSON backup export/restore + CSV history export)
+    ├── routine/                       # Pure-Dart RoutineEngine, routine models, routine_date_preview.dart, weekly_plan_formatter.dart, day_override.dart, irritation_mode.dart, notifiers, routinePlanProvider, Routine tab UI & irritation sheet
+    ├── track_product/                 # Shelf UI (with collapsible Actives overview), Add/Edit bottom sheet (with UI-only PAO helper), actives_overview.dart, pao_date.dart, ProductNotifier, SkinCareProduct & ExpiryReminder
+    ├── reminders/                     # Settings UI (notification channel shortcut, About row), ReminderSettingsNotifier, RoutineReminderService, message builder, NotificationActionCoordinator, notification action handler
+    ├── backup/                        # Pure-Dart BackupCodec (JSON v1, sharing kAppVersion), BackupService (JSON backup export/restore + CSV history export)
     └── widget/                        # Pure-Dart WidgetSummaryBuilder, MethodChannel bridge (widget sync + Android notification channel settings shortcut), background Done callback
 packages/
 └── am_pm_widget_bridge/               # Local Android path plugin (AmPmWidgetBridgePlugin) registering com.example.am_pm/widget on every FlutterEngine (widget bridge + system notification channel settings intent)
@@ -58,9 +59,9 @@ UI bindings:
 - `NavBarView` watches `navNotifier`.
 - `DailyLogView` watches `skinCareProductProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, `dayOverridesProvider`, `irritationModeProvider`, and listens to `navNotifier`.
 - `HistoryView` (pushed from Today's header) watches `dailyLogProvider`, `reminderSettingsProvider`, `dayOverridesProvider`, `irritationModeProvider`, and `routinePlanProvider` (for today's step totals in the day sheet), rendering monthly views in-memory via `HistoryCalendarBuilder` and `StreakCalculator`.
-- `RoutineView` watches `skinCareProductProvider`, `routinePlanProvider`, and `irritationModeProvider`, and formats `routinePlanProvider` via `formatWeeklyPlan` for the app bar share action.
-- `TrackProductView` watches `skinCareProductProvider`.
-- `RemindersView` (Settings) watches `reminderSettingsProvider`, `routineConfigProvider`, `routinePlanProvider`, `irritationModeProvider`, `themeModeProvider`, and `lastBackupProvider`.
+- `RoutineView` watches `skinCareProductProvider`, `routinePlanProvider`, `routineConfigProvider`, `dayOverridesProvider`, and `irritationModeProvider`, formats `routinePlanProvider` via `formatWeeklyPlan` for the app bar share action, and computes read-only date previews via `previewRoutineFor`.
+- `TrackProductView` watches `skinCareProductProvider` and `routinePlanProvider` (for the collapsible `Actives overview` card via `activesOverview`).
+- `RemindersView` (Settings) watches `reminderSettingsProvider`, `routineConfigProvider`, `routinePlanProvider`, `irritationModeProvider`, `themeModeProvider`, and `lastBackupProvider`, and pushes `AboutView`.
 
 ## 3. Local Storage (Hive)
 

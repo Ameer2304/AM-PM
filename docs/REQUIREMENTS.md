@@ -1,7 +1,7 @@
 # AM/PM Requirements
 
-- **Version:** `1.9.0` (`1.9.0+18`)
-- **Last updated:** 2026-12-03
+- **Version:** `1.10.0` (`1.10.0+19`)
+- **Last updated:** 2026-12-04
 
 ## 1. Purpose & Problem Statement
 
@@ -204,6 +204,19 @@
   - Acceptance: Shows `"Add products first."` without opening the share sheet when the shelf is empty, and shows the existing error toast if sharing fails.
   - Status: `Implemented`
 
+### Future-Date Preview, Actives Overview & About
+
+- **FR-031** — The app shall allow previewing the routine for a chosen date up to 60 days ahead without changing the live schedule (`AMPM-076`).
+  - Acceptance: Routine tab includes a **Preview a date** calendar action opening a date picker bounded to `today..today+60 days`; picking a date shows a read-only preview (`RoutineEngine.generate(today: previewDate)`) with banner `"Preview for <date> - not your live schedule"` and a **Back to live plan** action, and leaving the Routine tab or pressing back returns to the live plan without saving or touching reminders, widgets, or storage.
+  - Acceptance: Preview lists products expiring on or before the chosen date (`"<Name> expires before this date"` / `"expires on this date"`), applies `IrritationModeResolver` with `"Irritation mode applies on this date"` when active or in the gentle-restart window, applies today's `dayOverrides` only on today (matching Today's effective routine), and ignores today's overrides on other dates.
+  - Status: `Implemented`
+- **FR-032** — The app shall display a collapsible **Actives overview** summary on the Shelf screen (`AMPM-058`).
+  - Acceptance: Collapsed by default at the top of Shelf and hidden when the shelf is empty; shows counts for every `ActiveIngredient` across non-expired products plus the excluded expired count, neutral duplicate notices when 2 or more non-expired products share an active (`"<N> products contain <active>"`), and a weekly exposure line counted directly from the active weekly `RoutinePlan` (retinol nights, AHA nights, mask nights, sunscreen mornings), wrapping cleanly at `2.0×` text scale with no advice to discard products, brand recommendations, or medical claims.
+  - Status: `Implemented`
+- **FR-033** — The app shall provide an **About** screen in Settings with version, What's New, and privacy summary (`AMPM-073`).
+  - Acceptance: Tapping **About** in Settings opens `AboutView` displaying `AM/PM`, the shared `kAppVersion` constant matching `pubspec.yaml`, `"What's new"` bullets from `whats_new.dart`, a short offline privacy and permissions summary (`POST_NOTIFICATIONS`, `USE_EXACT_ALARM`, `VIBRATE`, `RECEIVE_BOOT_COMPLETED`), and `"This app is not medical advice."`, wrapping cleanly at `2.0×` text scale. (The in-app diagnostic log viewer stays in Backlog as `AMPM-085`.)
+  - Status: `Implemented`
+
 ## 4. Non-Functional Requirements
 
 - **NFR-001 (Offline-only):** The release app shall operate with zero network calls and no remote dependencies. — `Implemented` (no network client code in `lib/`; no `INTERNET` permission in release APK).
@@ -273,6 +286,9 @@ Note: Automated coverage consists of domain/data unit tests plus `text_scaling_o
 | `FR-028` | `packages/am_pm_widget_bridge/android/src/main/kotlin/com/example/am_pm_widget_bridge/AmPmWidgetBridgePlugin.kt`, `lib/features/reminders/presentation/views/reminders_view.dart` | `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-029` | `lib/features/daily_log/domain/streak_calculator.dart`, `lib/features/daily_log/presentation/daily_log_view.dart` | `test/features/daily_log/domain/streak_calculator_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-030` | `lib/features/routine/domain/weekly_plan_formatter.dart`, `lib/features/routine/presentation/views/routine_view.dart` | `test/features/routine/domain/weekly_plan_formatter_test.dart` | `Implemented` |
+| `FR-031` | `lib/features/routine/domain/routine_date_preview.dart`, `lib/features/routine/presentation/views/routine_view.dart` | `test/features/routine/domain/routine_date_preview_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-032` | `lib/features/track_product/domain/actives_overview.dart`, `lib/features/track_product/presentation/ui/views/track_product_view.dart` | `test/features/track_product/domain/actives_overview_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-033` | `lib/features/about/about_view.dart`, `lib/features/about/whats_new.dart`, `lib/cores/constants/app_version.dart` | `test/features/about/about_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `NFR-001` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-002` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-003` | `lib/cores/utils/session_manager.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |

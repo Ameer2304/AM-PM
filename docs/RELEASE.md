@@ -1,6 +1,6 @@
 # AM/PM Release Build Guide
 
-Current version in `pubspec.yaml`: **`1.9.0+18`** (personal Android sideload, no Play Store).
+Current version in `pubspec.yaml`: **`1.10.0+19`** (personal Android sideload, no Play Store).
 
 ## Keystore Location & Safety
 
@@ -53,7 +53,7 @@ powershell -ExecutionPolicy Bypass -File tool\release.ps1 -KeepOld
 ```
 
 What `tool/release.ps1` checks and does:
-1. Reads `versionName+versionCode` from `pubspec.yaml`.
+1. Reads `versionName+versionCode` from `pubspec.yaml`, confirms `kAppVersion` in `lib/cores/constants/app_version.dart` matches it, and confirms `lib/features/about/whats_new.dart` has a non-empty entry for `versionName`.
 2. Locates the newest `build-tools` folder under `ANDROID_HOME` or `ANDROID_SDK_ROOT` (`apksigner.bat` and `aapt2.exe`) and checks `android/key.properties` exists (never reads or prints passwords, key contents, or keystore paths; Gradle enforces signing).
 3. Runs `flutter analyze` (stops on any issue other than the single known `material_ui` `info` in `lib/cores/cores.dart`) and `flutter test`.
 4. Runs `flutter build apk --release --split-per-abi`.
@@ -81,13 +81,13 @@ Copy the arm64 APK to `dist/` (git-ignored). The `x86_64` build is for emulator 
 
 ```powershell
 New-Item -ItemType Directory -Force -Path dist | Out-Null
-Copy-Item build\app\outputs\flutter-apk\app-arm64-v8a-release.apk dist\AM-PM-1.9.0-arm64.apk
+Copy-Item build\app\outputs\flutter-apk\app-arm64-v8a-release.apk dist\AM-PM-1.10.0-arm64.apk
 ```
 
 ## Verify Signature
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.1.0\apksigner.bat" verify --print-certs dist\AM-PM-1.9.0-arm64.apk
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.1.0\apksigner.bat" verify --print-certs dist\AM-PM-1.10.0-arm64.apk
 ```
 
 Confirm the SHA-256 certificate digest matches `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`.
@@ -98,9 +98,9 @@ Install or upgrade over an existing release build signed with the same key (pres
 
 ```powershell
 # Arm64 phone
-adb install -r dist\AM-PM-1.9.0-arm64.apk
+adb install -r dist\AM-PM-1.10.0-arm64.apk
 
-# x86_64 emulator (straight from build output; or dist\AM-PM-1.9.0-x86_64.apk when built with -Emulator)
+# x86_64 emulator (straight from build output; or dist\AM-PM-1.10.0-x86_64.apk when built with -Emulator)
 adb install -r build\app\outputs\flutter-apk\app-x86_64-release.apk
 ```
 
@@ -108,5 +108,5 @@ If switching from a debug build to a release build (different signing key), unin
 
 ```powershell
 adb uninstall com.example.am_pm
-adb install dist\AM-PM-1.9.0-arm64.apk
+adb install dist\AM-PM-1.10.0-arm64.apk
 ```
