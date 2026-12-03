@@ -19,14 +19,14 @@ lib/
 └── features/
     ├── features.dart                  # Feature barrel
     ├── nav_bar/                       # 3-tab bottom navigation shell: Today (0), Routine (1), Shelf (2)
-    ├── daily_log/                     # Today checklist & History calendar UI, DailyLogNotifier, DailyLogRecord, StreakCalculator, HistoryCalendarBuilder
+    ├── daily_log/                     # Today checklist & History calendar UI, DailyLogNotifier, DailyLogRecord, StreakCalculator, HistoryCalendarBuilder, HistoryCsvFormatter
     ├── routine/                       # Pure-Dart RoutineEngine, routine models, day_override.dart, irritation_mode.dart, notifiers, routinePlanProvider, Routine tab UI & irritation sheet
-    ├── track_product/                 # Shelf UI, Add/Edit bottom sheet, ProductNotifier, SkinCareProduct & ExpiryReminder
-    ├── reminders/                     # Settings UI, ReminderSettingsNotifier, RoutineReminderService, message builder, NotificationActionCoordinator, notification action handler
-    ├── backup/                        # Pure-Dart BackupCodec (JSON v1), BackupService (export/share + file picker/restore)
-    └── widget/                        # Pure-Dart WidgetSummaryBuilder, MethodChannel bridge, background Done callback
+    ├── track_product/                 # Shelf UI, Add/Edit bottom sheet (with UI-only PAO helper), pao_date.dart, ProductNotifier, SkinCareProduct & ExpiryReminder
+    ├── reminders/                     # Settings UI (including notification channel shortcut), ReminderSettingsNotifier, RoutineReminderService, message builder, NotificationActionCoordinator, notification action handler
+    ├── backup/                        # Pure-Dart BackupCodec (JSON v1), BackupService (JSON backup export/restore + CSV history export)
+    └── widget/                        # Pure-Dart WidgetSummaryBuilder, MethodChannel bridge (widget sync + Android notification channel settings shortcut), background Done callback
 packages/
-└── am_pm_widget_bridge/               # Local Android path plugin (AmPmWidgetBridgePlugin) registering com.example.am_pm/widget on every FlutterEngine
+└── am_pm_widget_bridge/               # Local Android path plugin (AmPmWidgetBridgePlugin) registering com.example.am_pm/widget on every FlutterEngine (widget bridge + system notification channel settings intent)
 ```
 
 ## 2. State Management (Riverpod)
@@ -49,8 +49,8 @@ All state is managed with `flutter_riverpod` (`^2.6.1`). The dependency graph is
 | `reminderSettingsProvider` | `StateNotifierProvider<ReminderSettingsNotifier, ReminderSettings>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Morning/Night enable flags, times, and pause windows (`pausedUntil`, `pausedDates`). |
 | `reminderSchedulerProvider` | `Provider<void>` | watches `reminderSettingsProvider`, `skinCareProductProvider`, `routinePlanProvider`, `dayOverridesProvider`, `irritationModeProvider`; reads `routineReminderServiceProvider`, `dailyLogProvider` | Side-effect provider watched in `AmPmApp.build` that calls `RoutineReminderService.reschedule(...)` with active Irritation Mode, today's override, effective routine, and slot-done flags. |
 | `lastBackupProvider` | `StateNotifierProvider<LastBackupNotifier, DateTime?>` | reads `sessionManagerProvider` | Stores and displays the timestamp of the last successful backup share (`am_pm_last_backup_at`). |
-| `backupServiceProvider` | `Provider<BackupService>` | receives `Ref` | Exports JSON backups to cache + share sheet; picks, validates, and atomically restores backups (snapshot + rollback on write failure) before refreshing alarms and the widget. |
-| `homeWidgetServiceProvider` | `Provider<HomeWidgetService>` | `HomeWidgetService.instance` | Bridges Flutter and Android's `RoutineWidgetProvider` over `MethodChannel('com.example.am_pm/widget')`. |
+| `backupServiceProvider` | `Provider<BackupService>` | receives `Ref` | Exports JSON backups and UTF-8 CSV history (`HistoryCsvFormatter`) to cache + share sheet; picks, validates, and atomically restores backups (snapshot + rollback on write failure) before refreshing alarms and the widget. |
+| `homeWidgetServiceProvider` | `Provider<HomeWidgetService>` | `HomeWidgetService.instance` | Bridges Flutter and Android's `RoutineWidgetProvider` / `AmPmWidgetBridgePlugin` over `MethodChannel('com.example.am_pm/widget')`, including opening Android's notification channel settings (`am_pm_reminders`) with create-if-missing safety and API 24–25 fallback. |
 | `widgetSyncProvider` | `Provider<void>` | watches `skinCareProductProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, `dayOverridesProvider`, `irritationModeProvider`, `themeModeProvider`; reads `homeWidgetServiceProvider` | Side-effect provider watched in `AmPmApp.build` that pushes an updated daily JSON snapshot to Android `SharedPreferences` and refreshes the widget. |
 
 UI bindings:
@@ -90,7 +90,7 @@ Storage writes in `SessionManager` (backed by the minimal `KeyValueStore` interf
 - `type` (`ProductType`): `cleanser`, `toner`, `serum`, `treatment`, `moisturizer`, `sunscreen`, `mask` (JSON default on missing/unknown: `serum`).
 - `useTime` (`UseTime`): `am`, `pm`, `both` (JSON default: `both`).
 - `actives` (`Set<ActiveIngredient>`): `retinol`, `niacinamide`, `alphaArbutin`, `centella`, `aha`.
-- `openedDate` (`DateTime?`), `expiryDate` (`DateTime?`): stored as Unix epoch milliseconds.
+- `openedDate` (`DateTime?`), `expiryDate` (`DateTime?`): stored as Unix epoch milliseconds. The Add/Edit sheet offers UI-only PAO quick-fill chips (`3M`–`36M` via `addMonthsClamped` in `pao_date.dart`) that populate `expiryDate` without adding a PAO field to `SkinCareProduct` (the chosen chip is not remembered when reopening the sheet).
 - `expiryReminder` (`ExpiryReminder?`): `oneWeekBefore` (`"1 week before"`), `twoWeeksBefore` (`"2 weeks before"`), `oneMonthBefore` (`"1 month before"`). Automatically cleared whenever `expiryDate == null`.
 
 ### `DailyLogRecord` (`lib/features/daily_log/domain/daily_log_record.dart`)

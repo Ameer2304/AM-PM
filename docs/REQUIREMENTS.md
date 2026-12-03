@@ -1,6 +1,6 @@
 # AM/PM Requirements
 
-- **Version:** `1.7.1` (`1.7.1+16`)
+- **Version:** `1.8.0` (`1.8.0+17`)
 - **Last updated:** 2026-12-03
 
 ## 1. Purpose & Problem Statement
@@ -26,7 +26,8 @@
 - Daily Today checklist (including single-day skip/swap overrides with Undo and Irritation Mode with optional gentle restart), streak counter, and History calendar.
 - Local Morning/Night routine reminders (with pause windows) and product expiry reminders.
 - Light/dark/system theming and Android home screen widget.
-- Offline JSON backup export and validated atomic restore.
+- Offline JSON backup export and validated atomic restore, plus UTF-8 CSV history export.
+- Direct shortcut from Settings to Android's system notification channel settings (`am_pm_reminders`).
 
 ### Out of Scope
 
@@ -52,9 +53,10 @@
   - Acceptance: The Add/Edit sheet displays an inline actives helper line (`Tick every active listed on the label.`).
   - Status: `Implemented`
 - **FR-004** — The app shall compute expiry dates automatically from opened date and period-after-opening (PAO).
-  - Acceptance: Selecting a PAO duration (such as `6M` or `12M`) with an opened date calculates `expiryDate`.
+  - Acceptance: Selecting a PAO duration (`3M`, `6M`, `12M`, `18M`, `24M`, `36M`) in the Add/Edit product sheet with an opened date calculates `expiryDate` via `addMonthsClamped` (clamping to month end, e.g. `31 Jan + 1M = 28/29 Feb`), displays helper text (`Expiry set from opened date + <N>M. You can change it.`), disables chips with `"Set the opened date first"` when no opened date is set, clears only the helper text when re-tapping the selected chip, and enforces `isReminderValid` so impossible reminders are rejected with the existing toast.
   - Acceptance: Users can still override or clear the computed expiry date.
-  - Status: `Planned` (`AMPM-008`)
+  - Note: Shipped minimal UI-only PAO helper in `1.8.0` (the chosen PAO chip is not stored on `SkinCareProduct` and is not remembered when the sheet reopens). Stored PAO, per-product warning thresholds, and a separate hard expiry date remain unimplemented.
+  - Status: `Partly` (`AMPM-008`)
 
 ### Expiry Tracking & Reminders
 
@@ -181,6 +183,16 @@
   - Acceptance: Ending early (`End early` / `Turn off`) restores planned routines and weekly reminders immediately; bounded mode one-shots (`2147483200..2147483273`, `<= 34` UI / `<= 48` max alarms) keep weekly alarms on planned text; persists in `am_pm_irritation_mode`, appears in History day details (`"Irritation mode"` / `"Easing back in"`), syncs to the home screen widget, and round-trips optionally in `schemaVersion: 1` backups.
   - Status: `Implemented`
 
+### History CSV Export & System Notification Shortcut
+
+- **FR-027** — The app shall allow exporting daily routine history as a plain UTF-8 CSV file (`AMPM-068`).
+  - Acceptance: Pure-Dart `HistoryCsvFormatter` generates UTF-8 CSV (no BOM, consistent `\n` line endings, RFC 4180 quoting only if needed) with header `date,morning,night,status` and one row per calendar day (ISO `yyyy-MM-dd`) from the first logged day to today, where `morning` and `night` are `done`, `skipped`, or `missing`, and `status` matches `HistoryCalendarBuilder` (`done`, `partial`, `missed`, `paused`, `empty`), with no product names, notes, or personal data.
+  - Acceptance: Reachable via **Export history as CSV** in the Settings Backup card and the History screen overflow menu; writes `am_pm_history_YYYY-MM-DD.csv` to app cache and opens the Android share sheet, shows `"No history to export yet."` toast without writing/sharing when no logs exist, and shows the save-error toast on error.
+  - Status: `Implemented`
+- **FR-028** — The app shall provide a Settings shortcut to Android's notification sound and vibration settings for the routine reminders channel (`AMPM-070`).
+  - Acceptance: Tapping **Notification sound and vibration** in Settings creates channel `am_pm_reminders` only if missing (without altering existing channel settings), opens `ACTION_CHANNEL_NOTIFICATION_SETTINGS` for `am_pm_reminders`, falls back to `ACTION_APP_NOTIFICATION_SETTINGS` (and legacy app notification settings on API 24–25) and then `openAppSettings()`, requires zero new permissions, and shows a short toast if opening fails.
+  - Status: `Implemented`
+
 ## 4. Non-Functional Requirements
 
 - **NFR-001 (Offline-only):** The release app shall operate with zero network calls and no remote dependencies. — `Implemented` (no network client code in `lib/`; no `INTERNET` permission in release APK).
@@ -223,7 +235,7 @@ Note: Automated coverage consists of domain/data unit tests plus `text_scaling_o
 | `FR-001` | `lib/features/track_product/presentation/notifiers/skin_product_notifier.dart` | `test/cores/utils/safe_storage_test.dart`, `test/features/backup/domain/backup_codec_test.dart` | `Implemented` |
 | `FR-002` | `lib/features/track_product/presentation/ui/views/track_product_view.dart` | none | `Implemented` |
 | `FR-003` | `lib/features/daily_log/presentation/daily_log_view.dart` | none | `Implemented` |
-| `FR-004` | — | none | `Planned` (`AMPM-008`) |
+| `FR-004` | `lib/features/track_product/domain/pao_date.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart` | `test/features/track_product/domain/pao_date_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Partly` (`AMPM-008`: UI helper shipped; stored PAO & thresholds remain) |
 | `FR-005` | `lib/features/track_product/presentation/ui/views/track_product_view.dart` | none | `Implemented` |
 | `FR-006` | `lib/cores/utils/notification_service.dart` | `test/cores/utils/notification_service_test.dart` | `Implemented` |
 | `FR-007` | `lib/features/routine/domain/routine_engine.dart` | `test/features/routine/domain/routine_engine_test.dart` | `Implemented` |
@@ -246,6 +258,8 @@ Note: Automated coverage consists of domain/data unit tests plus `text_scaling_o
 | `FR-024` | `lib/features/reminders/data/routine_notification_action_handler.dart` | `test/features/reminders/domain/routine_notification_actions_test.dart`, `test/features/reminders/domain/notification_action_coordinator_test.dart` | `Implemented` |
 | `FR-025` | `lib/features/routine/domain/day_override.dart` | `test/features/routine/domain/day_override_test.dart` | `Implemented` |
 | `FR-026` | `lib/features/routine/domain/irritation_mode.dart` | `test/features/routine/domain/irritation_mode_test.dart` | `Implemented` |
+| `FR-027` | `lib/features/daily_log/domain/history_csv_formatter.dart`, `lib/features/backup/data/backup_service.dart` | `test/features/daily_log/domain/history_csv_formatter_test.dart` | `Implemented` |
+| `FR-028` | `packages/am_pm_widget_bridge/android/src/main/kotlin/com/example/am_pm_widget_bridge/AmPmWidgetBridgePlugin.kt`, `lib/features/reminders/presentation/views/reminders_view.dart` | `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `NFR-001` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-002` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-003` | `lib/cores/utils/session_manager.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |

@@ -1,6 +1,6 @@
 # AM/PM Privacy & Data Handling
 
-- **Version:** `1.7.1` (`1.7.1+16`)
+- **Version:** `1.8.0` (`1.8.0+17`)
 - **Last updated:** 2026-12-03
 
 ## 1. Local-Only Storage
@@ -15,7 +15,7 @@ AM/PM has no user accounts, no sign-in, no cloud sync, no telemetry, and no ads.
 ## 2. Network Audit
 
 - **Application code (`lib/`):** Audited with regex search across `lib/` for HTTP clients, sockets, and URL network requests — **zero network calls exist**.
-- **Release APK permissions (`dist/AM-PM-1.7.1-arm64.apk`):** Verified with `aapt2 dump badging` — **no `INTERNET` and no `ACCESS_NETWORK_STATE` permission** exist in the release build.
+- **Release APK permissions (`dist/AM-PM-1.8.0-arm64.apk`):** Verified with `aapt2 dump badging` — **no `INTERNET` and no `ACCESS_NETWORK_STATE` permission** exist in the release build.
 - **Debug/Profile builds only:** `android/app/src/debug/AndroidManifest.xml` and `android/app/src/profile/AndroidManifest.xml` include `android.permission.INTERNET` as required by Flutter's development toolchain (hot reload and DevTools). These manifests are excluded from release builds.
 
 ## 3. Android Permissions
@@ -32,7 +32,7 @@ Declared in `android/app/src/main/AndroidManifest.xml`:
 
 AM/PM requests **no** storage, camera, microphone, location, contacts, or network permissions. Backup import uses Android's system file picker (`file_picker`), which grants temporary read access only to the single file the user selects.
 
-## 4. Backup Files
+## 4. Backup & Export Files
 
 When you tap **Export backup** in Settings:
 
@@ -40,10 +40,16 @@ When you tap **Export backup** in Settings:
 - **Contents:** Export metadata (`app`, `schemaVersion`, `exportedAt`, `appVersion`), all shelf products (names, types, actives, opened/expiry dates, expiry reminders), daily checklist history (`am`, `pm`, `done` per date), reminder times and enabled flags, pause dates, theme preference, weekly routine frequency settings, single-day overrides, and optional irritation mode window. See [BACKUP_FORMAT.md](BACKUP_FORMAT.md) for the exact schema.
 - **Unencrypted JSON:** Exported backups are **plain, unencrypted UTF-8 JSON**. Once shared, the file is stored or transmitted wherever you choose (local Downloads folder, cloud drive, messaging app, or email). Treat backup files accordingly and delete old copies you no longer want.
 
+When you tap **Export history as CSV** (in Settings -> Backup or the History screen menu):
+
+- AM/PM writes `am_pm_history_YYYY-MM-DD.csv` to the app's private cache directory (`Directory.systemTemp`) and opens the Android share sheet (`share_plus`).
+- **Contents:** Calendar dates (`yyyy-MM-dd`) and daily completion status only (`date,morning,night,status` with `done`/`skipped`/`missing` and `done`/`partial`/`missed`/`paused`/`empty`). **No product names, notes, or personal data** are included.
+- **Unencrypted CSV:** Exported CSV files are **plain, unencrypted UTF-8 text** and go wherever you choose to share or save them.
+
 ## 5. Deleting All Data
 
 Because AM/PM stores nothing off-device, you can erase all app data at any time:
 
-1. **Clear app data:** Android **Settings -> Apps -> AM/PM -> Storage -> Clear storage** (deletes Hive data, widget cache, and cached backup files), **or**
+1. **Clear app data:** Android **Settings -> Apps -> AM/PM -> Storage -> Clear storage** (deletes Hive data, widget cache, and cached backup/export files), **or**
 2. **Uninstall AM/PM:** Removes the app and all private app data from the device.
-3. **Exported backups:** Delete any `am_pm_backup_*.json` files you previously saved or shared outside the app.
+3. **Exported files:** Delete any `am_pm_backup_*.json` or `am_pm_history_*.csv` files you previously saved or shared outside the app.

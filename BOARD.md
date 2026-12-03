@@ -3,18 +3,18 @@
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
 - **Last updated:** 2026-12-03
-- **Current version:** `1.7.1` (`1.7.1+16`)
-- **Current focus:** Shipped `1.7.1+16` (`AMPM-033` system text scaling up to `2.0×` + TalkBack tooltips/semantics and `AMPM-035` dead code/asset/`dist/` cleanup; 176 passing tests across 15 files, `-348,580` B APK reduction, signed APK and emulator checks verified); ready to pick the next item from Backlog.
+- **Current version:** `1.8.0` (`1.8.0+17`)
+- **Current focus:** Shipped `1.8.0+17` (UI-only PAO helper chips for `AMPM-008`, `AMPM-068` CSV history export, and `AMPM-070` Android notification sound/vibration channel shortcut; 190 passing tests across 17 files, 0 new permissions/dependencies, signed APK and emulator checks verified); ready to pick the next item from Backlog.
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 54 |
+| Done | 56 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 62 |
+| Backlog | 60 |
 | Future / scope change | 5 |
 | Not planned | 10 |
 
@@ -39,7 +39,7 @@ Nothing queued yet — pick the next item from **Backlog**.
 | ID | Item | Notes |
 |---|---|---|
 | `AMPM-007` | Retinol ramp-up (start 1 night a week and raise gradually) | Schedule progression for users starting retinol. Also: raise frequency in steps, only when the user confirms. |
-| `AMPM-008` | Opened date plus period-after-opening (PAO) for automatic expiry | Compute expiry date automatically from `openedDate` + PAO months (e.g. `6M`, `12M`). Also: warning thresholds per product and a hard expiry date. |
+| `AMPM-008` | Opened date plus period-after-opening (PAO) for automatic expiry | Minimal PAO helper shipped in 1.8.0; stored PAO and thresholds remain. |
 | `AMPM-009` | More actives with block/caution/tip levels per rule | Add azelaic acid, vitamin C, BHA, benzoyl peroxide, and tranexamic acid. |
 | `AMPM-010` | Suggestions for gaps in the shelf | Surface actionable tips when essentials (e.g. moisturizer) are missing. Also: only point out routine gaps (for example no SPF with retinoids or AHA); never recommend brands. |
 | `AMPM-011` | Malay language support and accessibility checks | Bahasa Melayu localization plus large-font scaling and TalkBack verification. |
@@ -72,9 +72,7 @@ Nothing queued yet — pick the next item from **Backlog**.
 | `AMPM-065` | Android Quick Settings tile and launcher shortcuts (Today, Add product) | Native Android `TileService` and static/dynamic shortcuts; no new permissions or Dart dependencies; offline. |
 | `AMPM-066` | More home screen widgets: expiring-soon and streak | Builds on `AMPM-001`'s native `AppWidgetProvider` + `SharedPreferences` bridge; no new permissions or dependencies; offline. |
 | `AMPM-067` | Travel mode: lighter routine for a date range with optional carry-on volume check | Needs the product volume field from `AMPM-043`; no new permissions or dependencies; offline. |
-| `AMPM-068` | Export history to CSV | Reuses `share_plus`; no new permissions or dependencies; offline. |
 | `AMPM-069` | Share the weekly plan as text or an image | Reuses `share_plus` and Flutter `RepaintBoundary` capture; no new permissions or dependencies; offline. |
-| `AMPM-070` | Shortcut to Android's system notification settings (sound, vibration, channel) from Settings | Native Android `ACTION_CHANNEL_NOTIFICATION_SETTINGS` / `ACTION_APP_NOTIFICATION_SETTINGS` intent; no new permissions or dependencies; offline. |
 | `AMPM-071` | Onboarding wizard on first run (add products, experience level, reminder times) and demo-data mode | Builds on `AMPM-037`; demo data must never be written into a real backup unless the user confirms; no new permissions or dependencies; offline. |
 | `AMPM-072` | Theme options: Material You dynamic color, pure-black AMOLED, accent picker | After `AMPM-024` decides the visual design direction; optional `dynamic_color` package; no new permissions; offline. |
 | `AMPM-073` | About and What's New screen with version and privacy summary, and in-app diagnostic log viewer | Local logs only (no network upload); no new permissions or dependencies; offline. |
@@ -141,6 +139,12 @@ Nothing queued yet — pick the next item from **Backlog**.
 | Medical diagnosis or prescriptions | Out of scope. |
 
 ## Done
+
+### 1.8.0 (`1.8.0+17`)
+
+- `AMPM-068`: Added pure-Dart `HistoryCsvFormatter` (`date,morning,night,status` from first logged day to today; `morning`/`night` in `done|skipped|missing`; `status` shared with `HistoryCalendarBuilder.dayStatus`; no product names/notes/personal data) and **Export history as CSV** in Settings (Backup card) and the History overflow menu via `BackupService.exportHistoryCsv()` (`share_plus` cache-file flow, `"No history to export yet."` toast when empty), plus unit tests and `docs/PRIVACY.md` update (`ec924ce`, 2026-12-03)
+- `AMPM-070`: Added **Notification sound and vibration** row in Settings wired through `HomeWidgetService` and `AmPmWidgetBridgePlugin` to open `ACTION_CHANNEL_NOTIFICATION_SETTINGS` for `am_pm_reminders` (create-if-missing without changing existing channel settings), falling back to `ACTION_APP_NOTIFICATION_SETTINGS`, API 24–25 settings (`minSdk` 24), `openAppSettings()`, and a short error toast; zero new permissions (`ec924ce`, 2026-12-03)
+- `AMPM-008` *(partial — ticket stays in Backlog)*: Shipped UI-only PAO quick-fill chips (`3M`–`36M`, pure `addMonthsClamped`, disabled without opened date, helper text toggle, `isReminderValid` guard, `textScaler: 2.0` wrap test, no model/backup change); stored PAO and warning thresholds remain in Backlog (`ec924ce`, 2026-12-03)
 
 ### 1.7.1 (`1.7.1+16`)
 
@@ -278,14 +282,14 @@ Nothing queued yet — pick the next item from **Backlog**.
 
 ## Release status
 
-- **Current version:** `1.7.1` (`1.7.1+16`)
+- **Current version:** `1.8.0` (`1.8.0+17`)
 - **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.7.1-arm64.apk` — **install this on your arm64 phone** (`19,737,658` bytes; old APKs removed)
+  - `dist/AM-PM-1.8.0-arm64.apk` — **install this on your arm64 phone** (`19,737,890` bytes; `1.7.1` APK deleted)
 - **Signing certificate SHA-256** (from [Release Guide](docs/RELEASE.md)):
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.7.1-arm64.apk
+  adb install -r dist\AM-PM-1.8.0-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 
