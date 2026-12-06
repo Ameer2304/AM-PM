@@ -65,6 +65,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   int? _rating;
   int _waitMinutes = 0;
   bool _testing = false;
+  late ProductStatus _status;
 
   String? _productNameError;
   bool _isSaving = false;
@@ -87,6 +88,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
     _rating = existing?.rating;
     _waitMinutes = existing?.waitMinutes ?? 0;
     _testing = existing?.testing ?? false;
+    _status = existing?.status ?? ProductStatus.active;
   }
 
   @override
@@ -141,6 +143,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           rating: _rating,
           waitMinutes: _waitMinutes,
           testing: _testing,
+          status: _status,
         );
         saved = await notifier.updateProduct(updated);
       } else {
@@ -158,6 +161,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           rating: _rating,
           waitMinutes: _waitMinutes,
           testing: _testing,
+          status: _status,
         );
         saved = await notifier.addProduct(created);
       }
@@ -561,6 +565,48 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                         ),
                       ),
                     ),
+                  ).padding(bottom: 14.h),
+                  TextWidget(
+                    "Status",
+                    fontWeight: w500,
+                    fontSize: kfsTiny,
+                  ).padding(bottom: 6.h),
+                  Wrap(
+                    spacing: 8.w,
+                    runSpacing: 6.h,
+                    children: ProductStatus.values.map((status) {
+                      final isSelected = _status == status;
+                      return ChoiceChip(
+                        label: TextWidget(
+                          status.label,
+                          fontSize: kfsVeryTiny,
+                          fontWeight: isSelected ? w600 : w400,
+                          textColor: isSelected
+                              ? Palette.primaryColor
+                              : (isDark ? Colors.white : Palette.text2),
+                        ),
+                        selected: isSelected,
+                        showCheckmark: false,
+                        backgroundColor: chipBg,
+                        selectedColor: selectedBg,
+                        side: BorderSide(
+                          color: isSelected
+                              ? Palette.primaryColor
+                              : Colors.transparent,
+                        ),
+                        onSelected: (_) {
+                          setState(() {
+                            _status = status;
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ).padding(bottom: 6.h),
+                  const TextWidget(
+                    'Display and shelf filter only. Does not change your routine.',
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w400,
+                    textColor: Palette.text1,
                   ).padding(bottom: 14.h),
                   TextWidget(
                     "Opened date (optional)",

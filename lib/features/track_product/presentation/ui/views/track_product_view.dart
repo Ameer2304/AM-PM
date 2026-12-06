@@ -32,6 +32,7 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   ShelfSortOption _sortOption = ShelfSortOption.newest;
+  ProductStatus? _statusFilter;
   bool _showHint = false;
   bool _activesExpanded = false;
 
@@ -61,11 +62,15 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
 
   List<SkinCareProduct> _filteredAndSorted(List<SkinCareProduct> products) {
     final query = _searchQuery.trim().toLowerCase();
-    final filtered = query.isEmpty
-        ? List<SkinCareProduct>.from(products)
-        : products
-            .where((p) => p.name.toLowerCase().contains(query))
-            .toList();
+    final filtered = products.where((p) {
+      if (_statusFilter != null && p.status != _statusFilter) {
+        return false;
+      }
+      if (query.isNotEmpty && !p.name.toLowerCase().contains(query)) {
+        return false;
+      }
+      return true;
+    }).toList();
 
     switch (_sortOption) {
       case ShelfSortOption.newest:
@@ -355,6 +360,53 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
                           ],
                         ),
                       ),
+                      8.h.verticalSpace,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: kGlobalPadding,
+                        ),
+                        child: Wrap(
+                          spacing: 8.w,
+                          runSpacing: 6.h,
+                          children: [
+                            for (final statusOption in <ProductStatus?>[
+                              null,
+                              ...ProductStatus.values,
+                            ])
+                              ChoiceChip(
+                                label: TextWidget(
+                                  statusOption?.label ?? 'All',
+                                  fontSize: kfsVeryTiny,
+                                  fontWeight: _statusFilter == statusOption
+                                      ? w600
+                                      : w500,
+                                  textColor: _statusFilter == statusOption
+                                      ? Colors.white
+                                      : (isDark
+                                          ? Colors.white70
+                                          : Palette.text2),
+                                ),
+                                selected: _statusFilter == statusOption,
+                                selectedColor: Palette.primaryColor,
+                                backgroundColor:
+                                    isDark ? Palette.text2 : Palette.white,
+                                side: BorderSide(
+                                  color: _statusFilter == statusOption
+                                      ? Palette.primaryColor
+                                      : (isDark
+                                          ? Palette.darkGrey
+                                          : Palette.borderColor),
+                                ),
+                                showCheckmark: false,
+                                onSelected: (_) {
+                                  setState(() {
+                                    _statusFilter = statusOption;
+                                  });
+                                },
+                              ),
+                          ],
+                        ),
+                      ),
                       4.h.verticalSpace,
                     ],
                   ),
@@ -597,13 +649,28 @@ class _ProductCard extends StatelessWidget {
                 ),
                 if (product.actives.isNotEmpty ||
                     expiryBadge != null ||
-                    product.testing) ...[
+                    product.testing ||
+                    product.status != ProductStatus.active) ...[
                   8.h.verticalSpace,
                   Wrap(
                     spacing: 6.w,
                     runSpacing: 6.h,
                     children: [
                       if (expiryBadge != null) expiryBadge,
+                      if (product.status != ProductStatus.active)
+                        _TagChip(
+                          label: product.status.label,
+                          backgroundColor:
+                              product.status == ProductStatus.paused
+                                  ? Palette.bg4.withValues(alpha: 0.16)
+                                  : (isDark
+                                      ? Colors.white.withValues(alpha: 0.14)
+                                      : Palette.text1.withValues(alpha: 0.14)),
+                          textColor: product.status == ProductStatus.paused
+                              ? Palette.bg4
+                              : (isDark ? Colors.white70 : Palette.text1),
+                          fontWeight: w600,
+                        ),
                       if (product.testing)
                         _TagChip(
                           label: 'Testing',

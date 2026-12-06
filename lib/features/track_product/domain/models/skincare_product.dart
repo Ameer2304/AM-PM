@@ -76,6 +76,34 @@ enum ActiveIngredient {
   }
 }
 
+/// Display-only lifecycle status for organizing products on the shelf.
+/// Does not affect routine generation, widget text, or reminders.
+enum ProductStatus {
+  active('Active'),
+  finished('Finished'),
+  paused('Paused');
+
+  final String label;
+  const ProductStatus(this.label);
+
+  String toJson() => label;
+
+  static ProductStatus? tryFromJson(dynamic jsonValue) {
+    if (jsonValue is String) {
+      for (final status in ProductStatus.values) {
+        if (status.label == jsonValue) {
+          return status;
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Lenient local-storage parser: missing or unknown values read as [active].
+  static ProductStatus parseLenient(dynamic jsonValue) =>
+      tryFromJson(jsonValue) ?? ProductStatus.active;
+}
+
 /// A skincare product stored on the user's shelf.
 class SkinCareProduct {
   /// Inclusive lower bound for valid product IDs.
@@ -200,6 +228,7 @@ class SkinCareProduct {
   final int? rating;
   final int waitMinutes;
   final bool testing;
+  final ProductStatus status;
 
   SkinCareProduct({
     int? id,
@@ -214,6 +243,7 @@ class SkinCareProduct {
     int? rating,
     int waitMinutes = 0,
     this.testing = false,
+    this.status = ProductStatus.active,
   })  : id = id ?? generateId(),
         actives = Set<ActiveIngredient>.unmodifiable(actives ?? const {}),
         expiryReminder = expiryDate != null ? expiryReminder : null,
@@ -240,6 +270,7 @@ class SkinCareProduct {
     bool clearRating = false,
     int? waitMinutes,
     bool? testing,
+    ProductStatus? status,
   }) {
     final nextExpiryDate =
         clearExpiryDate ? null : (expiryDate ?? this.expiryDate);
@@ -259,6 +290,7 @@ class SkinCareProduct {
       rating: clearRating ? null : (rating ?? this.rating),
       waitMinutes: waitMinutes ?? this.waitMinutes,
       testing: testing ?? this.testing,
+      status: status ?? this.status,
     );
   }
 
@@ -278,6 +310,7 @@ class SkinCareProduct {
       if (rating != null) 'rating': rating,
       if (waitMinutes > 0) 'waitMinutes': waitMinutes,
       if (testing) 'testing': true,
+      if (status != ProductStatus.active) 'status': status.toJson(),
     };
   }
 
@@ -326,6 +359,7 @@ class SkinCareProduct {
       rating: parseRatingLenient(json['rating']),
       waitMinutes: parseWaitMinutesLenient(json['waitMinutes']),
       testing: parseTestingLenient(json['testing']),
+      status: ProductStatus.parseLenient(json['status']),
     );
   }
 }

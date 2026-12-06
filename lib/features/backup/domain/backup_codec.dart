@@ -104,6 +104,7 @@ class BackupData {
           p.rating != q.rating ||
           p.waitMinutes != q.waitMinutes ||
           p.testing != q.testing ||
+          p.status != q.status ||
           !_setsEqual(p.actives, q.actives)) {
         return false;
       }
@@ -688,6 +689,15 @@ class BackupCodec {
         BackupDecodeFailureType.invalidProduct,
         'Product at index $index has invalid testing: ${map['testing']}',
       );
+    }
+    if (map.containsKey('status')) {
+      final rawStatus = map['status'];
+      if (rawStatus is! String || ProductStatus.tryFromJson(rawStatus) == null) {
+        return BackupDecodeFailure(
+          BackupDecodeFailureType.invalidProduct,
+          'Product at index $index has invalid status: $rawStatus',
+        );
+      }
     }
     return null;
   }

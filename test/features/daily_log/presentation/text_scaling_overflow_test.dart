@@ -1190,4 +1190,134 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
+
+  testWidgets(
+      'Shelf status filter row, non-Active status chips, and Add/Edit Status chips wrap cleanly at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final dark in [false, true]) {
+      final products = [
+        SkinCareProduct(
+          id: 1,
+          name: 'Active Cleanser',
+          type: ProductType.cleanser,
+          useTime: UseTime.both,
+          status: ProductStatus.active,
+        ),
+        SkinCareProduct(
+          id: 2,
+          name: 'Finished Toner',
+          type: ProductType.toner,
+          useTime: UseTime.both,
+          status: ProductStatus.finished,
+        ),
+        SkinCareProduct(
+          id: 3,
+          name: 'Paused Serum',
+          type: ProductType.serum,
+          useTime: UseTime.pm,
+          status: ProductStatus.paused,
+        ),
+      ];
+      final store = _FakeKeyValueStore({
+        productsStorageKey:
+            jsonEncode(products.map((p) => p.toJson()).toList()),
+      });
+
+      await tester.pumpWidget(
+        _wrapAtScale2(const TrackProductView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final verticalScrollable = find.byType(Scrollable).first;
+
+      // Filter chips present without overflow.
+      await tester.scrollUntilVisible(
+        find.widgetWithText(ChoiceChip, 'Finished'),
+        150,
+        scrollable: verticalScrollable,
+      );
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ChoiceChip, 'All'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Active'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Finished'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Paused'), findsOneWidget);
+
+      // Filter to Finished -> only Finished Toner visible with its status chip.
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Finished'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        find.text('Finished Toner'),
+        200,
+        scrollable: verticalScrollable,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Finished Toner'), findsOneWidget);
+      expect(find.text('Active Cleanser'), findsNothing);
+      expect(find.text('Paused Serum'), findsNothing);
+
+      // Filter to Paused -> only Paused Serum visible.
+      await tester.scrollUntilVisible(
+        find.widgetWithText(ChoiceChip, 'Paused'),
+        -200,
+        scrollable: verticalScrollable,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Paused'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        find.text('Paused Serum'),
+        200,
+        scrollable: verticalScrollable,
+      );
+      expect(find.text('Paused Serum'), findsOneWidget);
+      expect(find.text('Finished Toner'), findsNothing);
+
+      // Filter to Active -> only Active Cleanser visible.
+      await tester.scrollUntilVisible(
+        find.widgetWithText(ChoiceChip, 'Active'),
+        -200,
+        scrollable: verticalScrollable,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Active'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        find.text('Active Cleanser'),
+        200,
+        scrollable: verticalScrollable,
+      );
+      expect(find.text('Active Cleanser'), findsOneWidget);
+      expect(find.text('Paused Serum'), findsNothing);
+
+      // Add/Edit form Status selector wraps cleanly at 2.0x.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        _wrapAtScale2(
+          Scaffold(body: AddProductBottomSheet(product: products.first)),
+          store,
+          dark: dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final statusLabel = find.text('Status');
+      await tester.ensureVisible(statusLabel);
+      expect(statusLabel, findsOneWidget);
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Paused'));
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Paused'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
 }
