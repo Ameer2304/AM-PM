@@ -23,6 +23,7 @@ import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_no
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
+import 'package:am_pm/features/track_product/presentation/notifiers/avoid_list_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 import 'package:am_pm/features/widget/data/home_widget_service.dart';
 import 'package:am_pm/features/widget/domain/widget_summary.dart';
@@ -87,6 +88,7 @@ class BackupService {
     dailyLogStorageKey,
     dayOverridesStorageKey,
     irritationModeStorageKey,
+    avoidListStorageKey,
     productsStorageKey,
   ];
 
@@ -113,6 +115,7 @@ class BackupService {
       routineConfig: _ref.read(routineConfigProvider),
       dayOverrides: _ref.read(dayOverridesProvider),
       irritationMode: _ref.read(irritationModeProvider),
+      avoidList: _ref.read(avoidListProvider),
     );
 
     final jsonString = BackupCodec.encode(backup);
@@ -201,6 +204,7 @@ class BackupService {
     _ref.invalidate(dailyLogProvider);
     _ref.invalidate(dayOverridesProvider);
     _ref.invalidate(irritationModeProvider);
+    _ref.invalidate(avoidListProvider);
     _ref.invalidate(skinCareProductProvider);
     _ref.invalidate(routinePlanProvider);
   }
@@ -260,6 +264,14 @@ class BackupService {
         );
       } else {
         await sessionManager.deleteStoredBuiltInType(irritationModeStorageKey);
+      }
+      if (backup.avoidList.isNotEmpty) {
+        await sessionManager.storeBuiltInType(
+          avoidListStorageKey,
+          jsonEncode(backup.avoidList),
+        );
+      } else {
+        await sessionManager.deleteStoredBuiltInType(avoidListStorageKey);
       }
       await sessionManager.storeObjectList<SkinCareProduct>(
         productsStorageKey,

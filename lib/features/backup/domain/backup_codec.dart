@@ -6,6 +6,7 @@ import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/track_product/domain/avoid_list.dart';
 import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 
@@ -26,6 +27,7 @@ class BackupData {
   final RoutineConfig routineConfig;
   final Map<String, DaySlotOverrides> dayOverrides;
   final IrritationMode? irritationMode;
+  final List<String> avoidList;
 
   BackupData({
     this.schemaVersion = backupSchemaVersion,
@@ -38,9 +40,11 @@ class BackupData {
     this.routineConfig = RoutineConfig.defaults,
     Map<String, DaySlotOverrides> dayOverrides = const {},
     this.irritationMode,
+    List<String> avoidList = const [],
   })  : products = List<SkinCareProduct>.unmodifiable(products),
         dailyLogs = Map<String, DailyLogRecord>.unmodifiable(dailyLogs),
-        dayOverrides = Map<String, DaySlotOverrides>.unmodifiable(dayOverrides);
+        dayOverrides = Map<String, DaySlotOverrides>.unmodifiable(dayOverrides),
+        avoidList = List<String>.unmodifiable(avoidList);
 
   Set<String> get pausedDates => reminderSettings.pausedDates;
 
@@ -57,7 +61,8 @@ class BackupData {
         other.irritationMode == irritationMode &&
         _productsEqual(other.products, products) &&
         _dailyLogsEqual(other.dailyLogs, dailyLogs) &&
-        _dayOverridesEqual(other.dayOverrides, dayOverrides);
+        _dayOverridesEqual(other.dayOverrides, dayOverrides) &&
+        _listsEqual(other.avoidList, avoidList);
   }
 
   @override
@@ -72,7 +77,16 @@ class BackupData {
         products.length,
         dailyLogs.length,
         dayOverrides.length,
+        avoidList.length,
       );
+
+  static bool _listsEqual(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   static bool _dayOverridesEqual(
     Map<String, DaySlotOverrides> a,
@@ -232,6 +246,7 @@ class BackupCodec {
         'dayOverrides': DayOverrideCodec.toJsonMap(data.dayOverrides),
         if (data.irritationMode != null)
           'irritationMode': data.irritationMode!.toJson(),
+        if (data.avoidList.isNotEmpty) 'avoidList': data.avoidList,
       },
     };
 
@@ -538,6 +553,21 @@ class BackupCodec {
         irritationMode = parsedMode;
       }
 
+      // 9. Validate optional avoidList (omitted in pre-1.15.0 backups -> empty)
+      var avoidList = const <String>[];
+      if (data.containsKey('avoidList')) {
+        final parsedAvoid = AvoidListRules.tryParseList(data['avoidList']);
+        if (parsedAvoid == null) {
+          return const BackupDecodeError(
+            BackupDecodeFailure(
+              BackupDecodeFailureType.invalidSection,
+              'Invalid avoidList section',
+            ),
+          );
+        }
+        avoidList = parsedAvoid;
+      }
+
       return BackupDecodeSuccess(
         BackupData(
           schemaVersion: rawVersion,
@@ -550,6 +580,7 @@ class BackupCodec {
           routineConfig: routineConfig,
           dayOverrides: dayOverrides,
           irritationMode: irritationMode,
+          avoidList: avoidList,
         ),
       );
     } catch (e) {

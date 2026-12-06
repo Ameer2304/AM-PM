@@ -13,7 +13,9 @@ import 'package:am_pm/features/routine/presentation/notifiers/minimal_mode_notif
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/routine/presentation/widgets/irritation_mode_sheet.dart';
+import 'package:am_pm/features/track_product/presentation/notifiers/avoid_list_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/currency_label_notifier.dart';
+import 'package:am_pm/features/track_product/presentation/ui/views/avoid_list_view.dart';
 import 'package:am_pm/features/widget/data/home_widget_service.dart';
 
 class RemindersView extends ConsumerStatefulWidget {
@@ -218,6 +220,7 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
     final themeMode = ref.watch(themeModeProvider);
     final themeNotifier = ref.read(themeModeProvider.notifier);
     final currencyLabel = ref.watch(currencyLabelProvider);
+    final avoidList = ref.watch(avoidListProvider);
     final lastBackup = ref.watch(lastBackupProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final today = IrritationMode.calendarDate(DateTime.now());
@@ -457,6 +460,22 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
               subtitle: 'Shown on Shelf prices: $currencyLabel',
               isDark: isDark,
               onTap: () => _onEditCurrencyLabel(currencyLabel),
+            ),
+            14.h.verticalSpace,
+            _SettingsNavRowCard(
+              icon: Icons.list_alt_outlined,
+              title: 'Ingredients to avoid',
+              subtitle: avoidList.isEmpty
+                  ? 'Flag matching names or notes on product forms'
+                  : '${avoidList.length} ${avoidList.length == 1 ? 'entry' : 'entries'} saved',
+              isDark: isDark,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AvoidListView(),
+                  ),
+                );
+              },
             ),
             24.h.verticalSpace,
             TextWidget(

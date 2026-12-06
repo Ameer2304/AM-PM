@@ -15,8 +15,10 @@ import 'package:am_pm/features/routine/presentation/notifiers/minimal_mode_notif
 import 'package:am_pm/features/routine/presentation/views/routine_view.dart';
 import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
+import 'package:am_pm/features/track_product/presentation/notifiers/avoid_list_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/ui/components/add_product_bm.dart';
+import 'package:am_pm/features/track_product/presentation/ui/views/avoid_list_view.dart';
 import 'package:am_pm/features/track_product/presentation/ui/views/track_product_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1417,6 +1419,105 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Shown on Shelf prices: USD'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets(
+      'AvoidListView screen, Clear confirmation, and product form avoid match line wrap cleanly at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final dark in [false, true]) {
+      final store = _FakeKeyValueStore();
+
+      // 1. AvoidListView: add, duplicate rejection, clear with confirmation.
+      await tester.pumpWidget(
+        _wrapAtScale2(const AvoidListView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Ingredients to avoid'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextFormField).first, 'Fragrance');
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Fragrance'), findsOneWidget);
+      expect(find.text('1 of 20'), findsOneWidget);
+
+      // Duplicate entry rejected case-insensitively.
+      await tester.enterText(find.byType(TextFormField).first, 'fragrance');
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      expect(find.text('Already on your avoid list.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // 2. AddProductBottomSheet shows match line for name/note and still allows Save.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        _wrapAtScale2(
+          const Scaffold(body: AddProductBottomSheet()),
+          store,
+          dark: dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final nameField = find.byType(TextFormField).first;
+      await tester.enterText(nameField, 'Rose Fragrance Toner');
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Matches your avoid list: Fragrance'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Matches your avoid list: Fragrance'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Saving is never blocked by an avoid-list match.
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final savedProducts =
+          jsonDecode(store.data[productsStorageKey] as String) as List;
+      expect(savedProducts.length, 1);
+      expect((savedProducts.single as Map)['name'], 'Rose Fragrance Toner');
+
+      // 3. Back on AvoidListView: Clear avoid list requires confirmation.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        _wrapAtScale2(const AvoidListView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Clear avoid list'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Clear avoid list'));
+      await tester.pumpAndSettle();
+      expect(find.text('Clear avoid list?'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Cancel keeps list.
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fragrance'), findsOneWidget);
+
+      // Confirm clears list.
+      await tester.tap(find.text('Clear avoid list'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clear'));
+      await tester.pumpAndSettle();
+      expect(find.text('No ingredients added yet.'), findsOneWidget);
+      expect(store.data.containsKey(avoidListStorageKey), isFalse);
+      expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());
     }

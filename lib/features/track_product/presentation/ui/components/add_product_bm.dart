@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/track_product/domain/avoid_list.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
+import 'package:am_pm/features/track_product/presentation/notifiers/avoid_list_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/currency_label_notifier.dart';
 import 'package:am_pm/features/track_product/track_product.dart';
 
@@ -216,6 +218,14 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final currencyLabel = ref.watch(currencyLabelProvider);
+    final avoidList = ref.watch(avoidListProvider);
+    final avoidMatchLine = AvoidListRules.formatMatchLine(
+      AvoidListRules.findMatches(
+        avoidList: avoidList,
+        name: _controller.text,
+        note: _noteController.text,
+      ),
+    );
     final chipBg =
         isDark ? Palette.darkGrey.withValues(alpha: 0.25) : Palette.borderColor;
     final selectedBg = Palette.primaryColor.withValues(alpha: 0.18);
@@ -248,6 +258,8 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                     onChanged: (value) {
                       if (_productNameError != null) {
                         _validateProductName(value);
+                      } else if (avoidList.isNotEmpty) {
+                        setState(() {});
                       }
                     },
                     errorText: _productNameError,
@@ -412,7 +424,35 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                     inputFormatters: [
                       FilteringTextInputFormatter.deny(RegExp(r'[\r\n]')),
                     ],
-                  ).padding(bottom: 14.h),
+                    onChanged: (_) {
+                      if (avoidList.isNotEmpty) {
+                        setState(() {});
+                      }
+                    },
+                  ).padding(bottom: avoidMatchLine != null ? 6.h : 14.h),
+                  if (avoidMatchLine != null)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Icon(
+                            Icons.info_outline,
+                            size: 16,
+                            color: isDark ? Colors.white70 : Palette.text1,
+                          ),
+                        ),
+                        6.w.horizontalSpace,
+                        Expanded(
+                          child: TextWidget(
+                            avoidMatchLine,
+                            fontSize: kfsVeryTiny,
+                            fontWeight: w400,
+                            textColor: isDark ? Colors.white70 : Palette.text1,
+                          ),
+                        ),
+                      ],
+                    ).padding(bottom: 14.h),
                   TextWidget(
                     "Wait time (optional)",
                     fontWeight: w500,
