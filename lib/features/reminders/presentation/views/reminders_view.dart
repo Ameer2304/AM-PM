@@ -390,12 +390,17 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
               config: routineConfig,
               plan: routinePlan,
               isDark: isDark,
+              onSelectExperienceLevel: (level) => _runSave(
+                () => routineConfigNotifier.applyExperienceLevel(level),
+              ),
               onChangeRetinol: (v) =>
                   _runSave(() => routineConfigNotifier.setRetinolNights(v)),
               onChangeAha: (v) =>
                   _runSave(() => routineConfigNotifier.setAhaNights(v)),
               onChangeMask: (v) =>
                   _runSave(() => routineConfigNotifier.setMaskNights(v)),
+              onToggleBufferRetinol: (v) =>
+                  _runSave(() => routineConfigNotifier.setBufferRetinol(v)),
             ),
             14.h.verticalSpace,
             _IrritationModeRowCard(
@@ -962,21 +967,26 @@ class _RoutineConfigCard extends StatelessWidget {
   final RoutineConfig config;
   final RoutinePlan plan;
   final bool isDark;
+  final ValueChanged<ExperienceLevel> onSelectExperienceLevel;
   final ValueChanged<int> onChangeRetinol;
   final ValueChanged<int> onChangeAha;
   final ValueChanged<int> onChangeMask;
+  final ValueChanged<bool> onToggleBufferRetinol;
 
   const _RoutineConfigCard({
     required this.config,
     required this.plan,
     required this.isDark,
+    required this.onSelectExperienceLevel,
     required this.onChangeRetinol,
     required this.onChangeAha,
     required this.onChangeMask,
+    required this.onToggleBufferRetinol,
   });
 
   @override
   Widget build(BuildContext context) {
+    final level = experienceLevelFor(config);
     final retinolPlanned =
         plan.days.values.where((d) => d.pmLabel == 'Retinol night').length;
     final ahaPlanned =
@@ -1005,6 +1015,64 @@ class _RoutineConfigCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Wrap(
+            spacing: 8.w,
+            runSpacing: 6.h,
+            children: [
+              for (final preset in const [
+                ExperienceLevel.beginner,
+                ExperienceLevel.intermediate,
+                ExperienceLevel.advanced,
+              ])
+                ChoiceChip(
+                  label: Text(preset.label),
+                  selected: level == preset,
+                  showCheckmark: false,
+                  selectedColor: Palette.primaryColor,
+                  backgroundColor:
+                      isDark ? Palette.grey : Palette.backgroundColor,
+                  labelStyle: TextStyle(
+                    color: level == preset
+                        ? Colors.white
+                        : (isDark ? Colors.white70 : Palette.text2),
+                    fontWeight: level == preset ? w600 : w500,
+                  ),
+                  side: BorderSide(
+                    color: level == preset
+                        ? Palette.primaryColor
+                        : (isDark ? Palette.darkGrey : Palette.borderColor),
+                  ),
+                  onSelected: (_) => onSelectExperienceLevel(preset),
+                ),
+              if (level == ExperienceLevel.custom)
+                ChoiceChip(
+                  label: Text(ExperienceLevel.custom.label),
+                  selected: true,
+                  showCheckmark: false,
+                  onSelected: null,
+                  disabledColor:
+                      isDark ? Palette.grey : Palette.backgroundColor,
+                  labelStyle: TextStyle(
+                    color: isDark ? Colors.white70 : Palette.text2,
+                    fontWeight: w600,
+                  ),
+                  side: BorderSide(
+                    color: isDark ? Palette.darkGrey : Palette.borderColor,
+                  ),
+                ),
+            ],
+          ),
+          6.h.verticalSpace,
+          TextWidget(
+            'Presets are app conventions to start from, not medical advice.',
+            fontSize: kfsVeryTiny,
+            fontWeight: w400,
+            textColor: isDark ? Colors.white70 : Palette.text1,
+          ),
+          Divider(
+            height: 20.h,
+            color: isDark ? Palette.darkGrey : Palette.borderColor,
+          ),
           _NightStepperRow(
             label: 'Retinol nights per week',
             value: config.retinolNightsPerWeek,
@@ -1039,6 +1107,52 @@ class _RoutineConfigCard extends StatelessWidget {
             decrementTooltip: 'Decrease mask nights',
             incrementTooltip: 'Increase mask nights',
             onChanged: onChangeMask,
+          ),
+          Divider(
+            height: 16.h,
+            color: isDark ? Palette.darkGrey : Palette.borderColor,
+          ),
+          MergeSemantics(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => onToggleBufferRetinol(!config.bufferRetinol),
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 4.h),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          TextWidget(
+                            'Buffer retinol with moisturizer',
+                            fontSize: kfsTiny,
+                            fontWeight: w500,
+                            textColor: isDark ? Colors.white : Palette.text2,
+                          ),
+                          4.h.verticalSpace,
+                          TextWidget(
+                            'On retinol nights, moisturizer goes on before the retinol. A common technique; optional.',
+                            fontSize: kfsVeryTiny,
+                            fontWeight: w400,
+                            textColor:
+                                isDark ? Colors.white70 : Palette.text1,
+                          ),
+                        ],
+                      ),
+                    ),
+                    8.w.horizontalSpace,
+                    Switch(
+                      value: config.bufferRetinol,
+                      onChanged: onToggleBufferRetinol,
+                      activeTrackColor: Palette.primaryColor,
+                      activeThumbColor: Colors.white,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
           12.h.verticalSpace,
           TextWidget(

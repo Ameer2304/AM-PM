@@ -5,15 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('RoutineConfig', () {
-    test('defaults are retinol 2, AHA 1, mask 1', () {
+    test('defaults are retinol 2, AHA 1, mask 1, bufferRetinol false', () {
       const config = RoutineConfig();
       expect(config.retinolNightsPerWeek, 2);
       expect(config.ahaNightsPerWeek, 1);
       expect(config.maskNightsPerWeek, 1);
+      expect(config.bufferRetinol, isFalse);
       expect(config.maxMaskNightsAllowed, 4);
       expect(config.isDefault, isTrue);
       expect(config.isValid, isTrue);
       expect(config.isAtMaxStrongFrequency, isFalse);
+      expect(experienceLevelFor(config), ExperienceLevel.intermediate);
     });
 
     test('JSON round trip preserves valid configs within engine limits', () {
@@ -21,14 +23,84 @@ void main() {
         retinolNightsPerWeek: 3,
         ahaNightsPerWeek: 2,
         maskNightsPerWeek: 2,
+        bufferRetinol: true,
       );
       final encoded = jsonEncode(config.toJson());
       final decoded = RoutineConfig.fromStorageJsonString(encoded);
       expect(decoded, equals(config));
       expect(
         config.toJson(),
-        equals({'retinolNights': 3, 'ahaNights': 2, 'maskNights': 2}),
+        equals({
+          'retinolNights': 3,
+          'ahaNights': 2,
+          'maskNights': 2,
+          'bufferRetinol': true,
+        }),
       );
+    });
+
+    test('bufferRetinol JSON: missing defaults false, true/false round-trip, wrong type rejected',
+        () {
+      // Missing bufferRetinol -> false (legacy Hive and pre-1.11 backups).
+      const missingJson = {'retinolNights': 1, 'ahaNights': 1, 'maskNights': 1};
+      expect(
+        RoutineConfig.tryFromJson(missingJson),
+        equals(
+          const RoutineConfig(
+            retinolNightsPerWeek: 1,
+            ahaNightsPerWeek: 1,
+            maskNightsPerWeek: 1,
+            bufferRetinol: false,
+          ),
+        ),
+      );
+      expect(
+        RoutineConfig.tryFromStorageJsonString(jsonEncode(missingJson)),
+        equals(
+          const RoutineConfig(
+            retinolNightsPerWeek: 1,
+            ahaNightsPerWeek: 1,
+            maskNightsPerWeek: 1,
+            bufferRetinol: false,
+          ),
+        ),
+      );
+
+      // Explicit true and false.
+      for (final flag in [true, false]) {
+        final map = {
+          'retinolNights': 2,
+          'ahaNights': 1,
+          'maskNights': 1,
+          'bufferRetinol': flag,
+        };
+        expect(RoutineConfig.tryFromJson(map)?.bufferRetinol, flag);
+        expect(
+          RoutineConfig.tryFromStorageJsonString(jsonEncode(map))
+              ?.bufferRetinol,
+          flag,
+        );
+      }
+
+      // Wrong type rejects both strict JSON and storage JSON.
+      for (final bad in ['true', 'false', 1, 0, null, [], {}]) {
+        final map = {
+          'retinolNights': 2,
+          'ahaNights': 1,
+          'maskNights': 1,
+          'bufferRetinol': bad,
+        };
+        expect(
+          RoutineConfig.tryFromJson(map),
+          isNull,
+          reason: 'Expected null for bufferRetinol=$bad',
+        );
+        expect(
+          RoutineConfig.tryFromStorageJsonString(jsonEncode(map)),
+          isNull,
+          reason: 'Expected storage null for bufferRetinol=$bad',
+        );
+      }
     });
 
     test('corrupt or missing storage JSON falls back to defaults', () {
@@ -151,6 +223,118 @@ void main() {
         const RoutineConfig(retinolNightsPerWeek: 0, ahaNightsPerWeek: 3)
             .isAtMaxStrongFrequency,
         isTrue,
+      );
+    });
+  });
+
+  group('ExperienceLevel presets', () {
+    test('every preset satisfies RoutineConfig validation and maps to itself', () {
+      expect(
+        kExperienceLevelPresets.keys.toSet(),
+        equals({
+          ExperienceLevel.beginner,
+          ExperienceLevel.intermediate,
+          ExperienceLevel.advanced,
+        }),
+      );
+      expect(
+        kExperienceLevelPresets[ExperienceLevel.beginner],
+        equals(
+          const RoutineConfig(
+            retinolNightsPerWeek: 1,
+            ahaNightsPerWeek: 1,
+            maskNightsPerWeek: 1,
+          ),
+        ),
+      );
+      expect(
+        kExperienceLevelPresets[ExperienceLevel.intermediate],
+        equals(RoutineConfig.defaults),
+      );
+      expect(
+        kExperienceLevelPresets[ExperienceLevel.advanced],
+        equals(
+          const RoutineConfig(
+            retinolNightsPerWeek: 3,
+            ahaNightsPerWeek: 2,
+            maskNightsPerWeek: 1,
+          ),
+        ),
+      );
+
+      for (final entry in kExperienceLevelPresets.entries) {
+        expect(entry.value.isValid, isTrue);
+        expect(experienceLevelFor(entry.value), equals(entry.key));
+        // bufferRetinol does not turn a preset into Custom.
+        expect(
+          experienceLevelFor(entry.value.copyWith(bufferRetinol: true)),
+          equals(entry.key),
+        );
+      }
+    });
+
+    test('every single-value deviation from each preset returns Custom', () {
+      for (final entry in kExperienceLevelPresets.entries) {
+        final base = entry.value;
+        // Deviate retinol, AHA, and mask by +/-1 where valid and not another preset.
+        final candidates = <RoutineConfig?>[
+          base.withRetinolNights(base.retinolNightsPerWeek - 1),
+          base.withRetinolNights(base.retinolNightsPerWeek + 1),
+          base.withAhaNights(base.ahaNightsPerWeek - 1),
+          base.withAhaNights(base.ahaNightsPerWeek + 1),
+          base.withMaskNights(base.maskNightsPerWeek - 1),
+          base.withMaskNights(base.maskNightsPerWeek + 1),
+        ];
+
+        for (final candidate in candidates.whereType<RoutineConfig>()) {
+          final matchesAnyPreset = kExperienceLevelPresets.values.any(
+            (p) =>
+                p.retinolNightsPerWeek == candidate.retinolNightsPerWeek &&
+                p.ahaNightsPerWeek == candidate.ahaNightsPerWeek &&
+                p.maskNightsPerWeek == candidate.maskNightsPerWeek,
+          );
+          if (!matchesAnyPreset) {
+            expect(
+              experienceLevelFor(candidate),
+              equals(ExperienceLevel.custom),
+              reason:
+                  'Expected Custom for (${candidate.retinolNightsPerWeek}, ${candidate.ahaNightsPerWeek}, ${candidate.maskNightsPerWeek})',
+            );
+          }
+        }
+      }
+    });
+
+    test('withExperienceLevel preserves bufferRetinol and reset restores Intermediate + buffer off',
+        () {
+      const bufferedCustom = RoutineConfig(
+        retinolNightsPerWeek: 0,
+        ahaNightsPerWeek: 2,
+        maskNightsPerWeek: 3,
+        bufferRetinol: true,
+      );
+      expect(experienceLevelFor(bufferedCustom), ExperienceLevel.custom);
+      expect(bufferedCustom.isDefault, isFalse);
+
+      final asBeginner =
+          bufferedCustom.withExperienceLevel(ExperienceLevel.beginner)!;
+      expect(experienceLevelFor(asBeginner), ExperienceLevel.beginner);
+      expect(asBeginner.retinolNightsPerWeek, 1);
+      expect(asBeginner.ahaNightsPerWeek, 1);
+      expect(asBeginner.maskNightsPerWeek, 1);
+      expect(asBeginner.bufferRetinol, isTrue);
+
+      expect(bufferedCustom.withExperienceLevel(ExperienceLevel.custom), isNull);
+
+      // Reset to defaults selects Intermediate and turns buffer off.
+      expect(
+        experienceLevelFor(RoutineConfig.defaults),
+        ExperienceLevel.intermediate,
+      );
+      expect(RoutineConfig.defaults.bufferRetinol, isFalse);
+      expect(
+        RoutineConfig.defaults.copyWith(bufferRetinol: true).isDefault,
+        isFalse,
       );
     });
   });

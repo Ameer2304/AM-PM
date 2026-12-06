@@ -15,6 +15,7 @@ import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/routine/presentation/widgets/irritation_mode_sheet.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
@@ -130,6 +131,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
       date: _today,
       mode: irritationMode,
       dayOverride: updatedOverride,
+      config: ref.read(routineConfigProvider),
     );
     final logOk =
         await ref.read(dailyLogProvider.notifier).recomputeDoneForDate(
@@ -405,6 +407,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                         products: products,
                         date: _today,
                         override: DaySlotOverrides(night: type.override),
+                        config: ref.read(routineConfigProvider),
                       );
                       final previewText = preview.pm.isEmpty
                           ? 'No night steps'
@@ -458,6 +461,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
     });
 
     final products = ref.watch(skinCareProductProvider);
+    final config = ref.watch(routineConfigProvider);
     final plan = ref.watch(routinePlanProvider);
     final logs = ref.watch(dailyLogProvider);
     final reminderSettings = ref.watch(reminderSettingsProvider);
@@ -481,6 +485,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
       date: _today,
       mode: irritationMode,
       dayOverride: todayOverride,
+      config: config,
     );
     final record = logs[todayKey] ?? const DailyLogRecord();
 
@@ -1236,7 +1241,7 @@ class _ChecklistStepRow extends StatelessWidget {
                       textColor: nameColor,
                     ),
                     TextWidget(
-                      step.type.label,
+                      step.detailLabel,
                       fontSize: kfsVeryTiny,
                       fontWeight: w400,
                       textColor: typeColor,

@@ -18,8 +18,8 @@ import 'package:am_pm/features/reminders/domain/routine_notification_actions.dar
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/domain/irritation_mode.dart';
-import 'package:am_pm/features/routine/domain/routine_engine.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/domain/routine_planner.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
@@ -40,6 +40,7 @@ final homeWidgetServiceProvider = Provider<HomeWidgetService>(
 /// pushes an updated daily JSON snapshot to Android SharedPreferences.
 final widgetSyncProvider = Provider<void>((ref) {
   final products = ref.watch(skinCareProductProvider);
+  final config = ref.watch(routineConfigProvider);
   final plan = ref.watch(routinePlanProvider);
   final logs = ref.watch(dailyLogProvider);
   final settings = ref.watch(reminderSettingsProvider);
@@ -56,6 +57,7 @@ final widgetSyncProvider = Provider<void>((ref) {
     date: now,
     mode: irritationMode,
     dayOverride: todayOverride,
+    config: config,
   );
   final excusedDates = settings.pausedDates.union(
     DayOverrideCodec.fullySkippedDates(overrides),
@@ -299,7 +301,7 @@ Future<String> _runBackgroundAction({
         ? RoutineConfig.fromStorageJsonString(rawConfig)
         : RoutineConfig.defaults;
 
-    final plan = RoutineEngine.generate(
+    final plan = RoutinePlanner.generate(
       products,
       today: now,
       config: routineConfig,
@@ -321,6 +323,7 @@ Future<String> _runBackgroundAction({
       date: now,
       mode: irritationMode,
       dayOverride: todayOverride,
+      config: routineConfig,
     );
 
     // Re-read the latest daily logs directly from Hive before any write.

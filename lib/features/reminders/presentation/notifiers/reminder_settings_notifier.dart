@@ -8,6 +8,7 @@ import 'package:am_pm/features/reminders/domain/routine_notification_actions.dar
 import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 import 'package:am_pm/features/widget/domain/widget_summary.dart';
@@ -34,6 +35,7 @@ final reminderSettingsProvider =
 final reminderSchedulerProvider = Provider<void>((ref) {
   final settings = ref.watch(reminderSettingsProvider);
   final products = ref.watch(skinCareProductProvider);
+  final config = ref.watch(routineConfigProvider);
   final plan = ref.watch(routinePlanProvider);
   final overrides = ref.watch(dayOverridesProvider);
   final irritationMode = ref.watch(irritationModeProvider);
@@ -51,6 +53,7 @@ final reminderSchedulerProvider = Provider<void>((ref) {
     date: now,
     mode: irritationMode,
     dayOverride: todayOverride,
+    config: config,
   );
   service.reschedule(
     settings: settings,

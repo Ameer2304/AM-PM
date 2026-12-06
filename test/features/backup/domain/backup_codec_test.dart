@@ -117,6 +117,7 @@ BackupData _sampleBackup() {
       retinolNightsPerWeek: 3,
       ahaNightsPerWeek: 2,
       maskNightsPerWeek: 0,
+      bufferRetinol: true,
     ),
     dayOverrides: const {
       '2026-11-28': DaySlotOverrides(
@@ -262,6 +263,23 @@ void main() {
         expect(decoded.routineConfig, equals(RoutineConfig.defaults));
         expect(decoded.dayOverrides, isEmpty);
         expect(decoded.irritationMode, isNull);
+      },
+    );
+
+    test(
+      'old-format schemaVersion 1 backup with routineConfig missing bufferRetinol imports as false',
+      () {
+        final legacyJson = _sampleJsonMap();
+        final data = legacyJson['data'] as Map<String, dynamic>;
+        (data['routineConfig'] as Map<String, dynamic>).remove('bufferRetinol');
+
+        final result = BackupCodec.decode(jsonEncode(legacyJson));
+        expect(result, isA<BackupDecodeSuccess>());
+        final decoded = (result as BackupDecodeSuccess).data;
+        expect(decoded.routineConfig.retinolNightsPerWeek, 3);
+        expect(decoded.routineConfig.ahaNightsPerWeek, 2);
+        expect(decoded.routineConfig.maskNightsPerWeek, 0);
+        expect(decoded.routineConfig.bufferRetinol, isFalse);
       },
     );
   });
@@ -500,6 +518,24 @@ void main() {
         {'retinolNights': 3, 'ahaNights': 2, 'maskNights': 3},
         {'retinolNights': 0, 'ahaNights': 0, 'maskNights': 8},
         {'retinolNights': 2, 'ahaNights': 1, 'maskNights': -1},
+        {
+          'retinolNights': 2,
+          'ahaNights': 1,
+          'maskNights': 1,
+          'bufferRetinol': 'true',
+        },
+        {
+          'retinolNights': 2,
+          'ahaNights': 1,
+          'maskNights': 1,
+          'bufferRetinol': 1,
+        },
+        {
+          'retinolNights': 2,
+          'ahaNights': 1,
+          'maskNights': 1,
+          'bufferRetinol': null,
+        },
       ];
 
       for (final bad in badConfigs) {

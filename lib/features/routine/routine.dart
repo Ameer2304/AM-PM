@@ -2,6 +2,7 @@ export 'domain/day_override.dart';
 export 'domain/irritation_mode.dart';
 export 'domain/routine_engine.dart';
 export 'domain/routine_models.dart';
+export 'domain/routine_planner.dart';
 export 'presentation/notifiers/day_overrides_notifier.dart';
 export 'presentation/notifiers/irritation_mode_notifier.dart';
 export 'presentation/notifiers/routine_config_notifier.dart';

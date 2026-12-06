@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
-import 'package:am_pm/features/routine/domain/routine_engine.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/domain/routine_planner.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/widget/domain/widget_summary.dart';
 
@@ -303,6 +303,7 @@ class DayOverrideResolver {
     required List<SkinCareProduct> products,
     required DateTime date,
     required Map<String, DaySlotOverrides> allOverrides,
+    RoutineConfig config = const RoutineConfig(),
   }) {
     final override = allOverrides[StreakCalculator.dateKey(date)];
     return apply(
@@ -310,17 +311,19 @@ class DayOverrideResolver {
       products: products,
       date: date,
       override: override,
+      config: config,
     );
   }
 
   /// Applies [override] to [planned] for [date] using [products] and
-  /// [RoutineEngine.buildPmSteps], keeping layering order and every rule
+  /// [RoutinePlanner.buildPmSteps], keeping layering order and every rule
   /// intact (expired products excluded; retinol and AHA never share a night).
   static DayRoutine apply({
     required DayRoutine planned,
     required List<SkinCareProduct> products,
     required DateTime date,
     required DaySlotOverrides? override,
+    RoutineConfig config = const RoutineConfig(),
   }) {
     if (override == null || override.isEmpty) return planned;
 
@@ -330,6 +333,7 @@ class DayOverrideResolver {
       products: products,
       date: date,
       nightOverride: override.night,
+      config: config,
     );
 
     return DayRoutine(
@@ -365,6 +369,7 @@ class DayOverrideResolver {
     required List<SkinCareProduct> products,
     required DateTime date,
     required SlotOverride? nightOverride,
+    required RoutineConfig config,
   }) {
     if (nightOverride == null) {
       return (steps: planned.pm, pmLabel: planned.pmLabel);
@@ -375,18 +380,21 @@ class DayOverrideResolver {
         return (steps: const [], pmLabel: 'Skipped');
 
       case SlotOverride.skipActive:
-        final gentleSteps = List<RoutineStep>.unmodifiable(
-          planned.pm.where((s) => !isRemovableActiveOrMask(s)),
+        final gentleSteps = unbufferPmSteps(
+          List<RoutineStep>.unmodifiable(
+            planned.pm.where((s) => !isRemovableActiveOrMask(s)),
+          ),
         );
         return (steps: gentleSteps, pmLabel: 'Rest night');
 
       case SlotOverride.swapRest:
         final pools = _classifyPmPools(products: products, date: date);
         return (
-          steps: RoutineEngine.buildPmSteps(
+          steps: RoutinePlanner.buildPmSteps(
             pmBaseProducts: pools.pmBase,
             masks: const [],
             strongActiveProduct: null,
+            config: config,
           ),
           pmLabel: NightSwapType.rest.pmLabel,
         );
@@ -396,10 +404,11 @@ class DayOverrideResolver {
         if (pools.retinol.isEmpty) {
           // Shelf changed or product expired: fall back safely to Rest night.
           return (
-            steps: RoutineEngine.buildPmSteps(
+            steps: RoutinePlanner.buildPmSteps(
               pmBaseProducts: pools.pmBase,
               masks: const [],
               strongActiveProduct: null,
+              config: config,
             ),
             pmLabel: NightSwapType.rest.pmLabel,
           );
@@ -409,10 +418,11 @@ class DayOverrideResolver {
           plannedPm: planned.pm,
         );
         return (
-          steps: RoutineEngine.buildPmSteps(
+          steps: RoutinePlanner.buildPmSteps(
             pmBaseProducts: pools.pmBase,
             masks: const [],
             strongActiveProduct: chosen,
+            config: config,
           ),
           pmLabel: NightSwapType.retinol.pmLabel,
         );
@@ -421,10 +431,11 @@ class DayOverrideResolver {
         final pools = _classifyPmPools(products: products, date: date);
         if (pools.aha.isEmpty) {
           return (
-            steps: RoutineEngine.buildPmSteps(
+            steps: RoutinePlanner.buildPmSteps(
               pmBaseProducts: pools.pmBase,
               masks: const [],
               strongActiveProduct: null,
+              config: config,
             ),
             pmLabel: NightSwapType.rest.pmLabel,
           );
@@ -434,10 +445,11 @@ class DayOverrideResolver {
           plannedPm: planned.pm,
         );
         return (
-          steps: RoutineEngine.buildPmSteps(
+          steps: RoutinePlanner.buildPmSteps(
             pmBaseProducts: pools.pmBase,
             masks: const [],
             strongActiveProduct: chosen,
+            config: config,
           ),
           pmLabel: NightSwapType.aha.pmLabel,
         );
@@ -446,19 +458,21 @@ class DayOverrideResolver {
         final pools = _classifyPmPools(products: products, date: date);
         if (pools.masks.isEmpty) {
           return (
-            steps: RoutineEngine.buildPmSteps(
+            steps: RoutinePlanner.buildPmSteps(
               pmBaseProducts: pools.pmBase,
               masks: const [],
               strongActiveProduct: null,
+              config: config,
             ),
             pmLabel: NightSwapType.rest.pmLabel,
           );
         }
         return (
-          steps: RoutineEngine.buildPmSteps(
+          steps: RoutinePlanner.buildPmSteps(
             pmBaseProducts: pools.pmBase,
             masks: pools.masks,
             strongActiveProduct: null,
+            config: config,
           ),
           pmLabel: NightSwapType.mask.pmLabel,
         );

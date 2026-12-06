@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/domain/routine_planner.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/widget/domain/widget_summary.dart';
 
@@ -374,8 +375,10 @@ class IrritationModeResolver {
               step.type == ProductType.sunscreen || !isStrongActiveStep(step),
         ),
       );
-      final filteredPm = List<RoutineStep>.unmodifiable(
-        planned.pm.where((step) => !isStrongActiveStep(step)),
+      final filteredPm = unbufferPmSteps(
+        List<RoutineStep>.unmodifiable(
+          planned.pm.where((step) => !isStrongActiveStep(step)),
+        ),
       );
       return DayRoutine(
         am: filteredAm,
@@ -396,8 +399,10 @@ class IrritationModeResolver {
     }
     if (match == null || !match.isCapped) return planned;
 
-    final filteredPm = List<RoutineStep>.unmodifiable(
-      planned.pm.where((step) => !isStrongActiveStep(step)),
+    final filteredPm = unbufferPmSteps(
+      List<RoutineStep>.unmodifiable(
+        planned.pm.where((step) => !isStrongActiveStep(step)),
+      ),
     );
     return DayRoutine(
       am: planned.am,
@@ -415,6 +420,7 @@ class IrritationModeResolver {
     required DateTime date,
     required IrritationMode? mode,
     required DaySlotOverrides? dayOverride,
+    RoutineConfig config = const RoutineConfig(),
   }) {
     final planned = plan.forDate(date);
     final modeFiltered = applyToDay(
@@ -433,6 +439,7 @@ class IrritationModeResolver {
       products: products,
       date: date,
       override: effectiveOverride,
+      config: config,
     );
   }
 }

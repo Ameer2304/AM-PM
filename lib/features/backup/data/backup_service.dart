@@ -298,6 +298,7 @@ class BackupService {
     _reloadProviders();
 
     final restoredProducts = _ref.read(skinCareProductProvider);
+    final restoredConfig = _ref.read(routineConfigProvider);
     final restoredPlan = _ref.read(routinePlanProvider);
     final restoredSettings = _ref.read(reminderSettingsProvider);
     final restoredOverrides = _ref.read(dayOverridesProvider);
@@ -310,6 +311,7 @@ class BackupService {
       date: currentNow,
       mode: restoredIrritationMode,
       dayOverride: todayOverride,
+      config: restoredConfig,
     );
 
     await _ref

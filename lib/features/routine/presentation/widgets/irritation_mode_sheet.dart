@@ -6,6 +6,7 @@ import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifi
 import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 
@@ -49,6 +50,7 @@ Future<bool> startIrritationModeWithUiEffects({
     date: day,
     mode: mode,
     dayOverride: todayOverride,
+    config: ref.read(routineConfigProvider),
   );
   final logOk = await ref.read(dailyLogProvider.notifier).recomputeDoneForDate(
         date: day,
@@ -85,6 +87,7 @@ Future<bool> endIrritationModeWithUiEffects({
     date: day,
     mode: mode,
     dayOverride: todayOverride,
+    config: ref.read(routineConfigProvider),
   );
   final logOk = await ref.read(dailyLogProvider.notifier).recomputeDoneForDate(
         date: day,

@@ -130,6 +130,7 @@ Map<String, dynamic> _initialStoreMap() {
         retinolNightsPerWeek: 1,
         ahaNightsPerWeek: 1,
         maskNightsPerWeek: 1,
+        bufferRetinol: true,
       ).toJson(),
     ),
     reminderSettingsStorageKey: jsonEncode(
@@ -191,6 +192,7 @@ BackupData _incomingBackup({IrritationMode? irritationMode}) {
       retinolNightsPerWeek: 3,
       ahaNightsPerWeek: 2,
       maskNightsPerWeek: 0,
+      bufferRetinol: true,
     ),
     dayOverrides: const {
       '2026-12-02': DaySlotOverrides(
@@ -253,6 +255,7 @@ void main() {
             retinolNightsPerWeek: 1,
             ahaNightsPerWeek: 1,
             maskNightsPerWeek: 1,
+            bufferRetinol: true,
           ),
         );
         expect(
@@ -347,6 +350,7 @@ void main() {
           retinolNightsPerWeek: 3,
           ahaNightsPerWeek: 2,
           maskNightsPerWeek: 0,
+          bufferRetinol: true,
         ),
       );
       expect(

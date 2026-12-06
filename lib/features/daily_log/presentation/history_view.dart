@@ -12,6 +12,7 @@ import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 
@@ -325,6 +326,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       date: today,
       mode: irritationMode,
       dayOverride: overrides[StreakCalculator.dateKey(today)],
+      config: ref.watch(routineConfigProvider),
     );
 
     final monthTitle = DateFormat('MMMM yyyy').format(_displayedMonth);

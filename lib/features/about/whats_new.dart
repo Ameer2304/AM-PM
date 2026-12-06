@@ -1,6 +1,11 @@
 /// Short What's New bullets per semantic version (`x.y.z`), shown on the About screen.
 /// Checked by `tool/release.ps1` and `test/features/about/about_test.dart`.
 const Map<String, List<String>> kWhatsNewByVersion = {
+  '1.11.0': [
+    'Experience level presets (Beginner, Intermediate, Advanced) in Settings > Routine to quickly set weekly Retinol, AHA, and Mask nights.',
+    'Optional Retinol buffering switch in Settings > Routine to place Moisturizer before Retinol on retinol nights across Routine, Today, preview, widget, reminders, and shared plans.',
+    'Offline JSON backups now save and restore the retinol buffering setting while staying compatible with older backups.',
+  ],
   '1.10.0': [
     'Preview any date up to 60 days ahead from the Routine tab without changing your live schedule.',
     'Collapsible Actives overview on Shelf showing ingredient counts, duplicates, and weekly exposure.',

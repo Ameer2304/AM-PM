@@ -17,8 +17,8 @@ import 'package:am_pm/features/reminders/domain/routine_notification_actions.dar
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/domain/irritation_mode.dart';
-import 'package:am_pm/features/routine/domain/routine_engine.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/domain/routine_planner.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
@@ -161,7 +161,7 @@ Future<void> _handleActionHeadless(NotificationActionRequest request) async {
     final session = SessionManager();
     final products = _readProducts(session);
     final routineConfig = _readRoutineConfig(session);
-    plan = RoutineEngine.generate(
+    plan = RoutinePlanner.generate(
       products,
       today: now,
       config: routineConfig,
@@ -178,6 +178,7 @@ Future<void> _handleActionHeadless(NotificationActionRequest request) async {
       date: now,
       mode: irritationMode,
       dayOverride: todayOverride,
+      config: routineConfig,
     );
     logs = _readLogs(session);
     reminderSettings = _readReminderSettings(session);

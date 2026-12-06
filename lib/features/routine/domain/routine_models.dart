@@ -2,6 +2,52 @@ import 'dart:convert';
 
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 
+/// Experience level presets derived from [RoutineConfig]'s three weekly counts.
+enum ExperienceLevel {
+  beginner('Beginner'),
+  intermediate('Intermediate'),
+  advanced('Advanced'),
+  custom('Custom');
+
+  final String label;
+
+  const ExperienceLevel(this.label);
+}
+
+/// App-convention starting frequency presets shared by UI, tests, and docs.
+/// Every preset satisfies [RoutineConfig.isValid].
+const Map<ExperienceLevel, RoutineConfig> kExperienceLevelPresets = {
+  ExperienceLevel.beginner: RoutineConfig(
+    retinolNightsPerWeek: 1,
+    ahaNightsPerWeek: 1,
+    maskNightsPerWeek: 1,
+  ),
+  ExperienceLevel.intermediate: RoutineConfig(
+    retinolNightsPerWeek: 2,
+    ahaNightsPerWeek: 1,
+    maskNightsPerWeek: 1,
+  ),
+  ExperienceLevel.advanced: RoutineConfig(
+    retinolNightsPerWeek: 3,
+    ahaNightsPerWeek: 2,
+    maskNightsPerWeek: 1,
+  ),
+};
+
+/// Derives the [ExperienceLevel] matching [config]'s three weekly counts
+/// (ignoring [RoutineConfig.bufferRetinol]), or [ExperienceLevel.custom].
+ExperienceLevel experienceLevelFor(RoutineConfig config) {
+  for (final entry in kExperienceLevelPresets.entries) {
+    final preset = entry.value;
+    if (config.retinolNightsPerWeek == preset.retinolNightsPerWeek &&
+        config.ahaNightsPerWeek == preset.ahaNightsPerWeek &&
+        config.maskNightsPerWeek == preset.maskNightsPerWeek) {
+      return entry.key;
+    }
+  }
+  return ExperienceLevel.custom;
+}
+
 /// Weekly frequency settings used by [RoutineEngine.generate].
 class RoutineConfig {
   static const int minNights = 0;
@@ -14,11 +60,13 @@ class RoutineConfig {
   final int retinolNightsPerWeek;
   final int ahaNightsPerWeek;
   final int maskNightsPerWeek;
+  final bool bufferRetinol;
 
   const RoutineConfig({
     this.retinolNightsPerWeek = 2,
     this.ahaNightsPerWeek = 1,
     this.maskNightsPerWeek = 1,
+    this.bufferRetinol = false,
   });
 
   /// Maximum mask nights that can be scheduled alongside [retinolNights] and
@@ -47,11 +95,24 @@ class RoutineConfig {
     int? retinolNightsPerWeek,
     int? ahaNightsPerWeek,
     int? maskNightsPerWeek,
+    bool? bufferRetinol,
   }) {
     return RoutineConfig(
       retinolNightsPerWeek: retinolNightsPerWeek ?? this.retinolNightsPerWeek,
       ahaNightsPerWeek: ahaNightsPerWeek ?? this.ahaNightsPerWeek,
       maskNightsPerWeek: maskNightsPerWeek ?? this.maskNightsPerWeek,
+      bufferRetinol: bufferRetinol ?? this.bufferRetinol,
+    );
+  }
+
+  /// Applies a preset's weekly counts while keeping [bufferRetinol] unchanged.
+  RoutineConfig? withExperienceLevel(ExperienceLevel level) {
+    final preset = kExperienceLevelPresets[level];
+    if (preset == null) return null;
+    return copyWith(
+      retinolNightsPerWeek: preset.retinolNightsPerWeek,
+      ahaNightsPerWeek: preset.ahaNightsPerWeek,
+      maskNightsPerWeek: preset.maskNightsPerWeek,
     );
   }
 
@@ -84,24 +145,34 @@ class RoutineConfig {
     return copyWith(maskNightsPerWeek: value);
   }
 
+  RoutineConfig withBufferRetinol(bool value) =>
+      copyWith(bufferRetinol: value);
+
   Map<String, dynamic> toJson() => {
         'retinolNights': retinolNightsPerWeek,
         'ahaNights': ahaNightsPerWeek,
         'maskNights': maskNightsPerWeek,
+        'bufferRetinol': bufferRetinol,
       };
 
   /// Strictly parses and validates a JSON object, returning `null` if any
-  /// field is missing, non-int, or outside the engine limits.
+  /// field is missing, wrongly typed, or outside the engine limits.
+  /// `bufferRetinol` is optional (missing means `false`); if present it must
+  /// be a boolean.
   static RoutineConfig? tryFromJson(dynamic raw) {
     if (raw is! Map) return null;
     final retinol = raw['retinolNights'];
     final aha = raw['ahaNights'];
     final mask = raw['maskNights'];
     if (retinol is! int || aha is! int || mask is! int) return null;
+    final hasBuffer = raw.containsKey('bufferRetinol');
+    final rawBuffer = raw['bufferRetinol'];
+    if (hasBuffer && rawBuffer is! bool) return null;
     final config = RoutineConfig(
       retinolNightsPerWeek: retinol,
       ahaNightsPerWeek: aha,
       maskNightsPerWeek: mask,
+      bufferRetinol: (rawBuffer as bool?) ?? false,
     );
     return config.isValid ? config : null;
   }
@@ -118,6 +189,9 @@ class RoutineConfig {
       final aha = decoded['ahaNights'];
       final mask = decoded['maskNights'];
       if (retinol is! int || aha is! int || mask is! int) return null;
+      final hasBuffer = decoded.containsKey('bufferRetinol');
+      final rawBuffer = decoded['bufferRetinol'];
+      if (hasBuffer && rawBuffer is! bool) return null;
       if (retinol < minNights ||
           retinol > daysPerWeek ||
           aha < minNights ||
@@ -133,6 +207,7 @@ class RoutineConfig {
         retinolNightsPerWeek: clampedRetinol,
         ahaNightsPerWeek: clampedAha,
         maskNightsPerWeek: mask.clamp(minNights, maxMask),
+        bufferRetinol: (rawBuffer as bool?) ?? false,
       );
     } catch (_) {
       return null;
@@ -150,7 +225,8 @@ class RoutineConfig {
     return other is RoutineConfig &&
         other.retinolNightsPerWeek == retinolNightsPerWeek &&
         other.ahaNightsPerWeek == ahaNightsPerWeek &&
-        other.maskNightsPerWeek == maskNightsPerWeek;
+        other.maskNightsPerWeek == maskNightsPerWeek &&
+        other.bufferRetinol == bufferRetinol;
   }
 
   @override
@@ -158,6 +234,7 @@ class RoutineConfig {
         retinolNightsPerWeek,
         ahaNightsPerWeek,
         maskNightsPerWeek,
+        bufferRetinol,
       );
 }
 
@@ -202,11 +279,17 @@ class RoutineWarning {
 class RoutineStep {
   final SkinCareProduct product;
   final ProductType type;
+  final String? note;
 
   const RoutineStep({
     required this.product,
     required this.type,
+    this.note,
   });
+
+  /// Human-readable step detail (e.g. `'Moisturizer'` or `'Moisturizer (buffer)'`).
+  String get detailLabel =>
+      (note == null || note!.isEmpty) ? type.label : '${type.label} ($note)';
 
   @override
   bool operator ==(Object other) {
@@ -214,14 +297,17 @@ class RoutineStep {
     return other is RoutineStep &&
         other.product.id == product.id &&
         other.product.name == product.name &&
-        other.type == type;
+        other.type == type &&
+        other.note == note;
   }
 
   @override
-  int get hashCode => Object.hash(product.id, product.name, type);
+  int get hashCode => Object.hash(product.id, product.name, type, note);
 
   @override
-  String toString() => 'RoutineStep(${product.name}, ${type.name})';
+  String toString() => note == null
+      ? 'RoutineStep(${product.name}, ${type.name})'
+      : 'RoutineStep(${product.name}, ${type.name}, $note)';
 }
 
 /// Scheduled morning steps, night steps, and night label for one weekday.

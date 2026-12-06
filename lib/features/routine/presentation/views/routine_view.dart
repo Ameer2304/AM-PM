@@ -657,7 +657,7 @@ class _RoutineSectionCard extends StatelessWidget {
                 for (var i = 0; i < steps.length; i++) ...[
                   if (i > 0) 8.h.verticalSpace,
                   TextWidget(
-                    '${i + 1}. ${steps[i].product.name}, ${steps[i].type.label}',
+                    '${i + 1}. ${steps[i].product.name}, ${steps[i].detailLabel}',
                     fontSize: kfsTiny,
                     fontWeight: w500,
                     textColor: isDark ? Colors.white : Palette.text2,

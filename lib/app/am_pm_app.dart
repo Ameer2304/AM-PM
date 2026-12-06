@@ -122,10 +122,11 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
     Set<String> fullySkippedDates,
   }) _resolveTodayState(DateTime now) {
     final products = ref.read(skinCareProductProvider);
-    final plan = RoutineEngine.generate(
+    final config = ref.read(routineConfigProvider);
+    final plan = RoutinePlanner.generate(
       products,
       today: now,
-      config: ref.read(routineConfigProvider),
+      config: config,
     );
     final overrides = ref.read(dayOverridesProvider);
     final todayOverride = overrides[StreakCalculator.dateKey(now)];
@@ -136,6 +137,7 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
       date: now,
       mode: irritationMode,
       dayOverride: todayOverride,
+      config: config,
     );
     return (
       plan: plan,

@@ -55,6 +55,9 @@ class RoutineConfigNotifier extends StateNotifier<RoutineConfig> {
     }
   }
 
+  Future<bool> applyExperienceLevel(ExperienceLevel level) =>
+      _saveNext(state.withExperienceLevel(level));
+
   Future<bool> setRetinolNights(int value) =>
       _saveNext(state.withRetinolNights(value));
 
@@ -63,6 +66,9 @@ class RoutineConfigNotifier extends StateNotifier<RoutineConfig> {
 
   Future<bool> setMaskNights(int value) =>
       _saveNext(state.withMaskNights(value));
+
+  Future<bool> setBufferRetinol(bool value) =>
+      _saveNext(state.withBufferRetinol(value));
 
   Future<bool> resetToDefaults() => _saveNext(RoutineConfig.defaults);
 }

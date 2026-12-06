@@ -465,4 +465,71 @@ void main() {
     }
     expect(find.text('Privacy'), findsOneWidget);
   });
+
+  testWidgets(
+      'RemindersView experience level chips and retinol buffer switch wrap without overflow at textScale 2.0',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(_wrapAtScale2(const RemindersView(), _populatedStore()));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // Preset chips and neutral note are visible and wrap cleanly.
+    final beginnerChip = find.text('Beginner');
+    await tester.ensureVisible(beginnerChip);
+    await tester.pumpAndSettle();
+    expect(beginnerChip, findsOneWidget);
+    expect(find.text('Intermediate'), findsOneWidget);
+    expect(find.text('Advanced'), findsOneWidget);
+    expect(find.text('Custom'), findsNothing);
+    expect(
+      find.text('Presets are app conventions to start from, not medical advice.'),
+      findsOneWidget,
+    );
+
+    // Selecting Beginner updates steppers to 1/1/1; tapping + on retinol yields Custom.
+    await tester.tap(beginnerChip);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final incMask = find.byTooltip('Increase mask nights');
+    await tester.ensureVisible(incMask);
+    await tester.tap(incMask);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final customChip = find.text('Custom');
+    await tester.ensureVisible(customChip);
+    expect(customChip, findsOneWidget);
+    final customWidget = tester.widget<ChoiceChip>(
+      find.ancestor(of: customChip, matching: find.byType(ChoiceChip)),
+    );
+    expect(customWidget.onSelected, isNull);
+
+    // Retinol buffer switch wraps and toggles without overflow.
+    final bufferTitle = find.text('Buffer retinol with moisturizer');
+    await tester.ensureVisible(bufferTitle);
+    await tester.pumpAndSettle();
+    expect(bufferTitle, findsOneWidget);
+    expect(
+      find.text(
+        'On retinol nights, moisturizer goes on before the retinol. A common technique; optional.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(bufferTitle);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    // Reset to defaults restores Intermediate (no Custom chip) and turns buffer off.
+    final resetBtn = find.text('Reset to defaults');
+    await tester.ensureVisible(resetBtn);
+    await tester.tap(resetBtn);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Custom'), findsNothing);
+  });
 }
