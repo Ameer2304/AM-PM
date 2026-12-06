@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
+import 'package:am_pm/features/daily_log/domain/step_timer.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/daily_log/presentation/history_view.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
@@ -21,12 +22,14 @@ import 'package:am_pm/features/routine/presentation/providers/routine_plan_provi
 import 'package:am_pm/features/routine/presentation/widgets/irritation_mode_sheet.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
+import 'package:am_pm/features/widget/data/home_widget_service.dart';
 import 'package:am_pm/features/widget/domain/widget_summary.dart';
 
 class DailyLogView extends ConsumerStatefulWidget {
   final DateTime Function()? now;
+  final Future<void> Function()? onTimerFinished;
 
-  const DailyLogView({super.key, this.now});
+  const DailyLogView({super.key, this.now, this.onTimerFinished});
 
   @override
   ConsumerState<DailyLogView> createState() => _DailyLogViewState();
@@ -38,6 +41,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
     with WidgetsBindingObserver {
   late DateTime _today;
   Timer? _midnightTimer;
+  late final StepTimerController _stepTimer;
   bool _showHint = false;
   final Set<WidgetSlot> _dismissedSkipReasonSlots = {};
 
@@ -51,6 +55,16 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _today = _calendarDate(_now());
+    _stepTimer = StepTimerController(
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+      onFinish: () {
+        final callback =
+            widget.onTimerFinished ?? HomeWidgetService.instance.vibrateOnce;
+        return callback();
+      },
+    );
     final dismissed =
         ref.read(sessionManagerProvider).getBool(_todayHintDismissedKey) ??
             false;
@@ -69,6 +83,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
 
   @override
   void dispose() {
+    _stepTimer.dispose();
     _midnightTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -592,6 +607,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
         : todayOverride?.isNightSkipped == true;
 
     Widget buildMorningCard() => _ChecklistSectionCard(
+          slot: WidgetSlot.morning,
           title: 'Morning',
           icon: Icons.wb_sunny_outlined,
           steps: dayRoutine.am,
@@ -601,6 +617,11 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
           showSkipReasonChips: todayOverride?.isMorningSkipped == true &&
               !_dismissedSkipReasonSlots.contains(WidgetSlot.morning),
           showProductNotes: !minimalMode,
+          activeTimerKey: _stepTimer.activeKey,
+          timerRemainingSeconds: _stepTimer.remainingSeconds,
+          onStartTimer: (key, minutes) =>
+              _stepTimer.start(key, minutes: minutes),
+          onCancelTimer: _stepTimer.cancel,
           isDark: isDark,
           onSelectSkipReason: (reason) => _setSkipReason(
             slot: WidgetSlot.morning,
@@ -647,6 +668,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
         );
 
     Widget buildNightCard() => _ChecklistSectionCard(
+          slot: WidgetSlot.night,
           title: 'Night',
           icon: Icons.nightlight_outlined,
           badgeLabel: todayOverride?.isNightSkipped == true
@@ -660,6 +682,11 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
           showSkipReasonChips: todayOverride?.isNightSkipped == true &&
               !_dismissedSkipReasonSlots.contains(WidgetSlot.night),
           showProductNotes: !minimalMode,
+          activeTimerKey: _stepTimer.activeKey,
+          timerRemainingSeconds: _stepTimer.remainingSeconds,
+          onStartTimer: (key, minutes) =>
+              _stepTimer.start(key, minutes: minutes),
+          onCancelTimer: _stepTimer.cancel,
           isDark: isDark,
           onSelectSkipReason: (reason) => _setSkipReason(
             slot: WidgetSlot.night,
@@ -1158,6 +1185,7 @@ class _OverrideBanner extends StatelessWidget {
 }
 
 class _ChecklistSectionCard extends StatelessWidget {
+  final WidgetSlot slot;
   final String title;
   final IconData icon;
   final String? badgeLabel;
@@ -1168,6 +1196,10 @@ class _ChecklistSectionCard extends StatelessWidget {
   final String? skipReason;
   final bool showSkipReasonChips;
   final bool showProductNotes;
+  final String? activeTimerKey;
+  final int timerRemainingSeconds;
+  final void Function(String key, int minutes) onStartTimer;
+  final VoidCallback onCancelTimer;
   final bool isDark;
   final ValueChanged<String?>? onSelectSkipReason;
   final VoidCallback? onDismissSkipReason;
@@ -1176,10 +1208,15 @@ class _ChecklistSectionCard extends StatelessWidget {
   final ValueChanged<int> onToggle;
 
   const _ChecklistSectionCard({
+    required this.slot,
     required this.title,
     required this.icon,
     required this.steps,
     required this.checkedIds,
+    required this.activeTimerKey,
+    required this.timerRemainingSeconds,
+    required this.onStartTimer,
+    required this.onCancelTimer,
     required this.isDark,
     required this.onToggle,
     this.badgeLabel,
@@ -1320,12 +1357,31 @@ class _ChecklistSectionCard extends StatelessWidget {
                 children: [
                   for (var i = 0; i < steps.length; i++) ...[
                     if (i > 0) 4.h.verticalSpace,
-                    _ChecklistStepRow(
-                      step: steps[i],
-                      isChecked: checkedIds.contains(steps[i].product.id),
-                      showNote: showProductNotes,
-                      isDark: isDark,
-                      onToggle: () => onToggle(steps[i].product.id),
+                    Builder(
+                      builder: (_) {
+                        final step = steps[i];
+                        final timerKey =
+                            '${slot.name}:${step.product.id}:$i';
+                        final isTimerRunning = activeTimerKey == timerKey &&
+                            timerRemainingSeconds > 0;
+                        return _ChecklistStepRow(
+                          step: step,
+                          isChecked: checkedIds.contains(step.product.id),
+                          showNote: showProductNotes,
+                          isTimerRunning: isTimerRunning,
+                          timerRemainingSeconds:
+                              isTimerRunning ? timerRemainingSeconds : 0,
+                          onStartTimer: step.product.waitMinutes > 0
+                              ? () => onStartTimer(
+                                    timerKey,
+                                    step.product.waitMinutes,
+                                  )
+                              : null,
+                          onCancelTimer: onCancelTimer,
+                          isDark: isDark,
+                          onToggle: () => onToggle(step.product.id),
+                        );
+                      },
                     ),
                   ],
                 ],
@@ -1425,6 +1481,10 @@ class _ChecklistStepRow extends StatelessWidget {
   final RoutineStep step;
   final bool isChecked;
   final bool showNote;
+  final bool isTimerRunning;
+  final int timerRemainingSeconds;
+  final VoidCallback? onStartTimer;
+  final VoidCallback? onCancelTimer;
   final bool isDark;
   final VoidCallback onToggle;
 
@@ -1434,6 +1494,10 @@ class _ChecklistStepRow extends StatelessWidget {
     required this.isDark,
     required this.onToggle,
     this.showNote = true,
+    this.isTimerRunning = false,
+    this.timerRemainingSeconds = 0,
+    this.onStartTimer,
+    this.onCancelTimer,
   });
 
   @override
@@ -1454,57 +1518,144 @@ class _ChecklistStepRow extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 48),
           child: Padding(
             padding: EdgeInsets.symmetric(vertical: 6.h, horizontal: 2.w),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Checkbox(
-                value: isChecked,
-                onChanged: (_) => onToggle(),
-                activeColor: Palette.primaryColor,
-                checkColor: Colors.white,
-                side: BorderSide(
-                  color: isDark ? Colors.white54 : Palette.text1,
-                  width: 1.5,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Checkbox(
+                  value: isChecked,
+                  onChanged: (_) => onToggle(),
+                  activeColor: Palette.primaryColor,
+                  checkColor: Colors.white,
+                  side: BorderSide(
+                    color: isDark ? Colors.white54 : Palette.text1,
+                    width: 1.5,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              10.w.horizontalSpace,
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TextWidget(
-                      step.product.name,
-                      fontSize: kfsTiny,
-                      fontWeight: w500,
-                      textColor: nameColor,
-                    ),
-                    if (showNote && step.product.note != null) ...[
-                      2.h.verticalSpace,
+                10.w.horizontalSpace,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       TextWidget(
-                        step.product.note!,
-                        fontSize: kfsVeryTiny,
-                        fontWeight: w400,
-                        textColor: typeColor,
+                        step.product.name,
+                        fontSize: kfsTiny,
+                        fontWeight: w500,
+                        textColor: nameColor,
                       ),
+                      if (showNote && step.product.note != null) ...[
+                        2.h.verticalSpace,
+                        TextWidget(
+                          step.product.note!,
+                          fontSize: kfsVeryTiny,
+                          fontWeight: w400,
+                          textColor: typeColor,
+                        ),
+                      ],
+                      if (showNote)
+                        TextWidget(
+                          step.detailLabel,
+                          fontSize: kfsVeryTiny,
+                          fontWeight: w400,
+                          textColor: typeColor,
+                        ),
+                      if (step.product.waitMinutes > 0) ...[
+                        6.h.verticalSpace,
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8.w,
+                          runSpacing: 4.h,
+                          children: isTimerRunning
+                              ? [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.timer_outlined,
+                                        size: 16,
+                                        color: Palette.primaryColor,
+                                      ),
+                                      4.w.horizontalSpace,
+                                      TextWidget(
+                                        StepTimerController.formatDuration(
+                                          timerRemainingSeconds,
+                                        ),
+                                        fontSize: kfsVeryTiny,
+                                        fontWeight: w600,
+                                        textColor: Palette.primaryColor,
+                                      ),
+                                    ],
+                                  ),
+                                  OutlinedButton(
+                                    onPressed: onCancelTimer,
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: isDark
+                                          ? Colors.white70
+                                          : Palette.text2,
+                                      side: BorderSide(
+                                        color: isDark
+                                            ? Palette.darkGrey
+                                            : Palette.borderColor,
+                                      ),
+                                      minimumSize: const Size(48, 36),
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 10.w,
+                                        vertical: 4.h,
+                                      ),
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                    ),
+                                    child: const Text('Cancel'),
+                                  ),
+                                ]
+                              : [
+                                  OutlinedButton.icon(
+                                    onPressed: onStartTimer,
+                                    icon: const Icon(
+                                      Icons.timer_outlined,
+                                      size: 16,
+                                    ),
+                                    label: const Text('Start timer'),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: Palette.primaryColor,
+                                      side: BorderSide(
+                                        color: Palette.primaryColor
+                                            .withValues(alpha: 0.45),
+                                      ),
+                                      minimumSize: const Size(48, 36),
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 10.w,
+                                        vertical: 4.h,
+                                      ),
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                    ),
+                                  ),
+                                  TextWidget(
+                                    '${step.product.waitMinutes} min',
+                                    fontSize: kfsVeryTiny,
+                                    fontWeight: w400,
+                                    textColor: typeColor,
+                                  ),
+                                ],
+                        ),
+                      ],
                     ],
-                    if (showNote)
-                      TextWidget(
-                        step.detailLabel,
-                        fontSize: kfsVeryTiny,
-                        fontWeight: w400,
-                        textColor: typeColor,
-                      ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
         ),
       ),
     );

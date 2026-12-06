@@ -92,9 +92,38 @@ class SkinCareProduct {
   static const int minRating = 1;
   static const int maxRating = 5;
 
+  /// Inclusive bounds for an optional in-app step wait timer in whole minutes
+  /// (`0` means no wait timer).
+  static const int minWaitMinutes = 0;
+  static const int maxWaitMinutes = 10;
+
   /// Returns `true` when [value] is an integer rating in `1..5`.
   static bool isValidRating(int value) =>
       value >= minRating && value <= maxRating;
+
+  /// Returns `true` when [value] is an integer wait duration in `0..10` min.
+  static bool isValidWaitMinutes(int value) =>
+      value >= minWaitMinutes && value <= maxWaitMinutes;
+
+  /// Validates a constructor wait duration, throwing [ArgumentError] if
+  /// outside `0..10`.
+  static int normalizeWaitMinutes(int raw) {
+    if (!isValidWaitMinutes(raw)) {
+      throw ArgumentError.value(
+        raw,
+        'waitMinutes',
+        'Wait time must be between $minWaitMinutes and $maxWaitMinutes minutes.',
+      );
+    }
+    return raw;
+  }
+
+  /// Lenient local-storage parser: missing, null, non-int, or out-of-range
+  /// values read as `0` (no timer) without crashing.
+  static int parseWaitMinutesLenient(dynamic raw) {
+    if (raw is int && isValidWaitMinutes(raw)) return raw;
+    return 0;
+  }
 
   /// Validates an optional constructor rating, throwing [ArgumentError] if
   /// non-null and outside `1..5`.
@@ -165,6 +194,7 @@ class SkinCareProduct {
   final ExpiryReminder? expiryReminder;
   final String? note;
   final int? rating;
+  final int waitMinutes;
 
   SkinCareProduct({
     int? id,
@@ -177,11 +207,13 @@ class SkinCareProduct {
     ExpiryReminder? expiryReminder,
     String? note,
     int? rating,
+    int waitMinutes = 0,
   })  : id = id ?? generateId(),
         actives = Set<ActiveIngredient>.unmodifiable(actives ?? const {}),
         expiryReminder = expiryDate != null ? expiryReminder : null,
         note = normalizeNote(note),
-        rating = normalizeRating(rating);
+        rating = normalizeRating(rating),
+        waitMinutes = normalizeWaitMinutes(waitMinutes);
 
   /// Returns a copy of this product with the provided fields replaced.
   SkinCareProduct copyWith({
@@ -200,6 +232,7 @@ class SkinCareProduct {
     bool clearNote = false,
     int? rating,
     bool clearRating = false,
+    int? waitMinutes,
   }) {
     final nextExpiryDate =
         clearExpiryDate ? null : (expiryDate ?? this.expiryDate);
@@ -217,6 +250,7 @@ class SkinCareProduct {
       expiryReminder: nextExpiryReminder,
       note: clearNote ? null : (note ?? this.note),
       rating: clearRating ? null : (rating ?? this.rating),
+      waitMinutes: waitMinutes ?? this.waitMinutes,
     );
   }
 
@@ -234,6 +268,7 @@ class SkinCareProduct {
         'expiryReminder': expiryReminder!.toJson(),
       if (note != null) 'note': note,
       if (rating != null) 'rating': rating,
+      if (waitMinutes > 0) 'waitMinutes': waitMinutes,
     };
   }
 
@@ -280,6 +315,7 @@ class SkinCareProduct {
           : null,
       note: rawNote as String?,
       rating: parseRatingLenient(json['rating']),
+      waitMinutes: parseWaitMinutesLenient(json['waitMinutes']),
     );
   }
 }

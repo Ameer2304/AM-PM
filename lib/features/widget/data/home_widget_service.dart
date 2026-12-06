@@ -200,6 +200,25 @@ class HomeWidgetService {
       return false;
     }
   }
+
+  /// Triggers a single short vibration using the app's existing VIBRATE
+  /// permission, falling back to [HapticFeedback.vibrate] if unavailable.
+  Future<void> vibrateOnce() async {
+    if (Platform.isAndroid) {
+      try {
+        final vibrated = await _channel.invokeMethod<bool>('vibrateOnce');
+        if (vibrated == true) return;
+      } catch (e) {
+        AppLogger.logWarning(
+          'Error triggering native vibrateOnce: $e',
+          tag: 'HomeWidgetService',
+        );
+      }
+    }
+    try {
+      await HapticFeedback.vibrate();
+    } catch (_) {}
+  }
 }
 
 /// Top-level background entry point executed by Android's

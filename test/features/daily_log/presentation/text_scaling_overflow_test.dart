@@ -924,4 +924,117 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
+
+  testWidgets(
+      'Step wait time field and Today timer row wrap cleanly at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final dark in [false, true]) {
+      final products = [
+        SkinCareProduct(
+          id: 1,
+          name: 'Gentle Hydrating Cleanser',
+          type: ProductType.cleanser,
+          useTime: UseTime.both,
+          waitMinutes: 1,
+        ),
+        SkinCareProduct(
+          id: 2,
+          name: 'Barrier Moisturizer',
+          type: ProductType.moisturizer,
+          useTime: UseTime.both,
+          waitMinutes: 2,
+        ),
+      ];
+      final store = _FakeKeyValueStore({
+        productsStorageKey:
+            jsonEncode(products.map((p) => p.toJson()).toList()),
+      });
+
+      // Add/Edit form wait time control increments and decrements without overflow.
+      await tester.pumpWidget(
+        _wrapAtScale2(
+          Scaffold(body: AddProductBottomSheet(product: products.first)),
+          store,
+          dark: dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final waitLabel = find.text('Wait time (optional)');
+      await tester.ensureVisible(waitLabel);
+      expect(waitLabel, findsOneWidget);
+      expect(find.text('1 min'), findsOneWidget);
+
+      final incBtn = find.byTooltip('Increase wait time');
+      await tester.ensureVisible(incBtn);
+      await tester.tap(incBtn);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('2 min'), findsOneWidget);
+
+      final decBtn = find.byTooltip('Decrease wait time');
+      await tester.ensureVisible(decBtn);
+      await tester.tap(decBtn);
+      await tester.tap(decBtn);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('None'), findsOneWidget);
+
+      // Today step row starts timer, shows mm:ss + Cancel, replaces on second start, and finishes.
+      await tester.pumpWidget(const SizedBox.shrink());
+      var finishCalls = 0;
+      await tester.pumpWidget(
+        _wrapAtScale2(
+          DailyLogView(
+            now: () => DateTime(2026, 12, 7, 9, 0),
+            onTimerFinished: () async {
+              finishCalls++;
+            },
+          ),
+          store,
+          dark: dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final startButtons = find.text('Start timer');
+      expect(startButtons, findsWidgets);
+      await tester.ensureVisible(startButtons.first);
+      await tester.tap(startButtons.first);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('01:00'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+
+      // Advance 1 second -> 00:59
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('00:59'), findsOneWidget);
+
+      // Cancel clears timer without vibrating
+      final cancelBtn = find.text('Cancel');
+      await tester.ensureVisible(cancelBtn);
+      await tester.tap(cancelBtn);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Cancel'), findsNothing);
+      expect(finishCalls, 0);
+
+      // Start again and let it finish -> vibrates once
+      await tester.ensureVisible(find.text('Start timer').first);
+      await tester.tap(find.text('Start timer').first);
+      await tester.pump();
+      expect(find.text('01:00'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 60));
+      expect(find.text('Cancel'), findsNothing);
+      expect(finishCalls, 1);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
 }

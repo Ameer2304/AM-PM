@@ -102,6 +102,7 @@ class BackupData {
           p.expiryReminder != q.expiryReminder ||
           p.note != q.note ||
           p.rating != q.rating ||
+          p.waitMinutes != q.waitMinutes ||
           !_setsEqual(p.actives, q.actives)) {
         return false;
       }
@@ -659,6 +660,15 @@ class BackupCodec {
         return BackupDecodeFailure(
           BackupDecodeFailureType.invalidProduct,
           'Product at index $index has invalid rating: $rawRating',
+        );
+      }
+    }
+    if (map.containsKey('waitMinutes')) {
+      final rawWait = map['waitMinutes'];
+      if (rawWait is! int || !SkinCareProduct.isValidWaitMinutes(rawWait)) {
+        return BackupDecodeFailure(
+          BackupDecodeFailureType.invalidProduct,
+          'Product at index $index has invalid waitMinutes: $rawWait',
         );
       }
     }

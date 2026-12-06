@@ -63,6 +63,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   ExpiryReminder? _expiryReminder;
   int? _selectedPaoMonths;
   int? _rating;
+  int _waitMinutes = 0;
 
   String? _productNameError;
   bool _isSaving = false;
@@ -83,6 +84,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
     _expiryReminder =
         existing?.expiryDate != null ? existing?.expiryReminder : null;
     _rating = existing?.rating;
+    _waitMinutes = existing?.waitMinutes ?? 0;
   }
 
   @override
@@ -135,6 +137,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           expiryReminder: reminder,
           note: noteText,
           rating: _rating,
+          waitMinutes: _waitMinutes,
         );
         saved = await notifier.updateProduct(updated);
       } else {
@@ -150,6 +153,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           expiryReminder: reminder,
           note: noteText,
           rating: _rating,
+          waitMinutes: _waitMinutes,
         );
         saved = await notifier.addProduct(created);
       }
@@ -370,6 +374,74 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                     inputFormatters: [
                       FilteringTextInputFormatter.deny(RegExp(r'[\r\n]')),
                     ],
+                  ).padding(bottom: 14.h),
+                  TextWidget(
+                    "Wait time (optional)",
+                    fontWeight: w500,
+                    fontSize: kfsTiny,
+                  ).padding(bottom: 6.h),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8.w,
+                    runSpacing: 4.h,
+                    children: [
+                      IconButton(
+                        tooltip: 'Decrease wait time',
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        icon: Icon(
+                          Icons.remove_circle_outline,
+                          color: _waitMinutes > SkinCareProduct.minWaitMinutes
+                              ? Palette.primaryColor
+                              : Palette.text1.withValues(alpha: 0.4),
+                        ),
+                        onPressed:
+                            _waitMinutes > SkinCareProduct.minWaitMinutes
+                                ? () {
+                                    setState(() {
+                                      _waitMinutes -= 1;
+                                    });
+                                  }
+                                : null,
+                      ),
+                      TextWidget(
+                        _waitMinutes == 0
+                            ? 'None'
+                            : '$_waitMinutes min',
+                        fontSize: kfsTiny,
+                        fontWeight: w600,
+                        textColor: isDark ? Colors.white : Palette.text2,
+                      ),
+                      IconButton(
+                        tooltip: 'Increase wait time',
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        icon: Icon(
+                          Icons.add_circle_outline,
+                          color: _waitMinutes < SkinCareProduct.maxWaitMinutes
+                              ? Palette.primaryColor
+                              : Palette.text1.withValues(alpha: 0.4),
+                        ),
+                        onPressed:
+                            _waitMinutes < SkinCareProduct.maxWaitMinutes
+                                ? () {
+                                    setState(() {
+                                      _waitMinutes += 1;
+                                    });
+                                  }
+                                : null,
+                      ),
+                    ],
+                  ).padding(bottom: 6.h),
+                  const TextWidget(
+                    'Optional 0-10 min wait timer shown on Today.',
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w400,
+                    textColor: Palette.text1,
                   ).padding(bottom: 14.h),
                   TextWidget(
                     "Rating (optional)",
