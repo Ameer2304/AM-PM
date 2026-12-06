@@ -60,6 +60,7 @@ BackupData _sampleBackup() {
         actives: const {ActiveIngredient.retinol},
         expiryDate: DateTime(2027, 1, 20),
         expiryReminder: ExpiryReminder.oneMonthBefore,
+        note: 'pea-sized amount, avoid eye area',
       ),
       SkinCareProduct(
         id: 105,
@@ -683,6 +684,55 @@ void main() {
       final skipped = SkinCareProduct.generateId(existingIds: blocked);
       expect(SkinCareProduct.isValidId(skipped), isTrue);
       expect(blocked.contains(skipped), isFalse);
+    });
+
+    test('validates optional product note (old backups, 80 chars, wrong type, 81 chars)',
+        () {
+      // Old-format backup without note on any product imports cleanly as null.
+      final oldFormat = _sampleJsonMap();
+      for (final p in (oldFormat['data'] as Map<String, dynamic>)['products']
+          as List) {
+        (p as Map<String, dynamic>).remove('note');
+      }
+      final oldResult = BackupCodec.decode(jsonEncode(oldFormat));
+      expect(oldResult, isA<BackupDecodeSuccess>());
+      for (final product in (oldResult as BackupDecodeSuccess).data.products) {
+        expect(product.note, isNull);
+      }
+
+      // 80-char note and whitespace-trimmed note import cleanly.
+      final maxNote = 'n' * SkinCareProduct.maxNoteLength;
+      final validJson = _sampleJsonMap();
+      final validProducts =
+          (validJson['data'] as Map<String, dynamic>)['products'] as List;
+      validProducts[0]['note'] = maxNote;
+      validProducts[1]['note'] = '  wait 2 min  ';
+      validProducts[2]['note'] = '';
+      final okResult = BackupCodec.decode(jsonEncode(validJson));
+      expect(okResult, isA<BackupDecodeSuccess>());
+      final decodedProducts = (okResult as BackupDecodeSuccess).data.products;
+      expect(decodedProducts[0].note, maxNote);
+      expect(decodedProducts[1].note, 'wait 2 min');
+      expect(decodedProducts[2].note, isNull);
+
+      // Wrong type or 81+ characters reject the entire backup with invalidProduct.
+      final badNotes = <dynamic>[
+        null,
+        123,
+        true,
+        ['wait'],
+        'x' * (SkinCareProduct.maxNoteLength + 1),
+      ];
+      for (final bad in badNotes) {
+        final json = _sampleJsonMap();
+        ((json['data'] as Map<String, dynamic>)['products'] as List)
+            .first['note'] = bad;
+        expectFailure(
+          jsonEncode(json),
+          BackupDecodeFailureType.invalidProduct,
+          'The file is damaged',
+        );
+      }
     });
   });
 }

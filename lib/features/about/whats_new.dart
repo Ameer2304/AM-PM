@@ -1,6 +1,11 @@
 /// Short What's New bullets per semantic version (`x.y.z`), shown on the About screen.
 /// Checked by `tool/release.ps1` and `test/features/about/about_test.dart`.
 const Map<String, List<String>> kWhatsNewByVersion = {
+  '1.12.0': [
+    'Optional short step notes (up to 80 characters) on products in the Add/Edit form, shown beneath each product name on Routine and Today.',
+    'Step notes are display-only and keep routine order, step counts, home widget text, and reminder notifications unchanged.',
+    'Offline JSON backups now save, validate, and restore product step notes while staying compatible with older backups.',
+  ],
   '1.11.0': [
     'Experience level presets (Beginner, Intermediate, Advanced) in Settings > Routine to quickly set weekly Retinol, AHA, and Mask nights.',
     'Optional Retinol buffering switch in Settings > Routine to place Moisturizer before Retinol on retinol nights across Routine, Today, preview, widget, reminders, and shared plans.',

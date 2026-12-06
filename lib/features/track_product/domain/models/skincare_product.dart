@@ -85,6 +85,25 @@ class SkinCareProduct {
   /// reserved for weekday routine reminder notifications).
   static const int maxProductId = 2147482999;
 
+  /// Maximum allowed length (in characters) for an optional product step note.
+  static const int maxNoteLength = 80;
+
+  /// Trims [raw] and returns `null` when empty. Throws [ArgumentError] if the
+  /// trimmed value exceeds [maxNoteLength] characters.
+  static String? normalizeNote(String? raw) {
+    if (raw == null) return null;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.length > maxNoteLength) {
+      throw ArgumentError.value(
+        raw,
+        'note',
+        'Product note must be at most $maxNoteLength characters.',
+      );
+    }
+    return trimmed;
+  }
+
   /// Returns true when [id] lies inside the allowed product ID range.
   static bool isValidId(int id) => id >= minProductId && id <= maxProductId;
 
@@ -115,6 +134,7 @@ class SkinCareProduct {
   final DateTime? openedDate;
   final DateTime? expiryDate;
   final ExpiryReminder? expiryReminder;
+  final String? note;
 
   SkinCareProduct({
     int? id,
@@ -125,9 +145,11 @@ class SkinCareProduct {
     this.openedDate,
     this.expiryDate,
     ExpiryReminder? expiryReminder,
+    String? note,
   })  : id = id ?? generateId(),
         actives = Set<ActiveIngredient>.unmodifiable(actives ?? const {}),
-        expiryReminder = expiryDate != null ? expiryReminder : null;
+        expiryReminder = expiryDate != null ? expiryReminder : null,
+        note = normalizeNote(note);
 
   /// Returns a copy of this product with the provided fields replaced.
   SkinCareProduct copyWith({
@@ -142,6 +164,8 @@ class SkinCareProduct {
     bool clearExpiryDate = false,
     ExpiryReminder? expiryReminder,
     bool clearExpiryReminder = false,
+    String? note,
+    bool clearNote = false,
   }) {
     final nextExpiryDate =
         clearExpiryDate ? null : (expiryDate ?? this.expiryDate);
@@ -157,6 +181,7 @@ class SkinCareProduct {
       openedDate: clearOpenedDate ? null : (openedDate ?? this.openedDate),
       expiryDate: nextExpiryDate,
       expiryReminder: nextExpiryReminder,
+      note: clearNote ? null : (note ?? this.note),
     );
   }
 
@@ -172,6 +197,7 @@ class SkinCareProduct {
       if (expiryDate != null) 'expiryDate': expiryDate!.millisecondsSinceEpoch,
       if (expiryDate != null && expiryReminder != null)
         'expiryReminder': expiryReminder!.toJson(),
+      if (note != null) 'note': note,
     };
   }
 
@@ -184,6 +210,15 @@ class SkinCareProduct {
     final parsedOpenedDate = json['openedDate'] is int
         ? DateTime.fromMillisecondsSinceEpoch(json['openedDate'] as int)
         : null;
+
+    final rawNote = json['note'];
+    if (json.containsKey('note') && rawNote != null && rawNote is! String) {
+      throw ArgumentError.value(
+        rawNote,
+        'note',
+        'Product note must be a string.',
+      );
+    }
 
     final Set<ActiveIngredient> parsedActives = {};
     final rawActives = json['actives'];
@@ -207,6 +242,7 @@ class SkinCareProduct {
       expiryReminder: parsedExpiryDate != null
           ? ExpiryReminder.tryFromJson(json['expiryReminder'])
           : null,
+      note: rawNote as String?,
     );
   }
 }

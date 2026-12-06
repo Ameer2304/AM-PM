@@ -100,6 +100,7 @@ class BackupData {
           p.openedDate != q.openedDate ||
           p.expiryDate != q.expiryDate ||
           p.expiryReminder != q.expiryReminder ||
+          p.note != q.note ||
           !_setsEqual(p.actives, q.actives)) {
         return false;
       }
@@ -630,6 +631,16 @@ class BackupCodec {
         BackupDecodeFailureType.invalidProduct,
         'Product at index $index has invalid expiryReminder: $expiryReminder',
       );
+    }
+    if (map.containsKey('note')) {
+      final rawNote = map['note'];
+      if (rawNote is! String ||
+          rawNote.length > SkinCareProduct.maxNoteLength) {
+        return BackupDecodeFailure(
+          BackupDecodeFailureType.invalidProduct,
+          'Product at index $index has invalid note',
+        );
+      }
     }
     return null;
   }

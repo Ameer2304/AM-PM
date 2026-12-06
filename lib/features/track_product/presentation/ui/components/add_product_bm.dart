@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
@@ -53,6 +54,7 @@ class AddProductBottomSheet extends ConsumerStatefulWidget {
 
 class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   late final TextEditingController _controller;
+  late final TextEditingController _noteController;
   late ProductType _selectedType;
   late UseTime _selectedUseTime;
   late Set<ActiveIngredient> _selectedActives;
@@ -71,6 +73,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
     super.initState();
     final existing = widget.product;
     _controller = TextEditingController(text: existing?.name ?? '');
+    _noteController = TextEditingController(text: existing?.note ?? '');
     _selectedType = existing?.type ?? ProductType.serum;
     _selectedUseTime = existing?.useTime ?? UseTime.both;
     _selectedActives = Set<ActiveIngredient>.from(existing?.actives ?? const {});
@@ -83,6 +86,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   @override
   void dispose() {
     _controller.dispose();
+    _noteController.dispose();
     super.dispose();
   }
 
@@ -116,6 +120,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
       }
 
       final bool saved;
+      final noteText = _noteController.text;
       if (_isEditing) {
         final updated = SkinCareProduct(
           id: widget.product!.id,
@@ -126,6 +131,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           openedDate: _openedDate,
           expiryDate: _expiryDate,
           expiryReminder: reminder,
+          note: noteText,
         );
         saved = await notifier.updateProduct(updated);
       } else {
@@ -139,6 +145,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           openedDate: _openedDate,
           expiryDate: _expiryDate,
           expiryReminder: reminder,
+          note: noteText,
         );
         saved = await notifier.addProduct(created);
       }
@@ -343,6 +350,22 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                     fontSize: kfsVeryTiny,
                     fontWeight: w400,
                     textColor: Palette.text1,
+                  ).padding(bottom: 14.h),
+                  TextWidget(
+                    "Note (optional)",
+                    fontWeight: w500,
+                    fontSize: kfsTiny,
+                  ).padding(bottom: 6.h),
+                  TextFieldWidget(
+                    textController: _noteController,
+                    hintText: "e.g. wait 2 min, pea-sized amount",
+                    minLines: 1,
+                    maxLines: 2,
+                    maxLength: SkinCareProduct.maxNoteLength,
+                    textInputAction: TextInputAction.done,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.deny(RegExp(r'[\r\n]')),
+                    ],
                   ).padding(bottom: 14.h),
                   TextWidget(
                     "Opened date (optional)",

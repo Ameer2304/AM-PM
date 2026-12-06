@@ -122,6 +122,7 @@ Map<String, dynamic> _initialStoreMap() {
     name: 'Original Cleanser',
     type: ProductType.cleanser,
     useTime: UseTime.both,
+    note: 'lukewarm water',
   );
   return <String, dynamic>{
     themeStorageKey: 'light',
@@ -174,6 +175,7 @@ BackupData _incomingBackup({IrritationMode? irritationMode}) {
         useTime: UseTime.am,
         expiryDate: DateTime(2027, 6, 1),
         expiryReminder: ExpiryReminder.oneWeekBefore,
+        note: 'wait 2 min',
       ),
     ],
     dailyLogs: const {
@@ -282,6 +284,10 @@ void main() {
           ),
         );
         expect(container.read(skinCareProductProvider).single.id, 11);
+        expect(
+          container.read(skinCareProductProvider).single.note,
+          'lukewarm water',
+        );
 
         // Side effects must not run when writes fail.
         expect(notifications.canceledIds, isEmpty);
@@ -381,6 +387,10 @@ void main() {
         ),
       );
       expect(container.read(skinCareProductProvider).single.id, 22);
+      expect(
+        container.read(skinCareProductProvider).single.note,
+        'wait 2 min',
+      );
 
       expect(notifications.canceledIds, [11]);
       expect(notifications.scheduledExpiryIds, [22]);

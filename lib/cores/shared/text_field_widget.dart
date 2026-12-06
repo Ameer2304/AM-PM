@@ -9,7 +9,9 @@ class TextFieldWidget extends StatelessWidget {
   final String? Function(String?)? validator;
   final List<TextInputFormatter>? inputFormatters;
   final TextInputType? keyboardType;
+  final int? minLines;
   final int? maxLines;
+  final int? maxLength;
   final TextInputAction? textInputAction;
   final String? errorText;
   final void Function(String)? onSubmit;
@@ -20,7 +22,9 @@ class TextFieldWidget extends StatelessWidget {
     this.textInputAction,
     this.onSubmit,
     this.hintText,
+    this.minLines,
     this.maxLines,
+    this.maxLength,
     this.suffixIcon,
     this.onChanged,
     super.key,
@@ -50,7 +54,9 @@ class TextFieldWidget extends StatelessWidget {
         fontSize: kfsTiny.sp,
         color: isDark ? Palette.text1 : Palette.text2,
       ),
+      minLines: minLines,
       maxLines: maxLines,
+      maxLength: maxLength,
       decoration: InputDecoration(
         errorText: errorText,
         suffixIcon: suffixIcon ?? const SizedBox.shrink(),

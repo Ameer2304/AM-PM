@@ -1240,6 +1240,15 @@ class _ChecklistStepRow extends StatelessWidget {
                       fontWeight: w500,
                       textColor: nameColor,
                     ),
+                    if (step.product.note != null) ...[
+                      2.h.verticalSpace,
+                      TextWidget(
+                        step.product.note!,
+                        fontSize: kfsVeryTiny,
+                        fontWeight: w400,
+                        textColor: typeColor,
+                      ),
+                    ],
                     TextWidget(
                       step.detailLabel,
                       fontSize: kfsVeryTiny,

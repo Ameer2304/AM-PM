@@ -297,12 +297,14 @@ class RoutineStep {
     return other is RoutineStep &&
         other.product.id == product.id &&
         other.product.name == product.name &&
+        other.product.note == product.note &&
         other.type == type &&
         other.note == note;
   }
 
   @override
-  int get hashCode => Object.hash(product.id, product.name, type, note);
+  int get hashCode =>
+      Object.hash(product.id, product.name, product.note, type, note);
 
   @override
   String toString() => note == null

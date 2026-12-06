@@ -49,7 +49,11 @@ class _FakeNotificationService extends LocalNotificationService {
   Future<bool> requestNotificationPermission() async => true;
 }
 
-Widget _wrapAtScale2(Widget child, _FakeKeyValueStore store) {
+Widget _wrapAtScale2(
+  Widget child,
+  _FakeKeyValueStore store, {
+  bool dark = false,
+}) {
   return ProviderScope(
     key: UniqueKey(),
     overrides: [
@@ -59,7 +63,7 @@ Widget _wrapAtScale2(Widget child, _FakeKeyValueStore store) {
     ],
     child: MaterialApp(
       navigatorKey: navigatorKey,
-      theme: AmPmTheme.lightTheme,
+      theme: dark ? AmPmTheme.darkTheme : AmPmTheme.lightTheme,
       home: child,
       builder: (context, widget) {
         final mq = MediaQuery.of(context);
@@ -531,5 +535,97 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Custom'), findsNothing);
+  });
+
+  testWidgets(
+      'Product step notes render and wrap cleanly on Routine and Today in light and dark mode at textScale 2.0',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    const longNote =
+        'Apply a pea-sized amount on dry skin, wait 2 minutes, and avoid the eye area now';
+    expect(longNote.length, SkinCareProduct.maxNoteLength);
+
+    final notedProducts = [
+      SkinCareProduct(
+        id: 1,
+        name: 'Gentle Hydrating Cleanser',
+        type: ProductType.cleanser,
+        useTime: UseTime.both,
+        note: longNote,
+      ),
+      SkinCareProduct(
+        id: 2,
+        name: 'Barrier Moisturizer',
+        type: ProductType.moisturizer,
+        useTime: UseTime.both,
+      ),
+      SkinCareProduct(
+        id: 3,
+        name: 'Daily Mineral Sunscreen SPF 50',
+        type: ProductType.sunscreen,
+        useTime: UseTime.am,
+        note: 'two fingers',
+      ),
+    ];
+    final store = _FakeKeyValueStore({
+      productsStorageKey:
+          jsonEncode(notedProducts.map((p) => p.toJson()).toList()),
+    });
+
+    for (final dark in [false, true]) {
+      await tester.pumpWidget(
+        _wrapAtScale2(const RoutineView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text(longNote), findsWidgets);
+      expect(find.text('two fingers'), findsOneWidget);
+
+      await tester.pumpWidget(
+        _wrapAtScale2(const DailyLogView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text(longNote), findsWidgets);
+      expect(find.text('two fingers'), findsOneWidget);
+    }
+  });
+
+  testWidgets(
+      'AddProductBottomSheet Note (optional) enforces 80-char limit and shows counter at textScale 2.0',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _wrapAtScale2(
+        const Scaffold(body: AddProductBottomSheet()),
+        _populatedStore(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final noteLabel = find.text('Note (optional)');
+    await tester.ensureVisible(noteLabel);
+    expect(noteLabel, findsOneWidget);
+
+    final noteField = find.widgetWithText(
+      TextFormField,
+      'e.g. wait 2 min, pea-sized amount',
+    );
+    await tester.ensureVisible(noteField);
+    final eightyOne = 'a' * (SkinCareProduct.maxNoteLength + 1);
+    await tester.enterText(noteField, eightyOne);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final fieldWidget = tester.widget<TextFormField>(noteField);
+    expect(fieldWidget.controller!.text.length, SkinCareProduct.maxNoteLength);
+    expect(find.text('80/80'), findsOneWidget);
   });
 }

@@ -662,6 +662,18 @@ class _RoutineSectionCard extends StatelessWidget {
                     fontWeight: w500,
                     textColor: isDark ? Colors.white : Palette.text2,
                   ),
+                  if (steps[i].product.note != null) ...[
+                    2.h.verticalSpace,
+                    Padding(
+                      padding: EdgeInsets.only(left: 16.w),
+                      child: TextWidget(
+                        steps[i].product.note!,
+                        fontSize: kfsVeryTiny,
+                        fontWeight: w400,
+                        textColor: isDark ? Colors.white70 : Palette.text1,
+                      ),
+                    ),
+                  ],
                 ],
               ],
             ),
