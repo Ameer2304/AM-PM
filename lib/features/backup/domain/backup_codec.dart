@@ -105,6 +105,8 @@ class BackupData {
           p.waitMinutes != q.waitMinutes ||
           p.testing != q.testing ||
           p.status != q.status ||
+          p.priceCents != q.priceCents ||
+          p.purchasedOn != q.purchasedOn ||
           !_setsEqual(p.actives, q.actives)) {
         return false;
       }
@@ -696,6 +698,25 @@ class BackupCodec {
         return BackupDecodeFailure(
           BackupDecodeFailureType.invalidProduct,
           'Product at index $index has invalid status: $rawStatus',
+        );
+      }
+    }
+    if (map.containsKey('priceCents')) {
+      final rawPrice = map['priceCents'];
+      if (rawPrice is! int || !SkinCareProduct.isValidPriceCents(rawPrice)) {
+        return BackupDecodeFailure(
+          BackupDecodeFailureType.invalidProduct,
+          'Product at index $index has invalid priceCents: $rawPrice',
+        );
+      }
+    }
+    if (map.containsKey('purchasedOn')) {
+      final rawPurchasedOn = map['purchasedOn'];
+      if (rawPurchasedOn is! String ||
+          SkinCareProduct.tryParseDateOnly(rawPurchasedOn) == null) {
+        return BackupDecodeFailure(
+          BackupDecodeFailureType.invalidProduct,
+          'Product at index $index has invalid purchasedOn: $rawPurchasedOn',
         );
       }
     }

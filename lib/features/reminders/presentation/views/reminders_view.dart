@@ -13,6 +13,7 @@ import 'package:am_pm/features/routine/presentation/notifiers/minimal_mode_notif
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/routine/presentation/widgets/irritation_mode_sheet.dart';
+import 'package:am_pm/features/track_product/presentation/notifiers/currency_label_notifier.dart';
 import 'package:am_pm/features/widget/data/home_widget_service.dart';
 
 class RemindersView extends ConsumerStatefulWidget {
@@ -192,6 +193,18 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
     );
   }
 
+  Future<void> _onEditCurrencyLabel(String currentLabel) async {
+    final result = await showDialog<String>(
+      context: context,
+      builder: (_) => _CurrencyLabelDialog(initialValue: currentLabel),
+    );
+    if (result != null) {
+      await _runSave(
+        () => ref.read(currencyLabelProvider.notifier).setCurrencyLabel(result),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(reminderSettingsProvider);
@@ -204,6 +217,7 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
     final irritationMode = ref.watch(irritationModeProvider);
     final themeMode = ref.watch(themeModeProvider);
     final themeNotifier = ref.read(themeModeProvider.notifier);
+    final currencyLabel = ref.watch(currencyLabelProvider);
     final lastBackup = ref.watch(lastBackupProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final today = IrritationMode.calendarDate(DateTime.now());
@@ -428,6 +442,21 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
                 ref: ref,
                 today: today,
               ),
+            ),
+            24.h.verticalSpace,
+            TextWidget(
+              'Shelf',
+              fontSize: kfsMedium,
+              fontWeight: w600,
+              textColor: isDark ? Colors.white : Palette.text2,
+            ),
+            10.h.verticalSpace,
+            _SettingsNavRowCard(
+              icon: Icons.payments_outlined,
+              title: 'Currency label',
+              subtitle: 'Shown on Shelf prices: $currencyLabel',
+              isDark: isDark,
+              onTap: () => _onEditCurrencyLabel(currencyLabel),
             ),
             24.h.verticalSpace,
             TextWidget(
@@ -1393,6 +1422,73 @@ class _IrritationModeRowCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CurrencyLabelDialog extends StatefulWidget {
+  final String initialValue;
+
+  const _CurrencyLabelDialog({required this.initialValue});
+
+  @override
+  State<_CurrencyLabelDialog> createState() => _CurrencyLabelDialogState();
+}
+
+class _CurrencyLabelDialogState extends State<_CurrencyLabelDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialValue);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      scrollable: true,
+      title: const TextWidget(
+        'Currency label',
+        fontWeight: w600,
+        fontSize: kfsMedium,
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextFieldWidget(
+            textController: _controller,
+            hintText: defaultCurrencyLabel,
+            maxLines: 1,
+            maxLength: maxCurrencyLabelLength,
+            textInputAction: TextInputAction.done,
+          ),
+          6.h.verticalSpace,
+          const TextWidget(
+            'Shown next to optional prices on your shelf. Defaults to RM if left blank.',
+            fontSize: kfsVeryTiny,
+            fontWeight: w400,
+            textColor: Palette.text1,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }

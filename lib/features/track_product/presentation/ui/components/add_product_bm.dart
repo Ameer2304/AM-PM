@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
+import 'package:am_pm/features/track_product/presentation/notifiers/currency_label_notifier.dart';
 import 'package:am_pm/features/track_product/track_product.dart';
 
 import '../../../domain/entities/expiry_reminder.dart';
@@ -55,6 +56,7 @@ class AddProductBottomSheet extends ConsumerStatefulWidget {
 class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   late final TextEditingController _controller;
   late final TextEditingController _noteController;
+  late final TextEditingController _priceController;
   late ProductType _selectedType;
   late UseTime _selectedUseTime;
   late Set<ActiveIngredient> _selectedActives;
@@ -66,8 +68,10 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   int _waitMinutes = 0;
   bool _testing = false;
   late ProductStatus _status;
+  DateTime? _purchasedOn;
 
   String? _productNameError;
+  String? _priceError;
   bool _isSaving = false;
 
   bool get _isEditing => widget.product != null;
@@ -78,6 +82,11 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
     final existing = widget.product;
     _controller = TextEditingController(text: existing?.name ?? '');
     _noteController = TextEditingController(text: existing?.note ?? '');
+    _priceController = TextEditingController(
+      text: existing?.priceCents != null
+          ? SkinCareProduct.formatPriceInput(existing!.priceCents!)
+          : '',
+    );
     _selectedType = existing?.type ?? ProductType.serum;
     _selectedUseTime = existing?.useTime ?? UseTime.both;
     _selectedActives = Set<ActiveIngredient>.from(existing?.actives ?? const {});
@@ -89,12 +98,14 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
     _waitMinutes = existing?.waitMinutes ?? 0;
     _testing = existing?.testing ?? false;
     _status = existing?.status ?? ProductStatus.active;
+    _purchasedOn = existing?.purchasedOn;
   }
 
   @override
   void dispose() {
     _controller.dispose();
     _noteController.dispose();
+    _priceController.dispose();
     super.dispose();
   }
 
@@ -106,8 +117,20 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
     return isValid;
   }
 
+  bool _validatePrice(String value) {
+    final trimmed = value.trim();
+    final isValid =
+        trimmed.isEmpty || SkinCareProduct.tryParsePriceInput(trimmed) != null;
+    setState(() {
+      _priceError = isValid ? null : 'Enter a valid price (e.g. 49.90)';
+    });
+    return isValid;
+  }
+
   Future<void> _onSave() async {
-    if (_isSaving || !_validateProductName(_controller.text)) {
+    final nameOk = _validateProductName(_controller.text);
+    final priceOk = _validatePrice(_priceController.text);
+    if (_isSaving || !nameOk || !priceOk) {
       return;
     }
     _isSaving = true;
@@ -115,6 +138,8 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
     try {
       final notifier = ref.read(skinCareProductProvider.notifier);
       final trimmedName = _controller.text.trim();
+      final priceCents =
+          SkinCareProduct.tryParsePriceInput(_priceController.text);
       final reminder = _expiryDate != null ? _expiryReminder : null;
       if (reminder != null && !isReminderValid(reminder, _expiryDate)) {
         return;
@@ -144,6 +169,8 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           waitMinutes: _waitMinutes,
           testing: _testing,
           status: _status,
+          priceCents: priceCents,
+          purchasedOn: _purchasedOn,
         );
         saved = await notifier.updateProduct(updated);
       } else {
@@ -162,6 +189,8 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           waitMinutes: _waitMinutes,
           testing: _testing,
           status: _status,
+          priceCents: priceCents,
+          purchasedOn: _purchasedOn,
         );
         saved = await notifier.addProduct(created);
       }
@@ -186,6 +215,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final currencyLabel = ref.watch(currencyLabelProvider);
     final chipBg =
         isDark ? Palette.darkGrey.withValues(alpha: 0.25) : Palette.borderColor;
     final selectedBg = Palette.primaryColor.withValues(alpha: 0.18);
@@ -607,6 +637,45 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                     fontSize: kfsVeryTiny,
                     fontWeight: w400,
                     textColor: Palette.text1,
+                  ).padding(bottom: 14.h),
+                  TextWidget(
+                    "Price (optional)",
+                    fontWeight: w500,
+                    fontSize: kfsTiny,
+                  ).padding(bottom: 6.h),
+                  TextFieldWidget(
+                    textController: _priceController,
+                    hintText: "e.g. 49.90 ($currencyLabel)",
+                    maxLines: 1,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    textInputAction: TextInputAction.done,
+                    onChanged: (value) {
+                      if (_priceError != null) {
+                        _validatePrice(value);
+                      }
+                    },
+                    errorText: _priceError,
+                  ).padding(bottom: 14.h),
+                  TextWidget(
+                    "Purchased on (optional)",
+                    fontWeight: w500,
+                    fontSize: kfsTiny,
+                  ).padding(bottom: 6.h),
+                  CalendarDropdown(
+                    text: "Purchased on",
+                    date: _purchasedOn,
+                    futureOnly: false,
+                    onDateSelected: (date) {
+                      setState(() {
+                        _purchasedOn = DateTime(date.year, date.month, date.day);
+                      });
+                    },
+                    onClear: () {
+                      setState(() {
+                        _purchasedOn = null;
+                      });
+                    },
                   ).padding(bottom: 14.h),
                   TextWidget(
                     "Opened date (optional)",

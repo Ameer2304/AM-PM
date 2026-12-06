@@ -4,6 +4,7 @@ import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/domain/actives_overview.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
+import 'package:am_pm/features/track_product/presentation/notifiers/currency_label_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/ui/components/add_product_bm.dart';
 
@@ -154,6 +155,7 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
   Widget build(BuildContext context) {
     final products = ref.watch(skinCareProductProvider);
     final productsNotifier = ref.read(skinCareProductProvider.notifier);
+    final currencyLabel = ref.watch(currencyLabelProvider);
     final plan = ref.watch(routinePlanProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final visibleProducts = _filteredAndSorted(products);
@@ -432,6 +434,7 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
                         final product = visibleProducts[index];
                         return _ProductCard(
                           product: product,
+                          currencyLabel: currencyLabel,
                           today: today,
                           isDark: isDark,
                           onTap: () => showAddProductBottomSheet(
@@ -460,6 +463,7 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
 
 class _ProductCard extends StatelessWidget {
   final SkinCareProduct product;
+  final String currencyLabel;
   final DateTime today;
   final bool isDark;
   final VoidCallback onTap;
@@ -467,6 +471,7 @@ class _ProductCard extends StatelessWidget {
 
   const _ProductCard({
     required this.product,
+    required this.currencyLabel,
     required this.today,
     required this.isDark,
     required this.onTap,
@@ -505,6 +510,15 @@ class _ProductCard extends StatelessWidget {
         : null;
     final formattedOpened = product.openedDate != null
         ? DateFormat('d, MMM yyyy').format(product.openedDate!)
+        : null;
+    final formattedPurchased = product.purchasedOn != null
+        ? DateFormat('d, MMM yyyy').format(product.purchasedOn!)
+        : null;
+    final formattedPrice = product.priceCents != null
+        ? SkinCareProduct.formatPriceDisplay(
+            product.priceCents!,
+            currency: currencyLabel,
+          )
         : null;
     final expiryBadge = _buildExpiryBadge();
 
@@ -577,6 +591,15 @@ class _ProductCard extends StatelessWidget {
                                       ),
                                     ],
                                   ),
+                                ),
+                              if (formattedPrice != null)
+                                TextWidget(
+                                  formattedPrice,
+                                  fontSize: kfsVeryTiny,
+                                  fontWeight: w400,
+                                  textColor: isDark
+                                      ? Colors.white70
+                                      : Palette.text1,
                                 ),
                             ],
                           ),
@@ -697,12 +720,23 @@ class _ProductCard extends StatelessWidget {
                     ],
                   ),
                 ],
-                if (formattedOpened != null || formattedExpiry != null) ...[
+                if (formattedPurchased != null ||
+                    formattedOpened != null ||
+                    formattedExpiry != null) ...[
                   8.h.verticalSpace,
                   Wrap(
                     spacing: 14.w,
                     runSpacing: 4.h,
                     children: [
+                      if (formattedPurchased != null)
+                        RichTextWidget(
+                          text: 'Purchased: ',
+                          text2: formattedPurchased,
+                          fontSize: kfsVeryTiny,
+                          fontSize2: kfsVeryTiny,
+                          textColor: Palette.text1,
+                          textColor2: isDark ? Colors.white70 : Palette.text2,
+                        ),
                       if (formattedOpened != null)
                         RichTextWidget(
                           text: 'Opened: ',

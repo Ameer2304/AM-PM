@@ -1320,4 +1320,105 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
+
+  testWidgets(
+      'Price, Purchased on fields, Shelf price/date display, and Currency label setting wrap cleanly at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final dark in [false, true]) {
+      final products = [
+        SkinCareProduct(
+          id: 1,
+          name: 'Hydrating Serum',
+          type: ProductType.serum,
+          useTime: UseTime.both,
+          priceCents: 4990,
+          purchasedOn: DateTime(2026, 11, 15),
+        ),
+      ];
+      final store = _FakeKeyValueStore({
+        productsStorageKey:
+            jsonEncode(products.map((p) => p.toJson()).toList()),
+      });
+
+      // Shelf card renders secondary price and purchase date cleanly at 2.0x.
+      await tester.pumpWidget(
+        _wrapAtScale2(const TrackProductView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.scrollUntilVisible(
+        find.text('RM 49.90'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('RM 49.90'), findsOneWidget);
+      expect(find.textContaining('15, Nov 2026'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Add/Edit form shows Price (optional) and Purchased on (optional) and validates invalid price.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        _wrapAtScale2(
+          Scaffold(body: AddProductBottomSheet(product: products.first)),
+          store,
+          dark: dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final priceLabel = find.text('Price (optional)');
+      await tester.ensureVisible(priceLabel);
+      expect(priceLabel, findsOneWidget);
+      expect(find.text('49.90'), findsOneWidget);
+
+      final purchasedLabel = find.text('Purchased on (optional)');
+      await tester.ensureVisible(purchasedLabel);
+      expect(purchasedLabel, findsOneWidget);
+
+      // Entering invalid price shows validation message without crashing/overflow.
+      final priceField = find.widgetWithText(TextFormField, '49.90');
+      await tester.ensureVisible(priceField);
+      await tester.enterText(priceField, 'abc');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a valid price (e.g. 49.90)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Settings Currency label row + dialog work at 2.0x without overflow.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        _wrapAtScale2(const RemindersView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.scrollUntilVisible(
+        find.text('Currency label'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Shown on Shelf prices: RM'), findsOneWidget);
+
+      await tester.tap(find.text('Currency label'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final dialogField = find.widgetWithText(TextFormField, 'RM');
+      await tester.enterText(dialogField, 'USD');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Shown on Shelf prices: USD'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
 }
