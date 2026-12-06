@@ -117,6 +117,7 @@ class BackupData {
       final other = b[entry.key];
       if (other == null ||
           entry.value.done != other.done ||
+          entry.value.skipReason != other.skipReason ||
           !_setsEqual(entry.value.amCheckedIds, other.amCheckedIds) ||
           !_setsEqual(entry.value.pmCheckedIds, other.pmCheckedIds)) {
         return false;
@@ -391,6 +392,15 @@ class BackupCodec {
             BackupDecodeFailure(
               BackupDecodeFailureType.invalidSection,
               'Invalid dailyLogs fields for $key',
+            ),
+          );
+        }
+        if (map.containsKey('skipReason') &&
+            !DailyLogRecord.isValidSkipReason(map['skipReason'])) {
+          return BackupDecodeError(
+            BackupDecodeFailure(
+              BackupDecodeFailureType.invalidSection,
+              'Invalid skipReason for $key: ${map['skipReason']}',
             ),
           );
         }

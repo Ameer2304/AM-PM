@@ -247,6 +247,18 @@ class DayOverrideCodec {
         if (entry.value.isFullySkipped) entry.key,
     };
   }
+
+  /// Returns all date keys where at least one slot (Morning or Night) was
+  /// skipped by the user.
+  static Set<String> anySkippedDates(
+    Map<String, DaySlotOverrides> overrides,
+  ) {
+    return {
+      for (final entry in overrides.entries)
+        if (entry.value.isMorningSkipped || entry.value.isNightSkipped)
+          entry.key,
+    };
+  }
 }
 
 /// Pure-Dart resolver that applies a single-day [DaySlotOverrides] to a

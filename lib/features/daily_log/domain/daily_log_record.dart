@@ -1,25 +1,52 @@
+/// Fixed set of optional skip reason tags in canonical display order.
+const List<String> kSkipReasons = [
+  'Tired',
+  'Irritated skin',
+  'Travelling',
+  'Out of product',
+  'Forgot',
+  'Other',
+];
+
 /// Persisted checklist state for a single calendar date (`yyyy-MM-dd`).
 class DailyLogRecord {
   final Set<int> amCheckedIds;
   final Set<int> pmCheckedIds;
   final bool done;
+  final String? skipReason;
 
   const DailyLogRecord({
     this.amCheckedIds = const {},
     this.pmCheckedIds = const {},
     this.done = false,
+    this.skipReason,
   });
+
+  /// Returns `true` when [raw] is one of the fixed [kSkipReasons] strings.
+  static bool isValidSkipReason(dynamic raw) =>
+      raw is String && kSkipReasons.contains(raw);
+
+  /// Lenient local-storage parser: missing/null reads as `null`; any unknown
+  /// stored value reads as `'Other'` without crashing.
+  static String? parseSkipReasonLenient(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is String && kSkipReasons.contains(raw)) return raw;
+    return 'Other';
+  }
 
   /// Returns a copy of this record with the specified fields replaced.
   DailyLogRecord copyWith({
     Set<int>? amCheckedIds,
     Set<int>? pmCheckedIds,
     bool? done,
+    String? skipReason,
+    bool clearSkipReason = false,
   }) {
     return DailyLogRecord(
       amCheckedIds: amCheckedIds ?? this.amCheckedIds,
       pmCheckedIds: pmCheckedIds ?? this.pmCheckedIds,
       done: done ?? this.done,
+      skipReason: clearSkipReason ? null : (skipReason ?? this.skipReason),
     );
   }
 
@@ -48,6 +75,7 @@ class DailyLogRecord {
       'am': amList,
       'pm': pmList,
       'done': done,
+      if (skipReason != null) 'skipReason': skipReason,
     };
   }
 
@@ -68,6 +96,7 @@ class DailyLogRecord {
       amCheckedIds: parseIds(json['am']),
       pmCheckedIds: parseIds(json['pm']),
       done: json['done'] == true,
+      skipReason: parseSkipReasonLenient(json['skipReason']),
     );
   }
 }

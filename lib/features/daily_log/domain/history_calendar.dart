@@ -1,5 +1,6 @@
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
+import 'package:am_pm/features/routine/domain/day_override.dart';
 
 /// Visual and semantic status of a single day on the History calendar.
 enum HistoryDayStatus {
@@ -42,6 +43,32 @@ class HistoryMonthStats {
     required this.doneDays,
     required this.totalDays,
   });
+}
+
+/// Neutral monthly skip summary for a displayed History month.
+class MonthlySkipSummary {
+  final int totalSkips;
+  final Map<String, int> reasonCounts;
+
+  const MonthlySkipSummary({
+    required this.totalSkips,
+    required this.reasonCounts,
+  });
+
+  /// Formats a neutral summary string, e.g.
+  /// `"Skips this month: 3 - Tired 1, Travelling 2"` or `"Skips this month: 1"`
+  /// when no reason tags were recorded.
+  String format({String prefix = 'Skips this month'}) {
+    final parts = <String>[];
+    for (final reason in kSkipReasons) {
+      final count = reasonCounts[reason] ?? 0;
+      if (count > 0) {
+        parts.add('$reason $count');
+      }
+    }
+    if (parts.isEmpty) return '$prefix: $totalSkips';
+    return '$prefix: $totalSkips - ${parts.join(', ')}';
+  }
 }
 
 /// Full view model for a Monday-first calendar month.
@@ -91,8 +118,8 @@ class HistoryCalendarBuilder {
     return earliest;
   }
 
-  /// Returns true when at least one day on or before [today] has logged data
-  /// or was fully skipped by the user.
+  /// Returns true when at least one day on or before [today] has logged data,
+  /// a skip reason, or was skipped by the user.
   static bool hasAnyHistory(
     Map<String, DailyLogRecord> logs,
     DateTime today, {
@@ -100,6 +127,13 @@ class HistoryCalendarBuilder {
   }) {
     if (firstLoggedDate(logs, today) != null) return true;
     final todayDate = DateTime(today.year, today.month, today.day);
+    for (final entry in logs.entries) {
+      if (entry.value.skipReason == null) continue;
+      final parsed = StreakCalculator.parseDateKey(entry.key);
+      if (parsed != null && !parsed.isAfter(todayDate)) {
+        return true;
+      }
+    }
     for (final key in skippedDates) {
       final parsed = StreakCalculator.parseDateKey(key);
       if (parsed != null && !parsed.isAfter(todayDate)) {
@@ -107,6 +141,46 @@ class HistoryCalendarBuilder {
       }
     }
     return false;
+  }
+
+  /// Counts skipped days and skip reasons within the local calendar month
+  /// [year]/[month] up to and including [today]'s local calendar date.
+  static MonthlySkipSummary monthlySkipSummary({
+    required int year,
+    required int month,
+    required Map<String, DailyLogRecord> logs,
+    Map<String, DaySlotOverrides> dayOverrides = const {},
+    required DateTime today,
+  }) {
+    final todayDate = DateTime(today.year, today.month, today.day);
+    final daysInMonth = DateTime(year, month + 1, 0).day;
+    var totalSkips = 0;
+    final counts = <String, int>{};
+
+    for (var day = 1; day <= daysInMonth; day++) {
+      final date = DateTime(year, month, day);
+      if (date.isAfter(todayDate)) break;
+      final key = StreakCalculator.dateKey(date);
+      final override = dayOverrides[key];
+      final record = logs[key];
+      final isSkipped = override?.isMorningSkipped == true ||
+          override?.isNightSkipped == true ||
+          record?.skipReason != null;
+      if (!isSkipped) continue;
+
+      totalSkips++;
+      final reason = record?.skipReason;
+      if (reason != null) {
+        final normalized =
+            kSkipReasons.contains(reason) ? reason : 'Other';
+        counts[normalized] = (counts[normalized] ?? 0) + 1;
+      }
+    }
+
+    return MonthlySkipSummary(
+      totalSkips: totalSkips,
+      reasonCounts: Map<String, int>.unmodifiable(counts),
+    );
   }
 
   /// Computes the calendar status for a single local calendar [date] using the

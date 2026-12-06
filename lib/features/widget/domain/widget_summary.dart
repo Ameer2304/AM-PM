@@ -333,6 +333,7 @@ class WidgetSummaryBuilder {
       amCheckedIds: Set<int>.unmodifiable(nextAm),
       pmCheckedIds: Set<int>.unmodifiable(nextPm),
       done: done,
+      skipReason: current.skipReason,
     );
     return Map<String, DailyLogRecord>.unmodifiable(updated);
   }

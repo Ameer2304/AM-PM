@@ -182,6 +182,15 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                       ),
                     ],
                   ),
+                  if (record?.skipReason != null) ...[
+                    4.h.verticalSpace,
+                    TextWidget(
+                      'Reason: ${record!.skipReason}',
+                      fontSize: kfsVeryTiny,
+                      fontWeight: w400,
+                      textColor: isDark ? Colors.white70 : Palette.text1,
+                    ),
+                  ],
                 ] else if (cell.isPaused) ...[
                   8.h.verticalSpace,
                   Row(
@@ -201,6 +210,18 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                         ),
                       ),
                     ],
+                  ),
+                ],
+                if (!cell.isSkippedByUser &&
+                    !morningSkipped &&
+                    !nightSkipped &&
+                    record?.skipReason != null) ...[
+                  8.h.verticalSpace,
+                  TextWidget(
+                    'Reason: ${record!.skipReason}',
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w400,
+                    textColor: isDark ? Colors.white70 : Palette.text1,
                   ),
                 ],
                 if (irritationMode != null &&
@@ -232,6 +253,11 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                   icon: Icons.wb_sunny_outlined,
                   label: 'Morning',
                   statusText: morningText,
+                  secondaryText: !cell.isSkippedByUser &&
+                          morningSkipped &&
+                          record?.skipReason != null
+                      ? 'Reason: ${record!.skipReason}'
+                      : null,
                   isDark: isDark,
                 ),
                 10.h.verticalSpace,
@@ -239,6 +265,11 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                   icon: Icons.nightlight_outlined,
                   label: 'Night',
                   statusText: nightText,
+                  secondaryText: !cell.isSkippedByUser &&
+                          nightSkipped &&
+                          record?.skipReason != null
+                      ? 'Reason: ${record!.skipReason}'
+                      : null,
                   isDark: isDark,
                 ),
               ],
@@ -291,11 +322,12 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     final isCurrentMonth = _displayedMonth.year == currentMonth.year &&
         _displayedMonth.month == currentMonth.month;
     final fullySkippedDates = DayOverrideCodec.fullySkippedDates(overrides);
+    final anySkippedDates = DayOverrideCodec.anySkippedDates(overrides);
     final excusedDates = reminderSettings.pausedDates.union(fullySkippedDates);
     final hasHistory = HistoryCalendarBuilder.hasAnyHistory(
       logs,
       today,
-      skippedDates: fullySkippedDates,
+      skippedDates: anySkippedDates,
     );
 
     final doneDates = {
@@ -320,6 +352,13 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
       skippedDates: fullySkippedDates,
       today: today,
     );
+    final skipSummary = HistoryCalendarBuilder.monthlySkipSummary(
+      year: _displayedMonth.year,
+      month: _displayedMonth.month,
+      logs: logs,
+      dayOverrides: overrides,
+      today: today,
+    );
     final todayEffectiveRoutine = IrritationModeResolver.resolveEffectiveDay(
       plan: plan,
       products: products,
@@ -337,6 +376,13 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
         '$monthStatsPrefix: ${monthData.stats.doneDays} of '
         '${monthData.stats.totalDays} '
         '${monthData.stats.totalDays == 1 ? 'day' : 'days'} done';
+    final skipSummaryText = skipSummary.totalSkips > 0
+        ? skipSummary.format(
+            prefix: isCurrentMonth
+                ? 'Skips this month'
+                : 'Skips in ${DateFormat('MMM yyyy').format(_displayedMonth)}',
+          )
+        : null;
 
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     return Scaffold(
@@ -461,22 +507,38 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                         color: isDark ? Palette.darkGrey : Palette.borderColor,
                       ),
                     ),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
-                          Icons.check_circle_outline,
-                          size: 18,
-                          color: Palette.primaryColor,
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.check_circle_outline,
+                              size: 18,
+                              color: Palette.primaryColor,
+                            ),
+                            8.w.horizontalSpace,
+                            Expanded(
+                              child: TextWidget(
+                                monthStatsText,
+                                fontSize: kfsTiny,
+                                fontWeight: w500,
+                                textColor:
+                                    isDark ? Colors.white : Palette.text2,
+                              ),
+                            ),
+                          ],
                         ),
-                        8.w.horizontalSpace,
-                        Expanded(
-                          child: TextWidget(
-                            monthStatsText,
-                            fontSize: kfsTiny,
-                            fontWeight: w500,
-                            textColor: isDark ? Colors.white : Palette.text2,
+                        if (skipSummaryText != null) ...[
+                          6.h.verticalSpace,
+                          TextWidget(
+                            skipSummaryText,
+                            fontSize: kfsVeryTiny,
+                            fontWeight: w400,
+                            textColor:
+                                isDark ? Colors.white70 : Palette.text1,
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -969,6 +1031,7 @@ class _SheetSlotRow extends StatelessWidget {
   final IconData icon;
   final String label;
   final String statusText;
+  final String? secondaryText;
   final bool isDark;
 
   const _SheetSlotRow({
@@ -976,6 +1039,7 @@ class _SheetSlotRow extends StatelessWidget {
     required this.label,
     required this.statusText,
     required this.isDark,
+    this.secondaryText,
   });
 
   @override
@@ -993,28 +1057,46 @@ class _SheetSlotRow extends StatelessWidget {
         ),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: Palette.primaryColor),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(icon, size: 18, color: Palette.primaryColor),
+          ),
           10.w.horizontalSpace,
           Expanded(
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8.w,
-              runSpacing: 2.h,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextWidget(
-                  label,
-                  fontSize: kfsTiny,
-                  fontWeight: w600,
-                  textColor: isDark ? Colors.white : Palette.text2,
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8.w,
+                  runSpacing: 2.h,
+                  children: [
+                    TextWidget(
+                      label,
+                      fontSize: kfsTiny,
+                      fontWeight: w600,
+                      textColor: isDark ? Colors.white : Palette.text2,
+                    ),
+                    TextWidget(
+                      statusText,
+                      fontSize: kfsTiny,
+                      fontWeight: w400,
+                      textColor: isDark ? Colors.white70 : Palette.text1,
+                    ),
+                  ],
                 ),
-                TextWidget(
-                  statusText,
-                  fontSize: kfsTiny,
-                  fontWeight: w400,
-                  textColor: isDark ? Colors.white70 : Palette.text1,
-                ),
+                if (secondaryText != null) ...[
+                  4.h.verticalSpace,
+                  TextWidget(
+                    secondaryText!,
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w400,
+                    textColor: isDark ? Colors.white70 : Palette.text1,
+                  ),
+                ],
               ],
             ),
           ),

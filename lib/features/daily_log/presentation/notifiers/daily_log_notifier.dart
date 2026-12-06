@@ -121,6 +121,7 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
       amCheckedIds: Set<int>.unmodifiable(nextAm),
       pmCheckedIds: Set<int>.unmodifiable(nextPm),
       done: done,
+      skipReason: current.skipReason,
     );
 
     try {
@@ -187,11 +188,13 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
   ///
   /// Keeps already-checked IDs intact when applying an override so Undo
   /// restores prior checks; when [pruneToEffective] is `true` (on Undo), drops
-  /// checked IDs that no longer belong to the restored routine.
+  /// checked IDs that no longer belong to the restored routine. When
+  /// [clearSkipReason] is `true`, clears any stored `skipReason`.
   Future<bool> recomputeDoneForDate({
     required DateTime date,
     required DayRoutine effectiveRoutine,
     bool pruneToEffective = false,
+    bool clearSkipReason = false,
   }) async {
     final latest = _readFromStorage();
     final dateKey = StreakCalculator.dateKey(date);
@@ -211,19 +214,26 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
       amCheckedIds: effectiveAm,
       pmCheckedIds: effectivePm,
     );
+    final nextSkipReason = clearSkipReason ? null : current.skipReason;
 
     if (done == current.done &&
+        nextSkipReason == current.skipReason &&
         nextAm.length == current.amCheckedIds.length &&
         nextPm.length == current.pmCheckedIds.length) {
       return true;
     }
 
     final updated = Map<String, DailyLogRecord>.from(latest);
-    updated[dateKey] = DailyLogRecord(
-      amCheckedIds: Set<int>.unmodifiable(nextAm),
-      pmCheckedIds: Set<int>.unmodifiable(nextPm),
-      done: done,
-    );
+    if (nextAm.isEmpty && nextPm.isEmpty && !done && nextSkipReason == null) {
+      updated.remove(dateKey);
+    } else {
+      updated[dateKey] = DailyLogRecord(
+        amCheckedIds: Set<int>.unmodifiable(nextAm),
+        pmCheckedIds: Set<int>.unmodifiable(nextPm),
+        done: done,
+        skipReason: nextSkipReason,
+      );
+    }
 
     try {
       await _persist(updated);
@@ -240,6 +250,51 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
     } catch (e) {
       AppLogger.logError(
         'Error recomputing daily log after override: $e',
+        tag: 'DailyLogNotifier',
+      );
+      state = latest;
+      return false;
+    }
+  }
+
+  /// Sets or clears the optional skip reason tag for [date].
+  ///
+  /// A reason is only stored when [isSkipped] is `true` and [reason] is in
+  /// [kSkipReasons]; passing `isSkipped: false` clears any existing reason.
+  Future<bool> setSkipReason({
+    required DateTime date,
+    required String? reason,
+    required bool isSkipped,
+  }) async {
+    if (reason != null && !DailyLogRecord.isValidSkipReason(reason)) {
+      return false;
+    }
+    final nextReason = isSkipped ? reason : null;
+    final latest = _readFromStorage();
+    final dateKey = StreakCalculator.dateKey(date);
+    final current = latest[dateKey] ?? const DailyLogRecord();
+    if (current.skipReason == nextReason) return true;
+
+    final updated = Map<String, DailyLogRecord>.from(latest);
+    if (current.amCheckedIds.isEmpty &&
+        current.pmCheckedIds.isEmpty &&
+        !current.done &&
+        nextReason == null) {
+      updated.remove(dateKey);
+    } else {
+      updated[dateKey] = current.copyWith(
+        skipReason: nextReason,
+        clearSkipReason: nextReason == null,
+      );
+    }
+
+    try {
+      await _persist(updated);
+      state = Map<String, DailyLogRecord>.unmodifiable(updated);
+      return true;
+    } catch (e) {
+      AppLogger.logError(
+        'Error persisting skip reason: $e',
         tag: 'DailyLogNotifier',
       );
       state = latest;

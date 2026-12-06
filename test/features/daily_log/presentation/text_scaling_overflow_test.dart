@@ -9,6 +9,8 @@ import 'package:am_pm/features/daily_log/presentation/daily_log_view.dart';
 import 'package:am_pm/features/daily_log/presentation/history_view.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/reminders/presentation/views/reminders_view.dart';
+import 'package:am_pm/features/routine/domain/day_override.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/views/routine_view.dart';
 import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
@@ -627,5 +629,100 @@ void main() {
     final fieldWidget = tester.widget<TextFormField>(noteField);
     expect(fieldWidget.controller!.text.length, SkinCareProduct.maxNoteLength);
     expect(find.text('80/80'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Skip reason chips and History monthly skip summary wrap cleanly at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final dark in [false, true]) {
+      final store = _populatedStore();
+      await tester.pumpWidget(
+        _wrapAtScale2(const DailyLogView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // Skip Night in one tap from Adjust sheet.
+      final adjustNight = find.byTooltip('Adjust Night');
+      await tester.ensureVisible(adjustNight);
+      await tester.tap(adjustNight);
+      await tester.pumpAndSettle();
+
+      final skipBtn = find.text('Skip this routine');
+      await tester.ensureVisible(skipBtn);
+      await tester.tap(skipBtn);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // Optional chips appear; all 6 wrap without overflow.
+      expect(find.text('Reason (optional)'), findsOneWidget);
+      for (final tag in kSkipReasons) {
+        expect(find.text(tag), findsOneWidget);
+      }
+
+      // Select a reason chip, then dismiss; skip and reason remain.
+      final tiredChip = find.text('Tired');
+      await tester.ensureVisible(tiredChip);
+      await tester.tap(tiredChip);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final dismissBtn = find.byTooltip('Dismiss reason');
+      await tester.ensureVisible(dismissBtn);
+      await tester.tap(dismissBtn);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Reason (optional)'), findsNothing);
+      expect(find.text('Skipped for today'), findsOneWidget);
+      expect(find.text('Reason: Tired'), findsOneWidget);
+
+      // Navigate to History from Today: neutral monthly skip summary + day detail reason.
+      final historyBtn = find.byTooltip('History');
+      await tester.tap(historyBtn);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Skips this month: 1 - Tired 1'), findsOneWidget);
+
+      final today = DateTime.now();
+      final todayFinder = find.text('${today.day}').last;
+      await tester.ensureVisible(todayFinder);
+      await tester.tap(todayFinder);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Reason: Tired'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+
+    // Undo on Today clears both the skip and the stored skipReason.
+    final undoStore = _populatedStore();
+    final todayKey = StreakCalculator.dateKey(DateTime.now());
+    undoStore.data[dayOverridesStorageKey] = jsonEncode(
+      DayOverrideCodec.toJsonMap({
+        todayKey: const DaySlotOverrides(night: SlotOverride.skipSlot),
+      }),
+    );
+    undoStore.data[dailyLogStorageKey] = jsonEncode({
+      todayKey: const DailyLogRecord(skipReason: 'Travelling').toJson(),
+    });
+    await tester.pumpWidget(
+      _wrapAtScale2(const DailyLogView(), undoStore),
+    );
+    await tester.pumpAndSettle();
+    final undoBtn = find.text('Undo');
+    await tester.ensureVisible(undoBtn);
+    await tester.tap(undoBtn);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Skipped for today'), findsNothing);
+    expect(find.text('Reason (optional)'), findsNothing);
+    final rawLogs = undoStore.data[dailyLogStorageKey] as String?;
+    final decodedLogs = rawLogs == null
+        ? const <String, dynamic>{}
+        : jsonDecode(rawLogs) as Map<String, dynamic>;
+    expect(decodedLogs[todayKey]?['skipReason'], isNull);
   });
 }

@@ -36,6 +36,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
   late DateTime _today;
   Timer? _midnightTimer;
   bool _showHint = false;
+  final Set<WidgetSlot> _dismissedSkipReasonSlots = {};
 
   static DateTime _calendarDate(DateTime dt) =>
       DateTime(dt.year, dt.month, dt.day);
@@ -123,8 +124,20 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
       return;
     }
 
+    if (override == SlotOverride.skipSlot) {
+      setState(() {
+        _dismissedSkipReasonSlots.remove(slot);
+      });
+    } else if (isUndo || override == null) {
+      setState(() {
+        _dismissedSkipReasonSlots.remove(slot);
+      });
+    }
+
     final updatedOverride =
         ref.read(dayOverridesProvider)[StreakCalculator.dateKey(_today)];
+    final hasAnySkippedSlot = updatedOverride?.isMorningSkipped == true ||
+        updatedOverride?.isNightSkipped == true;
     final effectiveRoutine = IrritationModeResolver.resolveEffectiveDay(
       plan: plan,
       products: products,
@@ -138,8 +151,26 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
               date: _today,
               effectiveRoutine: effectiveRoutine,
               pruneToEffective: isUndo,
+              clearSkipReason: !hasAnySkippedSlot,
             );
     if (!logOk) {
+      Toast.showSaveErrorToast();
+    }
+  }
+
+  Future<void> _setSkipReason({
+    required WidgetSlot slot,
+    required String? reason,
+  }) async {
+    final todayOverride =
+        ref.read(dayOverridesProvider)[StreakCalculator.dateKey(_today)];
+    final isSkipped = todayOverride?.isSlotSkipped(slot) == true;
+    final ok = await ref.read(dailyLogProvider.notifier).setSkipReason(
+          date: _today,
+          reason: reason,
+          isSkipped: isSkipped,
+        );
+    if (!ok) {
       Toast.showSaveErrorToast();
     }
   }
@@ -676,7 +707,21 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                     steps: dayRoutine.am,
                     checkedIds: checkedAmIds,
                     activeOverride: todayOverride?.morning,
+                    skipReason: record.skipReason,
+                    showSkipReasonChips:
+                        todayOverride?.isMorningSkipped == true &&
+                            !_dismissedSkipReasonSlots
+                                .contains(WidgetSlot.morning),
                     isDark: isDark,
+                    onSelectSkipReason: (reason) => _setSkipReason(
+                      slot: WidgetSlot.morning,
+                      reason: reason,
+                    ),
+                    onDismissSkipReason: () {
+                      setState(() {
+                        _dismissedSkipReasonSlots.add(WidgetSlot.morning);
+                      });
+                    },
                     onAdjust: canAdjustMorning
                         ? () => _showAdjustSheet(
                               context: context,
@@ -723,7 +768,21 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                     steps: dayRoutine.pm,
                     checkedIds: checkedPmIds,
                     activeOverride: todayOverride?.night,
+                    skipReason: record.skipReason,
+                    showSkipReasonChips:
+                        todayOverride?.isNightSkipped == true &&
+                            !_dismissedSkipReasonSlots
+                                .contains(WidgetSlot.night),
                     isDark: isDark,
+                    onSelectSkipReason: (reason) => _setSkipReason(
+                      slot: WidgetSlot.night,
+                      reason: reason,
+                    ),
+                    onDismissSkipReason: () {
+                      setState(() {
+                        _dismissedSkipReasonSlots.add(WidgetSlot.night);
+                      });
+                    },
                     onAdjust: canAdjustNight
                         ? () => _showAdjustSheet(
                               context: context,
@@ -1036,7 +1095,11 @@ class _ChecklistSectionCard extends StatelessWidget {
   final List<RoutineStep> steps;
   final Set<int> checkedIds;
   final SlotOverride? activeOverride;
+  final String? skipReason;
+  final bool showSkipReasonChips;
   final bool isDark;
+  final ValueChanged<String?>? onSelectSkipReason;
+  final VoidCallback? onDismissSkipReason;
   final VoidCallback? onAdjust;
   final VoidCallback? onUndoOverride;
   final ValueChanged<int> onToggle;
@@ -1051,6 +1114,10 @@ class _ChecklistSectionCard extends StatelessWidget {
     this.badgeLabel,
     this.noteText,
     this.activeOverride,
+    this.skipReason,
+    this.showSkipReasonChips = false,
+    this.onSelectSkipReason,
+    this.onDismissSkipReason,
     this.onAdjust,
     this.onUndoOverride,
   });
@@ -1149,6 +1216,23 @@ class _ChecklistSectionCard extends StatelessWidget {
               onUndo: onUndoOverride!,
             ),
           ],
+          if (isSkipped && showSkipReasonChips && onSelectSkipReason != null) ...[
+            10.h.verticalSpace,
+            _SkipReasonChips(
+              selectedReason: skipReason,
+              isDark: isDark,
+              onSelect: onSelectSkipReason!,
+              onDismiss: onDismissSkipReason,
+            ),
+          ] else if (isSkipped && skipReason != null) ...[
+            8.h.verticalSpace,
+            TextWidget(
+              'Reason: $skipReason',
+              fontSize: kfsVeryTiny,
+              fontWeight: w400,
+              textColor: isDark ? Colors.white70 : Palette.text1,
+            ),
+          ],
           if (!isSkipped) ...[
             10.h.verticalSpace,
             if (steps.isEmpty)
@@ -1176,6 +1260,90 @@ class _ChecklistSectionCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _SkipReasonChips extends StatelessWidget {
+  final String? selectedReason;
+  final bool isDark;
+  final ValueChanged<String?> onSelect;
+  final VoidCallback? onDismiss;
+
+  const _SkipReasonChips({
+    required this.selectedReason,
+    required this.isDark,
+    required this.onSelect,
+    this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final chipBg =
+        isDark ? Palette.darkGrey.withValues(alpha: 0.25) : Palette.backgroundColor;
+    final selectedBg = Palette.primaryColor.withValues(alpha: 0.18);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextWidget(
+                'Reason (optional)',
+                fontSize: kfsVeryTiny,
+                fontWeight: w500,
+                textColor: isDark ? Colors.white70 : Palette.text1,
+              ),
+            ),
+            if (onDismiss != null)
+              IconButton(
+                tooltip: 'Dismiss reason',
+                icon: Icon(
+                  Icons.close,
+                  size: 18,
+                  color: isDark ? Colors.white70 : Palette.text1,
+                ),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(
+                  minWidth: 48,
+                  minHeight: 48,
+                ),
+                onPressed: onDismiss,
+              ),
+          ],
+        ),
+        4.h.verticalSpace,
+        Wrap(
+          spacing: 6.w,
+          runSpacing: 6.h,
+          children: [
+            for (final reason in kSkipReasons)
+              ChoiceChip(
+                label: TextWidget(
+                  reason,
+                  fontSize: kfsVeryTiny,
+                  fontWeight: selectedReason == reason ? w600 : w400,
+                  textColor: selectedReason == reason
+                      ? Palette.primaryColor
+                      : (isDark ? Colors.white : Palette.text2),
+                ),
+                selected: selectedReason == reason,
+                showCheckmark: false,
+                backgroundColor: chipBg,
+                selectedColor: selectedBg,
+                side: BorderSide(
+                  color: selectedReason == reason
+                      ? Palette.primaryColor
+                      : (isDark ? Palette.darkGrey : Palette.borderColor),
+                ),
+                onSelected: (_) {
+                  onSelect(selectedReason == reason ? null : reason);
+                },
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
