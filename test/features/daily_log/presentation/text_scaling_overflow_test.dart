@@ -11,6 +11,7 @@ import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifi
 import 'package:am_pm/features/reminders/presentation/views/reminders_view.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/minimal_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/views/routine_view.dart';
 import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
@@ -799,6 +800,127 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('5/5'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets(
+      'Minimal mode simplifies Today (morning and night), big Done button marks slot done, and Reset to defaults turns it off at textScale 2.0',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final notedProducts = [
+      SkinCareProduct(
+        id: 1,
+        name: 'Gentle Hydrating Cleanser',
+        type: ProductType.cleanser,
+        useTime: UseTime.both,
+        note: 'massage for 30s',
+      ),
+      SkinCareProduct(
+        id: 2,
+        name: 'Barrier Moisturizer',
+        type: ProductType.moisturizer,
+        useTime: UseTime.both,
+        note: 'on damp skin',
+      ),
+      SkinCareProduct(
+        id: 3,
+        name: 'Daily Mineral Sunscreen SPF 50',
+        type: ProductType.sunscreen,
+        useTime: UseTime.am,
+        note: 'two fingers',
+      ),
+    ];
+
+    for (final dark in [false, true]) {
+      final store = _FakeKeyValueStore({
+        productsStorageKey:
+            jsonEncode(notedProducts.map((p) => p.toJson()).toList()),
+        minimalModeStorageKey: true,
+      });
+
+      // Morning (< 15:00): only Morning shown; streak, notes, Night, extra cards hidden.
+      final morningTime = DateTime(2026, 12, 6, 9, 0);
+      await tester.pumpWidget(
+        _wrapAtScale2(
+          DailyLogView(now: () => morningTime),
+          store,
+          dark: dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Morning'), findsOneWidget);
+      expect(find.text('Night'), findsNothing);
+      expect(find.textContaining('Streak:'), findsNothing);
+      expect(find.text('Skin feels irritated'), findsNothing);
+      expect(find.text('massage for 30s'), findsNothing);
+      expect(find.text('two fingers'), findsNothing);
+      expect(find.text('Done'), findsOneWidget);
+
+      // Tapping big Done marks Morning done.
+      final doneBtn = find.text('Done');
+      await tester.ensureVisible(doneBtn);
+      await tester.tap(doneBtn);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Morning done'), findsOneWidget);
+
+      // Night (>= 15:00): only Night shown; Morning hidden; Done marks Night done.
+      await tester.pumpWidget(const SizedBox.shrink());
+      final nightTime = DateTime(2026, 12, 6, 21, 0);
+      await tester.pumpWidget(
+        _wrapAtScale2(
+          DailyLogView(now: () => nightTime),
+          store,
+          dark: dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Night'), findsOneWidget);
+      expect(find.text('Morning'), findsNothing);
+      expect(find.text('Done'), findsOneWidget);
+
+      // Settings: Minimal mode is on; Reset to defaults turns it off.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        _wrapAtScale2(const RemindersView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final minimalLabel = find.text('Minimal mode');
+      await tester.ensureVisible(minimalLabel);
+      await tester.pumpAndSettle();
+      expect(minimalLabel, findsOneWidget);
+
+      final resetBtn = find.text('Reset to defaults');
+      await tester.ensureVisible(resetBtn);
+      await tester.tap(resetBtn);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(store.data[minimalModeStorageKey], isFalse);
+
+      // Minimal mode OFF restores full Today with both slots, streak, and notes.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        _wrapAtScale2(
+          DailyLogView(now: () => morningTime),
+          store,
+          dark: dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Morning'), findsOneWidget);
+      expect(find.text('Night'), findsOneWidget);
+      expect(find.textContaining('Streak:'), findsOneWidget);
+      expect(find.text('massage for 30s'), findsNWidgets(2));
+      expect(find.text('Skin feels irritated'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });

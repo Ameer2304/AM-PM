@@ -15,6 +15,7 @@ import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/minimal_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/routine/presentation/widgets/irritation_mode_sheet.dart';
@@ -23,7 +24,9 @@ import 'package:am_pm/features/track_product/presentation/notifiers/skin_product
 import 'package:am_pm/features/widget/domain/widget_summary.dart';
 
 class DailyLogView extends ConsumerStatefulWidget {
-  const DailyLogView({super.key});
+  final DateTime Function()? now;
+
+  const DailyLogView({super.key, this.now});
 
   @override
   ConsumerState<DailyLogView> createState() => _DailyLogViewState();
@@ -41,11 +44,13 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
   static DateTime _calendarDate(DateTime dt) =>
       DateTime(dt.year, dt.month, dt.day);
 
+  DateTime _now() => widget.now?.call() ?? DateTime.now();
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _today = _calendarDate(DateTime.now());
+    _today = _calendarDate(_now());
     final dismissed =
         ref.read(sessionManagerProvider).getBool(_todayHintDismissedKey) ??
             false;
@@ -79,7 +84,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
 
   void _scheduleMidnightRefresh() {
     _midnightTimer?.cancel();
-    final now = DateTime.now();
+    final now = _now();
     final nextMidnight = DateTime(now.year, now.month, now.day + 1, 0, 0, 1);
     final delay = nextMidnight.difference(now);
     _midnightTimer = Timer(
@@ -95,7 +100,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
   void _refreshTodayIfNeeded() {
     ref.read(reminderSettingsProvider.notifier).clearExpiredPauseIfNeeded();
     ref.read(irritationModeProvider.notifier).clearExpiredIfNeeded();
-    final nowDate = _calendarDate(DateTime.now());
+    final nowDate = _calendarDate(_now());
     if (nowDate != _today) {
       setState(() {
         _today = nowDate;
@@ -493,6 +498,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
 
     final products = ref.watch(skinCareProductProvider);
     final config = ref.watch(routineConfigProvider);
+    final minimalMode = ref.watch(minimalModeProvider);
     final plan = ref.watch(routinePlanProvider);
     final logs = ref.watch(dailyLogProvider);
     final reminderSettings = ref.watch(reminderSettingsProvider);
@@ -577,6 +583,128 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
             : 'No strong actives on shelf to pause. Keeping gentle steps.')
         : null;
 
+    final currentSlot = WidgetSummaryBuilder.slotForTime(_now());
+    final isCurrentMorning = currentSlot == WidgetSlot.morning;
+    final currentSteps = isCurrentMorning ? dayRoutine.am : dayRoutine.pm;
+    final currentSlotDone = isCurrentMorning ? amDone : pmDone;
+    final currentSlotSkipped = isCurrentMorning
+        ? todayOverride?.isMorningSkipped == true
+        : todayOverride?.isNightSkipped == true;
+
+    Widget buildMorningCard() => _ChecklistSectionCard(
+          title: 'Morning',
+          icon: Icons.wb_sunny_outlined,
+          steps: dayRoutine.am,
+          checkedIds: checkedAmIds,
+          activeOverride: todayOverride?.morning,
+          skipReason: record.skipReason,
+          showSkipReasonChips: todayOverride?.isMorningSkipped == true &&
+              !_dismissedSkipReasonSlots.contains(WidgetSlot.morning),
+          showProductNotes: !minimalMode,
+          isDark: isDark,
+          onSelectSkipReason: (reason) => _setSkipReason(
+            slot: WidgetSlot.morning,
+            reason: reason,
+          ),
+          onDismissSkipReason: () {
+            setState(() {
+              _dismissedSkipReasonSlots.add(WidgetSlot.morning);
+            });
+          },
+          onAdjust: canAdjustMorning
+              ? () => _showAdjustSheet(
+                    context: context,
+                    slot: WidgetSlot.morning,
+                    modeBaselineDayRoutine: modeBaselineDayRoutine,
+                    effectiveDayRoutine: dayRoutine,
+                    plan: plan,
+                    irritationMode: irritationMode,
+                    products: products,
+                    isDark: isDark,
+                  )
+              : null,
+          onUndoOverride: todayOverride?.morning != null
+              ? () => _applySlotOverride(
+                    slot: WidgetSlot.morning,
+                    override: null,
+                    plan: plan,
+                    irritationMode: irritationMode,
+                    products: products,
+                    isUndo: true,
+                  )
+              : null,
+          onToggle: (productId) async {
+            final ok = await ref.read(dailyLogProvider.notifier).toggleStep(
+                  date: _today,
+                  isMorning: true,
+                  productId: productId,
+                  dayRoutine: dayRoutine,
+                );
+            if (!ok) {
+              Toast.showSaveErrorToast();
+            }
+          },
+        );
+
+    Widget buildNightCard() => _ChecklistSectionCard(
+          title: 'Night',
+          icon: Icons.nightlight_outlined,
+          badgeLabel: todayOverride?.isNightSkipped == true
+              ? null
+              : dayRoutine.pmLabel,
+          noteText: minimalMode ? null : nightRecoveryNote,
+          steps: dayRoutine.pm,
+          checkedIds: checkedPmIds,
+          activeOverride: todayOverride?.night,
+          skipReason: record.skipReason,
+          showSkipReasonChips: todayOverride?.isNightSkipped == true &&
+              !_dismissedSkipReasonSlots.contains(WidgetSlot.night),
+          showProductNotes: !minimalMode,
+          isDark: isDark,
+          onSelectSkipReason: (reason) => _setSkipReason(
+            slot: WidgetSlot.night,
+            reason: reason,
+          ),
+          onDismissSkipReason: () {
+            setState(() {
+              _dismissedSkipReasonSlots.add(WidgetSlot.night);
+            });
+          },
+          onAdjust: canAdjustNight
+              ? () => _showAdjustSheet(
+                    context: context,
+                    slot: WidgetSlot.night,
+                    modeBaselineDayRoutine: modeBaselineDayRoutine,
+                    effectiveDayRoutine: dayRoutine,
+                    plan: plan,
+                    irritationMode: irritationMode,
+                    products: products,
+                    isDark: isDark,
+                  )
+              : null,
+          onUndoOverride: todayOverride?.night != null
+              ? () => _applySlotOverride(
+                    slot: WidgetSlot.night,
+                    override: null,
+                    plan: plan,
+                    irritationMode: irritationMode,
+                    products: products,
+                    isUndo: true,
+                  )
+              : null,
+          onToggle: (productId) async {
+            final ok = await ref.read(dailyLogProvider.notifier).toggleStep(
+                  date: _today,
+                  isMorning: false,
+                  productId: productId,
+                  dayRoutine: dayRoutine,
+                );
+            if (!ok) {
+              Toast.showSaveErrorToast();
+            }
+          },
+        );
+
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     return Scaffold(
       appBar: AppBar(
@@ -637,7 +765,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
       body: products.isEmpty
           ? Column(
               children: [
-                if (_showHint)
+                if (_showHint && !minimalMode)
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: kGlobalPadding,
@@ -673,182 +801,124 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (_showHint) ...[
-                    HintTipCard(
-                      message:
-                          'Check off each step as you do it to build your streak',
-                      onDismiss: _dismissHint,
-                    ),
-                    12.h.verticalSpace,
-                  ],
-                  _StreakLine(
-                    streak: streak,
-                    label: streakText,
-                    milestone: milestone,
-                    isDark: isDark,
-                  ),
-                  if (isIrritationEffective) ...[
-                    12.h.verticalSpace,
-                    IrritationStatusBanner(
-                      mode: irritationMode,
-                      today: _today,
-                      isDark: isDark,
-                      onEndEarly: () => endIrritationModeWithUiEffects(
-                        ref: ref,
-                        today: _today,
-                      ),
-                    ),
-                  ],
-                  14.h.verticalSpace,
-                  _ChecklistSectionCard(
-                    title: 'Morning',
-                    icon: Icons.wb_sunny_outlined,
-                    steps: dayRoutine.am,
-                    checkedIds: checkedAmIds,
-                    activeOverride: todayOverride?.morning,
-                    skipReason: record.skipReason,
-                    showSkipReasonChips:
-                        todayOverride?.isMorningSkipped == true &&
-                            !_dismissedSkipReasonSlots
-                                .contains(WidgetSlot.morning),
-                    isDark: isDark,
-                    onSelectSkipReason: (reason) => _setSkipReason(
-                      slot: WidgetSlot.morning,
-                      reason: reason,
-                    ),
-                    onDismissSkipReason: () {
-                      setState(() {
-                        _dismissedSkipReasonSlots.add(WidgetSlot.morning);
-                      });
-                    },
-                    onAdjust: canAdjustMorning
-                        ? () => _showAdjustSheet(
-                              context: context,
-                              slot: WidgetSlot.morning,
-                              modeBaselineDayRoutine: modeBaselineDayRoutine,
-                              effectiveDayRoutine: dayRoutine,
-                              plan: plan,
-                              irritationMode: irritationMode,
-                              products: products,
-                              isDark: isDark,
-                            )
-                        : null,
-                    onUndoOverride: todayOverride?.morning != null
-                        ? () => _applySlotOverride(
-                              slot: WidgetSlot.morning,
-                              override: null,
-                              plan: plan,
-                              irritationMode: irritationMode,
-                              products: products,
-                              isUndo: true,
-                            )
-                        : null,
-                    onToggle: (productId) async {
-                      final ok =
-                          await ref.read(dailyLogProvider.notifier).toggleStep(
-                                date: _today,
-                                isMorning: true,
-                                productId: productId,
-                                dayRoutine: dayRoutine,
-                              );
-                      if (!ok) {
-                        Toast.showSaveErrorToast();
-                      }
-                    },
-                  ),
-                  14.h.verticalSpace,
-                  _ChecklistSectionCard(
-                    title: 'Night',
-                    icon: Icons.nightlight_outlined,
-                    badgeLabel: todayOverride?.isNightSkipped == true
-                        ? null
-                        : dayRoutine.pmLabel,
-                    noteText: nightRecoveryNote,
-                    steps: dayRoutine.pm,
-                    checkedIds: checkedPmIds,
-                    activeOverride: todayOverride?.night,
-                    skipReason: record.skipReason,
-                    showSkipReasonChips:
-                        todayOverride?.isNightSkipped == true &&
-                            !_dismissedSkipReasonSlots
-                                .contains(WidgetSlot.night),
-                    isDark: isDark,
-                    onSelectSkipReason: (reason) => _setSkipReason(
-                      slot: WidgetSlot.night,
-                      reason: reason,
-                    ),
-                    onDismissSkipReason: () {
-                      setState(() {
-                        _dismissedSkipReasonSlots.add(WidgetSlot.night);
-                      });
-                    },
-                    onAdjust: canAdjustNight
-                        ? () => _showAdjustSheet(
-                              context: context,
-                              slot: WidgetSlot.night,
-                              modeBaselineDayRoutine: modeBaselineDayRoutine,
-                              effectiveDayRoutine: dayRoutine,
-                              plan: plan,
-                              irritationMode: irritationMode,
-                              products: products,
-                              isDark: isDark,
-                            )
-                        : null,
-                    onUndoOverride: todayOverride?.night != null
-                        ? () => _applySlotOverride(
-                              slot: WidgetSlot.night,
-                              override: null,
-                              plan: plan,
-                              irritationMode: irritationMode,
-                              products: products,
-                              isUndo: true,
-                            )
-                        : null,
-                    onToggle: (productId) async {
-                      final ok =
-                          await ref.read(dailyLogProvider.notifier).toggleStep(
-                                date: _today,
-                                isMorning: false,
-                                productId: productId,
-                                dayRoutine: dayRoutine,
-                              );
-                      if (!ok) {
-                        Toast.showSaveErrorToast();
-                      }
-                    },
-                  ),
-                  if (!isIrritationEffective) ...[
-                    14.h.verticalSpace,
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () => showIrritationModeSheet(
-                          context: context,
-                          ref: ref,
-                          today: _today,
-                        ),
-                        icon: const Icon(Icons.healing_outlined, size: 18),
-                        label: const Text(
-                          'Skin feels irritated',
-                          textAlign: TextAlign.center,
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Palette.primaryColor,
-                          side: BorderSide(
-                            color: isDark
-                                ? Palette.darkGrey
-                                : Palette.borderColor,
+                children: minimalMode
+                    ? [
+                        isCurrentMorning ? buildMorningCard() : buildNightCard(),
+                        if (!currentSlotSkipped && currentSteps.isNotEmpty) ...[
+                          16.h.verticalSpace,
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: currentSlotDone
+                                  ? null
+                                  : () async {
+                                      final ok = await ref
+                                          .read(dailyLogProvider.notifier)
+                                          .markSlotDone(
+                                            date: _today,
+                                            slot: currentSlot,
+                                            dayRoutine: dayRoutine,
+                                          );
+                                      if (!ok) {
+                                        Toast.showSaveErrorToast();
+                                      }
+                                    },
+                              icon: Icon(
+                                currentSlotDone
+                                    ? Icons.check_circle_outline
+                                    : Icons.check_rounded,
+                                size: 22,
+                              ),
+                              label: Text(
+                                currentSlotDone
+                                    ? '${currentSlot.displayName} done'
+                                    : 'Done',
+                                textAlign: TextAlign.center,
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Palette.primaryColor,
+                                foregroundColor: Colors.white,
+                                disabledBackgroundColor: Palette.primaryColor
+                                    .withValues(alpha: isDark ? 0.30 : 0.18),
+                                disabledForegroundColor: isDark
+                                    ? Colors.white70
+                                    : Palette.primaryColor,
+                                minimumSize: const Size(double.infinity, 56),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 16.w,
+                                  vertical: 14.h,
+                                ),
+                              ),
+                            ),
                           ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                        ],
+                      ]
+                    : [
+                        if (_showHint) ...[
+                          HintTipCard(
+                            message:
+                                'Check off each step as you do it to build your streak',
+                            onDismiss: _dismissHint,
                           ),
-                          padding: EdgeInsets.symmetric(vertical: 12.h),
+                          12.h.verticalSpace,
+                        ],
+                        _StreakLine(
+                          streak: streak,
+                          label: streakText,
+                          milestone: milestone,
+                          isDark: isDark,
                         ),
-                      ),
-                    ),
-                  ],
-                ],
+                        if (isIrritationEffective) ...[
+                          12.h.verticalSpace,
+                          IrritationStatusBanner(
+                            mode: irritationMode,
+                            today: _today,
+                            isDark: isDark,
+                            onEndEarly: () => endIrritationModeWithUiEffects(
+                              ref: ref,
+                              today: _today,
+                            ),
+                          ),
+                        ],
+                        14.h.verticalSpace,
+                        buildMorningCard(),
+                        14.h.verticalSpace,
+                        buildNightCard(),
+                        if (!isIrritationEffective) ...[
+                          14.h.verticalSpace,
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: () => showIrritationModeSheet(
+                                context: context,
+                                ref: ref,
+                                today: _today,
+                              ),
+                              icon:
+                                  const Icon(Icons.healing_outlined, size: 18),
+                              label: const Text(
+                                'Skin feels irritated',
+                                textAlign: TextAlign.center,
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Palette.primaryColor,
+                                side: BorderSide(
+                                  color: isDark
+                                      ? Palette.darkGrey
+                                      : Palette.borderColor,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                padding: EdgeInsets.symmetric(vertical: 12.h),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
               ),
             ),
     );
@@ -1097,6 +1167,7 @@ class _ChecklistSectionCard extends StatelessWidget {
   final SlotOverride? activeOverride;
   final String? skipReason;
   final bool showSkipReasonChips;
+  final bool showProductNotes;
   final bool isDark;
   final ValueChanged<String?>? onSelectSkipReason;
   final VoidCallback? onDismissSkipReason;
@@ -1116,6 +1187,7 @@ class _ChecklistSectionCard extends StatelessWidget {
     this.activeOverride,
     this.skipReason,
     this.showSkipReasonChips = false,
+    this.showProductNotes = true,
     this.onSelectSkipReason,
     this.onDismissSkipReason,
     this.onAdjust,
@@ -1251,6 +1323,7 @@ class _ChecklistSectionCard extends StatelessWidget {
                     _ChecklistStepRow(
                       step: steps[i],
                       isChecked: checkedIds.contains(steps[i].product.id),
+                      showNote: showProductNotes,
                       isDark: isDark,
                       onToggle: () => onToggle(steps[i].product.id),
                     ),
@@ -1351,6 +1424,7 @@ class _SkipReasonChips extends StatelessWidget {
 class _ChecklistStepRow extends StatelessWidget {
   final RoutineStep step;
   final bool isChecked;
+  final bool showNote;
   final bool isDark;
   final VoidCallback onToggle;
 
@@ -1359,6 +1433,7 @@ class _ChecklistStepRow extends StatelessWidget {
     required this.isChecked,
     required this.isDark,
     required this.onToggle,
+    this.showNote = true,
   });
 
   @override
@@ -1408,7 +1483,7 @@ class _ChecklistStepRow extends StatelessWidget {
                       fontWeight: w500,
                       textColor: nameColor,
                     ),
-                    if (step.product.note != null) ...[
+                    if (showNote && step.product.note != null) ...[
                       2.h.verticalSpace,
                       TextWidget(
                         step.product.note!,
@@ -1417,12 +1492,13 @@ class _ChecklistStepRow extends StatelessWidget {
                         textColor: typeColor,
                       ),
                     ],
-                    TextWidget(
-                      step.detailLabel,
-                      fontSize: kfsVeryTiny,
-                      fontWeight: w400,
-                      textColor: typeColor,
-                    ),
+                    if (showNote)
+                      TextWidget(
+                        step.detailLabel,
+                        fontSize: kfsVeryTiny,
+                        fontWeight: w400,
+                        textColor: typeColor,
+                      ),
                   ],
                 ),
               ),

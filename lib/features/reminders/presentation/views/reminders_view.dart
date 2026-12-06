@@ -9,6 +9,7 @@ import 'package:am_pm/features/reminders/presentation/notifiers/reminder_setting
 import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/minimal_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/routine/presentation/widgets/irritation_mode_sheet.dart';
@@ -197,6 +198,8 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
     final notifier = ref.read(reminderSettingsProvider.notifier);
     final routineConfig = ref.watch(routineConfigProvider);
     final routineConfigNotifier = ref.read(routineConfigProvider.notifier);
+    final minimalMode = ref.watch(minimalModeProvider);
+    final minimalModeNotifier = ref.read(minimalModeProvider.notifier);
     final routinePlan = ref.watch(routinePlanProvider);
     final irritationMode = ref.watch(irritationModeProvider);
     final themeMode = ref.watch(themeModeProvider);
@@ -371,9 +374,15 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
                     textColor: isDark ? Colors.white : Palette.text2,
                   ),
                   TextButton(
-                    onPressed: routineConfig.isDefault
+                    onPressed: (routineConfig.isDefault && !minimalMode)
                         ? null
-                        : () => _runSave(routineConfigNotifier.resetToDefaults),
+                        : () => _runSave(() async {
+                              final configOk =
+                                  await routineConfigNotifier.resetToDefaults();
+                              final minimalOk =
+                                  await minimalModeNotifier.resetToDefault();
+                              return configOk && minimalOk;
+                            }),
                     style: TextButton.styleFrom(
                       foregroundColor: Palette.primaryColor,
                       padding: EdgeInsets.symmetric(horizontal: 8.w),
@@ -389,6 +398,7 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
             _RoutineConfigCard(
               config: routineConfig,
               plan: routinePlan,
+              minimalMode: minimalMode,
               isDark: isDark,
               onSelectExperienceLevel: (level) => _runSave(
                 () => routineConfigNotifier.applyExperienceLevel(level),
@@ -401,6 +411,8 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
                   _runSave(() => routineConfigNotifier.setMaskNights(v)),
               onToggleBufferRetinol: (v) =>
                   _runSave(() => routineConfigNotifier.setBufferRetinol(v)),
+              onToggleMinimalMode: (v) =>
+                  _runSave(() => minimalModeNotifier.setMinimalMode(v)),
             ),
             14.h.verticalSpace,
             _IrritationModeRowCard(
@@ -966,22 +978,26 @@ class _PauseRemindersCard extends StatelessWidget {
 class _RoutineConfigCard extends StatelessWidget {
   final RoutineConfig config;
   final RoutinePlan plan;
+  final bool minimalMode;
   final bool isDark;
   final ValueChanged<ExperienceLevel> onSelectExperienceLevel;
   final ValueChanged<int> onChangeRetinol;
   final ValueChanged<int> onChangeAha;
   final ValueChanged<int> onChangeMask;
   final ValueChanged<bool> onToggleBufferRetinol;
+  final ValueChanged<bool> onToggleMinimalMode;
 
   const _RoutineConfigCard({
     required this.config,
     required this.plan,
+    required this.minimalMode,
     required this.isDark,
     required this.onSelectExperienceLevel,
     required this.onChangeRetinol,
     required this.onChangeAha,
     required this.onChangeMask,
     required this.onToggleBufferRetinol,
+    required this.onToggleMinimalMode,
   });
 
   @override
@@ -1170,6 +1186,52 @@ class _RoutineConfigCard extends StatelessWidget {
               textColor: Palette.bg4,
             ),
           ],
+          Divider(
+            height: 20.h,
+            color: isDark ? Palette.darkGrey : Palette.borderColor,
+          ),
+          MergeSemantics(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => onToggleMinimalMode(!minimalMode),
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 4.h),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          TextWidget(
+                            'Minimal mode',
+                            fontSize: kfsTiny,
+                            fontWeight: w500,
+                            textColor: isDark ? Colors.white : Palette.text2,
+                          ),
+                          4.h.verticalSpace,
+                          TextWidget(
+                            'Today shows only the current routine with a big Done button. No data or reminders change.',
+                            fontSize: kfsVeryTiny,
+                            fontWeight: w400,
+                            textColor:
+                                isDark ? Colors.white70 : Palette.text1,
+                          ),
+                        ],
+                      ),
+                    ),
+                    8.w.horizontalSpace,
+                    Switch(
+                      value: minimalMode,
+                      onChanged: onToggleMinimalMode,
+                      activeTrackColor: Palette.primaryColor,
+                      activeThumbColor: Colors.white,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
