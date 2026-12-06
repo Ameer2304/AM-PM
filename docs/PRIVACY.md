@@ -1,13 +1,13 @@
 # AM/PM Privacy & Data Handling
 
-- **Version:** `1.9.0` (`1.9.0+18`)
-- **Last updated:** 2026-12-03
+- **Version:** `1.13.0` (`1.13.0+22`)
+- **Last updated:** 2026-12-06
 
 ## 1. Local-Only Storage
 
 All data created in AM/PM stays on your Android device inside the app's private storage:
 
-- **Hive box (`am_pm_local_cache`):** Product shelf, daily checklist history, routine frequency settings, single-day overrides, irritation mode window, reminder settings, paused dates, theme preference, first-run tip flags, last backup timestamp, and any preserved corrupt startup payloads.
+- **Hive box (`am_pm_local_cache`):** Product shelf (including optional step notes and 1–5 ratings), daily checklist history (including optional skip reason tags), routine frequency and retinol-buffering settings, minimal mode preference, single-day overrides, irritation mode window, reminder settings, paused dates, theme preference, first-run tip flags, last backup timestamp, and any preserved corrupt startup payloads.
 - **Android `SharedPreferences` (`am_pm_widget_prefs`):** Cached daily routine summary and callback handle for the home screen widget.
 
 AM/PM has no user accounts, no sign-in, no cloud sync, no telemetry, and no ads.
@@ -15,7 +15,7 @@ AM/PM has no user accounts, no sign-in, no cloud sync, no telemetry, and no ads.
 ## 2. Network Audit
 
 - **Application code (`lib/`):** Audited with regex search across `lib/` for HTTP clients, sockets, and URL network requests — **zero network calls exist**.
-- **Release APK permissions (`dist/AM-PM-1.9.0-arm64.apk`):** Verified with `aapt2 dump permissions` and `badging` — **no `INTERNET` and no `ACCESS_NETWORK_STATE` permission** exist in the release build.
+- **Release APK permissions (`dist/AM-PM-1.13.0-arm64.apk`):** Verified with `aapt2 dump permissions` and `badging` — **no `INTERNET` and no `ACCESS_NETWORK_STATE` permission** exist in the release build.
 - **Debug/Profile builds only:** `android/app/src/debug/AndroidManifest.xml` and `android/app/src/profile/AndroidManifest.xml` include `android.permission.INTERNET` as required by Flutter's development toolchain (hot reload and DevTools). These manifests are excluded from release builds.
 
 ## 3. Android Permissions
@@ -37,7 +37,7 @@ AM/PM requests **no** storage, camera, microphone, location, contacts, or networ
 When you tap **Export backup** in Settings:
 
 - AM/PM writes `am_pm_backup_YYYY-MM-DD.json` to the app's private cache directory (`Directory.systemTemp`) and hands it to the Android share sheet (`share_plus`).
-- **Contents:** Export metadata (`app`, `schemaVersion`, `exportedAt`, `appVersion`), all shelf products (names, types, actives, opened/expiry dates, expiry reminders), daily checklist history (`am`, `pm`, `done` per date), reminder times and enabled flags, pause dates, theme preference, weekly routine frequency settings, single-day overrides, and optional irritation mode window. See [BACKUP_FORMAT.md](BACKUP_FORMAT.md) for the exact schema.
+- **Contents:** Export metadata (`app`, `schemaVersion`, `exportedAt`, `appVersion`), all shelf products (names, types, actives, opened/expiry dates, expiry reminders, optional notes and 1–5 ratings), daily checklist history (`am`, `pm`, `done`, and optional `skipReason` per date), reminder times and enabled flags, pause dates, theme preference, weekly routine frequency and retinol-buffering settings, single-day overrides, and optional irritation mode window. See [BACKUP_FORMAT.md](BACKUP_FORMAT.md) for the exact schema. (UI-only flags including minimal mode stay local and are not exported.)
 - **Unencrypted JSON:** Exported backups are **plain, unencrypted UTF-8 JSON**. Once shared, the file is stored or transmitted wherever you choose (local Downloads folder, cloud drive, messaging app, or email). Treat backup files accordingly and delete old copies you no longer want.
 
 When you tap **Export history as CSV** (in Settings -> Backup or the History screen menu):

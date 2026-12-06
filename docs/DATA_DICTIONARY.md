@@ -1,6 +1,6 @@
 # AM/PM Data Dictionary
 
-- **Version:** `1.12.0` (`1.12.0+21`)
+- **Version:** `1.13.0` (`1.13.0+22`)
 - **Last updated:** 2026-12-06
 - **Backup schema companion:** [BACKUP_FORMAT.md](BACKUP_FORMAT.md) (`schemaVersion: 1`)
 
@@ -17,6 +17,7 @@ All app persistence is local to the Android device. Flutter state lives in one H
 | `am_pm_day_overrides` | `String` (JSON object) | Yes (optional `data.dayOverrides`) | `DayOverridesNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `DayOverridesNotifier`, `BackupService` |
 | `am_pm_irritation_mode` | `String` (JSON object) | Yes (optional `data.irritationMode`) | `IrritationModeNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `IrritationModeNotifier`, `BackupService` |
 | `am_pm_theme_mode` | `String` (legacy `bool` tolerated on read) | Yes (`data.themeMode`) | `ThemeModeNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `ThemeModeNotifier`, `BackupService` |
+| `am_pm_minimal_mode` | `bool` | No (UI-only preference) | `MinimalModeNotifier`, `DailyLogView`, `RemindersView` | `MinimalModeNotifier` |
 | `am_pm_hint_today_dismissed` | `bool` | No | `DailyLogView` | `DailyLogView` |
 | `am_pm_hint_shelf_dismissed` | `bool` | No | `TrackProductView` | `TrackProductView` |
 | `am_pm_last_backup_at` | `String` (ISO-8601) | No | `LastBackupNotifier` | `LastBackupNotifier` |
@@ -39,6 +40,7 @@ JSON array of product objects (`lib/features/track_product/domain/models/skincar
 | `expiryDate` | `int` | No (omitted if null) | `null` | Unix epoch milliseconds. |
 | `expiryReminder` | `String` | No (omitted if null) | `null` | `"1 week before"`, `"2 weeks before"`, or `"1 month before"` (enum names also accepted on read). Forced to `null` whenever `expiryDate == null`. |
 | `note` | `String` | No (omitted if null/empty) | `null` | Optional short usage reminder (`1.12.0+`), e.g. `"wait 2 min"`. Trimmed; empty becomes `null`. Max `80` characters (`SkinCareProduct.maxNoteLength`), enforced in UI, model (`fromJson`), and `BackupCodec.decode` (non-string or length `> 80` fails decode). |
+| `rating` | `int` | No (omitted if null) | `null` | Optional integer rating `1..5` (`1.13.0+`, `SkinCareProduct.minRating..maxRating`). Missing or out-of-range/non-int reads as `null` locally; in `BackupCodec.decode`, a present non-int or out-of-range value fails decode (`invalidProduct`). |
 
 ### `am_pm_daily_logs` (`Map<String, DailyLogRecord>`)
 
@@ -50,6 +52,7 @@ JSON object keyed by local calendar date `"yyyy-MM-dd"` (`lib/features/daily_log
 | `am` | `Array<int>` | Yes | `[]` | Sorted list of checked morning product IDs. |
 | `pm` | `Array<int>` | Yes | `[]` | Sorted list of checked night product IDs. |
 | `done` | `bool` | Yes | `false` | `true` iff at least one section has steps and every non-empty section has all planned product IDs checked. |
+| `skipReason` | `String` | No (omitted if null) | `null` | Optional skip reason tag (`1.13.0+`) from fixed set `kSkipReasons`: `"Tired"`, `"Irritated skin"`, `"Travelling"`, `"Out of product"`, `"Forgot"`, `"Other"`. Only valid on a skipped slot; clearing the skip clears it. Unknown/non-string values on local read fall back to `"Other"`; in `BackupCodec.decode`, any present value outside `kSkipReasons` rejects the entire import (`invalidSection`). |
 
 ### `am_pm_reminder_settings` (`ReminderSettings`)
 
@@ -112,6 +115,7 @@ JSON object (`lib/features/routine/domain/irritation_mode.dart`):
 | Key | Type | Default | Allowed Values / Notes |
 |---|---|---|---|
 | `am_pm_theme_mode` | `String` | `"system"` | `"system"`, `"light"`, `"dark"`. Legacy `bool` (`true` -> `"dark"`, `false` -> `"light"`) tolerated on read. |
+| `am_pm_minimal_mode` | `bool` | `false` | `true` enables Today minimal layout (current slot + big Done button). Excluded from backups (UI-only preference); corrupt non-bool preserved under `am_pm_corrupt_minimal_mode_<ts>` and reads `false`; reset to `false` by **Reset to defaults**. |
 | `am_pm_hint_today_dismissed` | `bool` | `false` | `true` once dismissed. |
 | `am_pm_hint_shelf_dismissed` | `bool` | `false` | `true` once dismissed. |
 | `am_pm_last_backup_at` | `String` | `null` | ISO-8601 timestamp string; written only when share sheet reports `ShareResultStatus.success`. |
@@ -133,6 +137,7 @@ When startup decoding fails for a persisted key, `SessionManager.preserveCorrupt
 | `day_overrides` | `am_pm_day_overrides` | `DayOverridesNotifier._load` |
 | `irritation_mode` | `am_pm_irritation_mode` | `IrritationModeNotifier._load` |
 | `theme_mode` | `am_pm_theme_mode` | `ThemeModeNotifier._loadInitialThemeMode` |
+| `minimal_mode` | `am_pm_minimal_mode` | `MinimalModeNotifier._loadInitial` |
 
 ## 4. Notification IDs & Channels
 
@@ -186,4 +191,4 @@ Each `am` / `pm` `WidgetSlotSummary` object contains:
 
 ## 6. Backup Consistency Summary
 
-Exact backup envelope, validation failures, and atomic 7-key restore ordering (`themeMode` -> `routineConfig` -> `reminderSettings` -> `dailyLogs` -> `dayOverrides` -> `irritationMode` -> `products` last, with snapshot rollback on failure) are specified in [BACKUP_FORMAT.md](BACKUP_FORMAT.md). Both documents share identical field names, `1..2147482999` product ID rules, optional `note` (`<= 80` chars) on products, `RoutineConfig` limits (`0..3` retinol/AHA, `0..(7 - retinol - AHA)` mask, optional boolean `bufferRetinol`), optional `routineConfig`/`dayOverrides`/`irritationMode` handling, and clearing of expired `irritationMode` on apply.
+Exact backup envelope, validation failures, and atomic 7-key restore ordering (`themeMode` -> `routineConfig` -> `reminderSettings` -> `dailyLogs` -> `dayOverrides` -> `irritationMode` -> `products` last, with snapshot rollback on failure) are specified in [BACKUP_FORMAT.md](BACKUP_FORMAT.md). Both documents share identical field names, `1..2147482999` product ID rules, optional `note` (`<= 80` chars) and `rating` (`1..5`) on products, optional `skipReason` (`kSkipReasons`) on daily logs, `RoutineConfig` limits (`0..3` retinol/AHA, `0..(7 - retinol - AHA)` mask, optional boolean `bufferRetinol`), optional `routineConfig`/`dayOverrides`/`irritationMode` handling, UI-only exclusion of `am_pm_minimal_mode`, and clearing of expired `irritationMode` on apply.

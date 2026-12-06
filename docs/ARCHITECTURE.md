@@ -42,6 +42,7 @@ All state is managed with `flutter_riverpod` (`^2.6.1`). The dependency graph is
 | `navNotifier` | `NotifierProvider<NavBarNotifier, int>` | reads `Setup.notificationService` on build | Active bottom-nav tab index (`0` Today, `1` Routine, `2` Shelf). |
 | `skinCareProductProvider` | `StateNotifierProvider<ProductNotifier, List<SkinCareProduct>>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Product shelf CRUD, Hive persistence, and expiry notification scheduling. |
 | `routineConfigProvider` | `StateNotifierProvider<RoutineConfigNotifier, RoutineConfig>` | reads `sessionManagerProvider` | Persists weekly retinol (`0..3`), AHA (`0..3`), mask (`0..(7 - retinol - AHA)`), and optional `bufferRetinol` (`am_pm_routine_config`); derives experience level via `experienceLevelFor`. |
+| `minimalModeProvider` | `StateNotifierProvider<MinimalModeNotifier, bool>` | reads `sessionManagerProvider` | Persists the Today Minimal mode switch (`am_pm_minimal_mode`, default `false`, excluded from backups, reset to `false` by Reset to defaults). |
 | `routinePlanProvider` | `Provider<RoutinePlan>` | watches `skinCareProductProvider`, `routineConfigProvider` | Recomputes the 7-day `RoutinePlan` via `RoutinePlanner.generate` (wrapping `RoutineEngine.generate` + `applyRetinolBuffer`) whenever the shelf or routine config changes (and when invalidated at midnight). |
 | `dayOverridesProvider` | `StateNotifierProvider<DayOverridesNotifier, Map<String, DaySlotOverrides>>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Persists per-date, per-slot single-day overrides (`am_pm_day_overrides`), prunes entries older than 60 days on load, drops pre-existing strong swaps when Irritation Mode starts, and cancels pending snoozes, override one-shots, and day-0 irritation one-shots on today's skip or undo. |
 | `irritationModeProvider` | `StateNotifierProvider<IrritationModeNotifier, IrritationMode?>` | reads `sessionManagerProvider` | Persists `IrritationMode` (`am_pm_irritation_mode`), auto-clears expired windows on load/midnight refresh, and supports persist-before-mutate `start` / `endEarly`. |
@@ -57,11 +58,11 @@ All state is managed with `flutter_riverpod` (`^2.6.1`). The dependency graph is
 UI bindings:
 - `AmPmApp` watches `themeModeProvider`, `reminderSchedulerProvider`, and `widgetSyncProvider`, and reads `dayOverridesProvider` and `irritationModeProvider` when handling live widget/notification actions.
 - `NavBarView` watches `navNotifier`.
-- `DailyLogView` watches `skinCareProductProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, `dayOverridesProvider`, `irritationModeProvider`, and listens to `navNotifier`.
-- `HistoryView` (pushed from Today's header) watches `dailyLogProvider`, `reminderSettingsProvider`, `dayOverridesProvider`, `irritationModeProvider`, and `routinePlanProvider` (for today's step totals in the day sheet), rendering monthly views in-memory via `HistoryCalendarBuilder` and `StreakCalculator`.
+- `DailyLogView` watches `skinCareProductProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, `dayOverridesProvider`, `irritationModeProvider`, `minimalModeProvider`, and listens to `navNotifier`.
+- `HistoryView` (pushed from Today's header) watches `dailyLogProvider`, `reminderSettingsProvider`, `dayOverridesProvider`, `irritationModeProvider`, and `routinePlanProvider` (for today's step totals in the day sheet), rendering monthly views and monthly skip counts in-memory via `HistoryCalendarBuilder` and `StreakCalculator`.
 - `RoutineView` watches `skinCareProductProvider`, `routinePlanProvider`, `routineConfigProvider`, `dayOverridesProvider`, and `irritationModeProvider`, formats `routinePlanProvider` via `formatWeeklyPlan` for the app bar share action, and computes read-only date previews via `previewRoutineFor`.
 - `TrackProductView` watches `skinCareProductProvider` and `routinePlanProvider` (for the collapsible `Actives overview` card via `activesOverview`).
-- `RemindersView` (Settings) watches `reminderSettingsProvider`, `routineConfigProvider`, `routinePlanProvider`, `irritationModeProvider`, `themeModeProvider`, and `lastBackupProvider`, and pushes `AboutView`.
+- `RemindersView` (Settings) watches `reminderSettingsProvider`, `routineConfigProvider`, `routinePlanProvider`, `minimalModeProvider`, `irritationModeProvider`, `themeModeProvider`, and `lastBackupProvider`, and pushes `AboutView`.
 
 ## 3. Local Storage (Hive)
 
@@ -69,13 +70,14 @@ All persisted data lives in a single Hive box named **`am_pm_local_cache`** (ope
 
 | Hive Key | Dart Type Stored | Owner | JSON / Value Shape |
 |---|---|---|---|
-| `am_pm_products_list` | `String` (JSON array) | `ProductNotifier` | `[{"id": 123456, "name": "Gentle Cleanser", "type": "cleanser", "useTime": "both", "actives": ["niacinamide"], "openedDate": 1764288000000, "expiryDate": 1795824000000, "expiryReminder": "1 week before", "note": "wait 2 min"}]` (`openedDate`, `expiryDate`, `expiryReminder`, `note` omitted when null) |
-| `am_pm_daily_logs` | `String` (JSON object) | `DailyLogNotifier` | `{"2026-11-28": {"am": [1, 4, 5, 6], "pm": [1, 3, 4, 5], "done": true}}` |
+| `am_pm_products_list` | `String` (JSON array) | `ProductNotifier` | `[{"id": 123456, "name": "Gentle Cleanser", "type": "cleanser", "useTime": "both", "actives": ["niacinamide"], "openedDate": 1764288000000, "expiryDate": 1795824000000, "expiryReminder": "1 week before", "note": "wait 2 min", "rating": 5}]` (`openedDate`, `expiryDate`, `expiryReminder`, `note`, `rating` omitted when null) |
+| `am_pm_daily_logs` | `String` (JSON object) | `DailyLogNotifier` | `{"2026-11-28": {"am": [1, 4, 5, 6], "pm": [1, 3, 4, 5], "done": true, "skipReason": "Tired"}}` (`skipReason` omitted when null) |
 | `am_pm_reminder_settings` | `String` (JSON object) | `ReminderSettingsNotifier` | `{"morningEnabled": true, "morningTime": {"hour": 7, "minute": 30}, "nightEnabled": true, "nightTime": {"hour": 21, "minute": 30}, "pausedUntil": "2026-11-29", "pausedDates": ["2026-11-28"]}` (`pausedUntil` and `pausedDates` omitted when empty/null) |
 | `am_pm_routine_config` | `String` (JSON object) | `RoutineConfigNotifier` | `{"retinolNights": 2, "ahaNights": 1, "maskNights": 1, "bufferRetinol": false}` (`bufferRetinol` missing -> `false`; stored `1.3.0` values above engine limits are clamped on load; corrupt/missing falls back to defaults without overwriting until changed) |
 | `am_pm_day_overrides` | `String` (JSON object) | `DayOverridesNotifier` | `{"2026-12-02": {"morning": "skip_slot", "night": "swap_retinol"}}` (pruned after 60 days on load; corrupt payload preserved under `am_pm_corrupt_day_overrides_<ts>`) |
 | `am_pm_irritation_mode` | `String` (JSON object) | `IrritationModeNotifier` | `{"startDate": "2026-12-03", "endDate": "2026-12-09", "severity": "moderate", "gentleRestart": true}` (expired modes cleared on load; corrupt payload preserved under `am_pm_corrupt_irritation_mode_<ts>`) |
 | `am_pm_theme_mode` | `String` | `ThemeModeNotifier` | `"system"`, `"light"`, or `"dark"` (legacy `bool` values are also tolerated on read) |
+| `am_pm_minimal_mode` | `bool` | `MinimalModeNotifier` | `true` for Today minimal layout (current slot + big Done button); UI-only, excluded from backups, corrupt non-bool preserved under `am_pm_corrupt_minimal_mode_<ts>` |
 | `am_pm_hint_today_dismissed` | `bool` | `DailyLogView` | `true` once the Today first-run tip card has been dismissed |
 | `am_pm_hint_shelf_dismissed` | `bool` | `TrackProductView` | `true` once the Shelf first-run tip card has been dismissed |
 | `am_pm_last_backup_at` | `String` | `LastBackupNotifier` | ISO-8601 timestamp saved after a successful backup export share (excluded from exported JSON) |
@@ -94,11 +96,13 @@ Storage writes in `SessionManager` (backed by the minimal `KeyValueStore` interf
 - `openedDate` (`DateTime?`), `expiryDate` (`DateTime?`): stored as Unix epoch milliseconds. The Add/Edit sheet offers UI-only PAO quick-fill chips (`3M`–`36M` via `addMonthsClamped` in `pao_date.dart`) that populate `expiryDate` without adding a PAO field to `SkinCareProduct` (the chosen chip is not remembered when reopening the sheet).
 - `expiryReminder` (`ExpiryReminder?`): `oneWeekBefore` (`"1 week before"`), `twoWeeksBefore` (`"2 weeks before"`), `oneMonthBefore` (`"1 month before"`). Automatically cleared whenever `expiryDate == null`.
 - `note` (`String?`): optional short usage reminder (`<= 80` characters, trimmed, empty stored as `null` and omitted in JSON), displayed as a small secondary line under the product name on Routine and Today step rows without affecting step order, counts, widget text, or reminder text.
+- `rating` (`int?`): optional `1..5` integer rating (`null` = unrated, omitted in JSON; out-of-range/non-int reads as `null` locally, rejected on backup decode), shown as `<N>/5` on the Shelf card and edited in `AddProductBottomSheet` without changing routine order, widget text, or reminder text.
 
 ### `DailyLogRecord` (`lib/features/daily_log/domain/daily_log_record.dart`)
 - `amCheckedIds` (`Set<int>`): product IDs checked off in the morning.
 - `pmCheckedIds` (`Set<int>`): product IDs checked off at night.
 - `done` (`bool`): `true` when at least one section has scheduled steps and every non-empty section has all of its planned product IDs checked (`DailyLogRecord.computeDone`).
+- `skipReason` (`String?`): optional fixed tag from `kSkipReasons` (`Tired`, `Irritated skin`, `Travelling`, `Out of product`, `Forgot`, `Other`), omitted when null; unknown local values read as `Other`; only valid while a slot is skipped and cleared when the skip is undone.
 
 ### `ReminderSettings` & `ReminderTime` (`lib/features/reminders/domain/reminder_settings.dart`)
 - `morningEnabled` (`bool`, default `false`), `morningTime` (`ReminderTime`, default `07:30`).

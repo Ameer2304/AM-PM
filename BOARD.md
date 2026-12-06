@@ -3,18 +3,18 @@
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
 - **Last updated:** 2026-12-06
-- **Current version:** `1.12.0` (`1.12.0+21`)
-- **Current focus:** Shipped `1.12.0+21` (`AMPM-039` optional per-product step notes up to 80 chars on Routine and Today plus `RoutinePlanner` architecture guard test; 238 passing tests across 24 files, `RoutineEngine` and `RoutinePlanner` ordering untouched, 0 new permissions/dependencies, signed APK verified via `tool/release.ps1` and emulator checks passed); ready to pick the next item from Backlog.
+- **Current version:** `1.13.0` (`1.13.0+22`)
+- **Current focus:** Shipped `1.13.0+22` bundle (`AMPM-050` optional skip reason tags, `AMPM-055` optional 1–5 product ratings, `AMPM-049` Minimal mode on Today; 269 passing tests across 27 files, `RoutineEngine`, `RoutinePlanner`, notification IDs, and alarm logic untouched, 0 new permissions/dependencies, signed APKs verified via `tool/release.ps1` and emulator checks passed); ready to pick the next item from Backlog.
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 65 |
+| Done | 68 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 53 |
+| Backlog | 50 |
 | Future / scope change | 5 |
 | Not planned | 10 |
 
@@ -50,13 +50,10 @@ Nothing queued yet — pick the next item from **Backlog**.
 | `AMPM-046` | Quiet hours, and separate weekday and weekend reminder times | Extends `RoutineReminderService`; no new permissions or dependencies; offline. |
 | `AMPM-047` | Optional midday sunscreen reapply reminder | Reuses local alarm scheduling; off by default; no new permissions or dependencies; offline. |
 | `AMPM-048` | Optional evening "streak at risk" prompt | Off by default, neutral wording (no guilt), one tap to open Today; no new permissions or dependencies; offline. |
-| `AMPM-049` | Quick/minimal routine mode (cleanse and moisturize only) with one-tap log from notification | Extends `AMPM-006`; no new permissions or dependencies; offline. |
-| `AMPM-050` | Optional skip-reason tags when skipping (too tired, traveling, irritated, ran out) | Pairs with `AMPM-004`; descriptive local log only; no new permissions or dependencies; offline. |
 | `AMPM-051` | In-app step timers with notification when wait is over (e.g. after an acid) | Extends `AMPM-040`; reuses `flutter_local_notifications`; no new permissions or dependencies; offline. |
 | `AMPM-052` | Pin a product to fixed weekdays and lock a step order | Extends `RoutineEngine` while keeping `docs/ROUTINE_RULES.md` safety rules; no new permissions or dependencies; offline. |
 | `AMPM-053` | Product lifecycle statuses (`Unopened`, `Opened`, `Active`, `Paused`, `Empty`, `Expired`, `Discarded`) with archive and date timeline | Relates to `AMPM-017` and `AMPM-008`; archive instead of delete; no new permissions or dependencies; offline. |
 | `AMPM-054` | Purchase date, store, price, cost per month, and collection statistics | Optional local metadata fields on products; no new permissions or dependencies; offline. |
-| `AMPM-055` | Per-product rating (effectiveness, texture, irritation, satisfaction) and free-text notes | Optional descriptive product notes; no new permissions or dependencies; offline. |
 | `AMPM-056` | New product "Testing" flag for 14 days, patch-test log, and warning against starting two new actives at once | Descriptive tracking only; any warning rule needs a verified source in `docs/ROUTINE_RULES.md`; no new permissions or dependencies; offline. |
 | `AMPM-057` | "What if I buy this?" checker and wishlist | Paste an ingredient list to see where it fits and which shelf items overlap; needs `AMPM-038` and `AMPM-060`; no brand pushing; no new permissions or dependencies; offline. |
 | `AMPM-059` | Custom avoid list (user-defined ingredients flagged on shelf and in paste matcher) | User-defined entries only, no built-in medical or sensitivity claims; relates to `AMPM-038`; no new permissions or dependencies; offline. |
@@ -132,6 +129,12 @@ Nothing queued yet — pick the next item from **Backlog**.
 | Medical diagnosis or prescriptions | Out of scope. |
 
 ## Done
+
+### 1.13.0 (`1.13.0+22`)
+
+- `AMPM-050`: Added optional skip reason tags (`kSkipReasons`: `Tired`, `Irritated skin`, `Travelling`, `Out of product`, `Forgot`, `Other`, no free text) on `DailyLogRecord` in `am_pm_daily_logs` (missing = none; unknown local value reads as `Other`; valid only on a skipped slot and cleared on unskip; one-tap skip preserved), dismissible `"Reason (optional)"` chips on Today after skipping, neutral monthly skip summary (`"Skips this month: <N> - <Tag> <C>, ..."`) and `"Reason: <tag>"` in History day detail (streak rules unchanged), optional `"skipReason"` validation in `schemaVersion: 1` backups, `skip_reason_test.dart`, and `2.0×` light/dark widget tests (`ae43814`, 2026-12-06)
+- `AMPM-055`: Added optional 1–5 integer `rating` (`null` = unrated; out-of-range local read = `null`; existing 80-char `note` from `1.12.0` kept as is without adding a second notes field; multi-axis sub-ratings skipped for minimal scope) on `SkinCareProduct`, displayed as `<N>/5` on Shelf cards and editable via a `"Rating (optional)"` 5-star picker + `"Clear"` in `AddProductBottomSheet` (no routine order, widget, or notification text changes), optional `"rating"` validation in `schemaVersion: 1` backups, `product_rating_test.dart`, and `2.0×` light/dark widget tests (`bf13920`, 2026-12-06)
+- `AMPM-049`: Added Settings > Routine `"Minimal mode"` switch (`MinimalModeNotifier`, Hive bool key `am_pm_minimal_mode`, default off, corrupt preservation, excluded from `schemaVersion: 1` backups as a UI-only preference, reset to off by **Reset to defaults**; cleanse-only routine rewrite and notification changes skipped for minimal scope) making Today show only the current slot (`Morning` `< 15:00`, `Night` `>= 15:00`) with a big full-width **Done** button and hiding Hint, streak/milestone flair, Irritation banner/button, non-current slot, recovery note, and step secondary note/detail lines, `minimal_mode_test.dart`, and `2.0×` light/dark widget tests (`6a4efcd`, 2026-12-06)
 
 ### 1.12.0 (`1.12.0+21`)
 
@@ -294,18 +297,19 @@ Nothing queued yet — pick the next item from **Backlog**.
 | 2026-12-02 | Keep weekly routine alarms (`2147483002..2147483015`) strictly on planned text and route today-only swaps (`swap_*`) and active skips (`skip_active`) through non-repeating override one-shots (`2147483102` Morning / `2147483103` Night) decided by pure `RoutineNotificationActions.decideSlotSchedule`. | Eliminates the `1.6.0` stale-text hazard where a swapped or active-skipped notification repeated next week if the app was not opened, while preserving **Done** / **Snooze 15 min** actions and adding zero permissions or dependencies. |
 | 2026-12-03 | Layer `IrritationModeResolver` (`am_pm_irritation_mode`) before `DayOverrideResolver` without mutating `RoutineEngine`/`RoutinePlan`, cap 7-day gentle restart chronologically at 1st Retinol + 1st AHA night, and emit bounded mode one-shots (`2147483200..2147483273`, `<= 34` UI / `<= 48` max) only on affected strong-active occurrences. | Keeps the weekly plan intact on the Routine tab, respects existing single-day overrides, keeps total AlarmManager alarms far under Android OEM limits with zero new permissions/dependencies, and avoids touching `RoutineEngine`. |
 | 2026-12-06 | Keep experience level (`AMPM-037`) derived via `experienceLevelFor(RoutineConfig)` with no new storage key, and apply optional retinol buffering (`AMPM-040`) through a single wrapper `RoutinePlanner` around `RoutineEngine.generate` / `RoutineEngine.buildPmSteps`. | Avoids schema bloat for presets while guaranteeing Routine, Today, swaps, date preview, widget, reminders, and weekly share text always see the exact same step order without modifying `RoutineEngine` internals. |
+| 2026-12-06 | Keep `am_pm_minimal_mode` (`AMPM-049`) out of `schemaVersion: 1` backups as a UI-only preference (like hint flags) and keep `AMPM-055` to a single optional 1–5 `rating` reusing the existing 80-char `note` field. | `schemaVersion: 1` has no generic `settings` object, and both choices keep the backup schema and data model minimal without breaking backwards compatibility. |
 
 ## Release status
 
-- **Current version:** `1.12.0` (`1.12.0+21`)
+- **Current version:** `1.13.0` (`1.13.0+22`)
 - **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.12.0-arm64.apk` — **install this on your arm64 phone** (`19,803,862` bytes; `1.11.0` APK deleted)
-  - `dist/AM-PM-1.12.0-x86_64.apk` — signed `x86_64` APK copied via `-Emulator` (`21,186,736` bytes; for emulator verification)
+  - `dist/AM-PM-1.13.0-arm64.apk` — **install this on your arm64 phone** (`19,935,130` bytes; `1.12.0` APK deleted)
+  - `dist/AM-PM-1.13.0-x86_64.apk` — signed `x86_64` APK copied via `-Emulator` (`21,186,932` bytes; for emulator verification)
 - **Signing certificate SHA-256** (from [Release Guide](docs/RELEASE.md)):
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.12.0-arm64.apk
+  adb install -r dist\AM-PM-1.13.0-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 

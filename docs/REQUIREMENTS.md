@@ -1,6 +1,6 @@
 # AM/PM Requirements
 
-- **Version:** `1.12.0` (`1.12.0+21`)
+- **Version:** `1.13.0` (`1.13.0+22`)
 - **Last updated:** 2026-12-06
 
 ## 1. Purpose & Problem Statement
@@ -21,9 +21,9 @@
 
 ### In Scope
 
-- Product shelf management (CRUD, categories, use times, actives, opened/expiry dates, search, sort, expiry badges).
+- Product shelf management (CRUD, categories, use times, actives, optional step notes, optional 1–5 ratings, opened/expiry dates, search, sort, expiry badges).
 - Deterministic 7-day AM/PM routine generation with configurable weekly strong-active and mask frequency.
-- Daily Today checklist (including single-day skip/swap overrides with Undo and Irritation Mode with optional gentle restart), streak counter, and History calendar.
+- Daily Today checklist (including optional Minimal mode, single-day skip/swap overrides with optional skip reason tags and Undo, and Irritation Mode with optional gentle restart), streak counter, and History calendar.
 - Local Morning/Night routine reminders (with pause windows) and product expiry reminders.
 - Light/dark/system theming and Android home screen widget.
 - Offline JSON backup export and validated atomic restore, plus UTF-8 CSV history export.
@@ -237,6 +237,22 @@
   - Acceptance: Optional `"note"` string round-trips in `schemaVersion: 1` backup JSON (missing imports as none; present non-string or length `> 80` rejects the whole import).
   - Status: `Implemented`
 
+### Skip Reason Tags, Product Rating & Minimal Mode
+
+- **FR-037** — The app shall allow an optional fixed skip reason tag on skipped daily log slots (`AMPM-050`).
+  - Acceptance: Fixed constant list `kSkipReasons` (`Tired`, `Irritated skin`, `Travelling`, `Out of product`, `Forgot`, `Other`; no free text). Stored as optional `skipReason` on `DailyLogRecord` in `am_pm_daily_logs` (missing = none; unknown stored value reads as `Other` without crashing); valid only on a skipped slot and cleared when the skip is cleared/undone. Skipping without a reason remains one tap.
+  - Acceptance: After skipping on Today, optional `"Reason (optional)"` chips appear with a dismiss action (dismissing keeps the skip). History day detail shows `"Reason: <tag>"` as a small secondary line, and History displays a neutral monthly count (`"Skips this month: <N> - <Tag> <C>, ..."` using local calendar boundaries, no red/warnings, streak rules unchanged).
+  - Acceptance: Optional `"skipReason"` string round-trips in `schemaVersion: 1` backup `data.dailyLogs` (must be in `kSkipReasons` or the entire import is rejected; old backups import as none; rollback restores original logs). Chips and History summary wrap cleanly at `2.0×` text scale in light and dark mode.
+  - Status: `Implemented`
+- **FR-038** — The app shall allow an optional 1–5 rating per product (`AMPM-055`).
+  - Acceptance: `SkinCareProduct` stores an optional `rating` integer in `1..5` (`null` = unrated; omitted in JSON when null; missing or out-of-range on local read defaults to `null`). Editable via a `"Rating (optional)"` 5-star control with `"Clear"` in `AddProductBottomSheet` and shown as `<N>/5` on the Shelf card. Does not add a second notes field (the existing 80-char `note` from `FR-036` remains as is) and does not alter routine order, widget text, or notification text.
+  - Acceptance: Optional `"rating"` integer (`1..5`) round-trips in `schemaVersion: 1` backup `data.products` (old backups import unrated; present non-int or out-of-range value rejects the entire import; rollback restores original products). Rating control wraps cleanly at `2.0×` text scale in light and dark mode.
+  - Status: `Implemented`
+- **FR-039** — The app shall provide a Settings switch for Minimal mode on Today (`AMPM-049`).
+  - Acceptance: Settings > Routine includes a `"Minimal mode"` switch (default off, persisted under Hive bool key `am_pm_minimal_mode`, corrupt non-bool preserved under `am_pm_corrupt_minimal_mode_<ts>` and reads `false`, excluded from `schemaVersion: 1` backups as a UI-only preference, reset to off by **Reset to defaults**).
+  - Acceptance: When enabled, Today shows only the current routine slot (`Morning` before `15:00`, `Night` from `15:00`) with a large full-width **Done** button and hides the Hint card, streak/milestone banner, Irritation button/banner, non-current slot, recovery note, and step secondary note/detail lines without changing any data or reminder behavior, wrapping cleanly at `2.0×` text scale in light and dark mode.
+  - Status: `Implemented`
+
 ## 4. Non-Functional Requirements
 
 - **NFR-001 (Offline-only):** The release app shall operate with zero network calls and no remote dependencies. — `Implemented` (no network client code in `lib/`; no `INTERNET` permission in release APK).
@@ -312,6 +328,9 @@ Note: Automated coverage consists of domain/data unit tests plus `text_scaling_o
 | `FR-034` | `lib/features/routine/domain/routine_models.dart`, `lib/features/reminders/presentation/views/reminders_view.dart` | `test/features/routine/domain/routine_config_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-035` | `lib/features/routine/domain/routine_planner.dart`, `lib/features/routine/domain/routine_models.dart`, `lib/features/reminders/presentation/views/reminders_view.dart` | `test/features/routine/domain/retinol_buffer_test.dart`, `test/features/routine/domain/routine_planner_guard_test.dart`, `test/features/routine/domain/routine_config_test.dart`, `test/features/backup/domain/backup_codec_test.dart`, `test/features/backup/data/backup_service_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-036` | `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `lib/features/routine/presentation/views/routine_view.dart`, `lib/features/daily_log/presentation/daily_log_view.dart` | `test/features/track_product/domain/product_note_test.dart`, `test/features/backup/domain/backup_codec_test.dart`, `test/features/backup/data/backup_service_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-037` | `lib/features/daily_log/domain/daily_log_record.dart`, `lib/features/daily_log/domain/history_calendar.dart`, `lib/features/daily_log/presentation/daily_log_view.dart`, `lib/features/daily_log/presentation/history_view.dart`, `lib/features/backup/domain/backup_codec.dart` | `test/features/daily_log/domain/skip_reason_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-038` | `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `lib/features/track_product/presentation/ui/views/track_product_view.dart`, `lib/features/backup/domain/backup_codec.dart` | `test/features/track_product/domain/product_rating_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-039` | `lib/features/routine/presentation/notifiers/minimal_mode_notifier.dart`, `lib/features/reminders/presentation/views/reminders_view.dart`, `lib/features/daily_log/presentation/daily_log_view.dart` | `test/features/routine/domain/minimal_mode_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `NFR-001` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-002` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-003` | `lib/cores/utils/session_manager.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |

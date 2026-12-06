@@ -10,8 +10,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 {
   "app": "am_pm",
   "schemaVersion": 1,
-  "exportedAt": "2026-12-06T21:55:00.000",
-  "appVersion": "1.12.0+21",
+  "exportedAt": "2026-12-06T23:00:00.000",
+  "appVersion": "1.13.0+22",
   "data": {
     "products": [
       {
@@ -23,7 +23,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
         "openedDate": 1790812800000,
         "expiryDate": 1806537600000,
         "expiryReminder": "1 week before",
-        "note": "wait 2 min"
+        "note": "wait 2 min",
+        "rating": 5
       }
     ],
     "dailyLogs": {
@@ -31,6 +32,12 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
         "am": [101],
         "pm": [101],
         "done": true
+      },
+      "2026-11-29": {
+        "am": [],
+        "pm": [101],
+        "done": true,
+        "skipReason": "Tired"
       }
     },
     "reminderSettings": {
@@ -70,7 +77,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 | `app` | `String` | Yes | Must be `"am_pm"`. |
 | `schemaVersion` | `int` | Yes | Format version. Supported value: `1`. |
 | `exportedAt` | `String` | Yes | ISO-8601 timestamp when the backup was generated. |
-| `appVersion` | `String` | Yes | Shared constant `kAppVersion` (`lib/cores/constants/app_version.dart`, aliased as `backupAppVersion` in `backup_codec.dart`), verified against `pubspec.yaml` by tests and `tool/release.ps1` (e.g. `"1.12.0+21"`). |
+| `appVersion` | `String` | Yes | Shared constant `kAppVersion` (`lib/cores/constants/app_version.dart`, aliased as `backupAppVersion` in `backup_codec.dart`), verified against `pubspec.yaml` by tests and `tool/release.ps1` (e.g. `"1.13.0+22"`). |
 | `data` | `Object` | Yes | Container for persisted data sections (`products`, `dailyLogs`, `reminderSettings`, `pausedDates`, `themeMode`, and optional `routineConfig`, `dayOverrides`, and `irritationMode`). |
 
 ### `data` Sections
@@ -85,10 +92,12 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
    - `expiryDate` (`int?`, optional): Unix epoch milliseconds.
    - `expiryReminder` (`String?`, optional): `"1 week before"`, `"2 weeks before"`, or `"1 month before"` (also accepts enum names on read; cleared when `expiryDate` is null).
    - `note` (`String?`, optional — added in `1.12.0`, still `schemaVersion: 1`): Short per-product usage reminder (`<= 80` characters after trimming; omitted when null/empty). Backwards compatibility: older `schemaVersion: 1` backups without `"note"` import with no note (`null`). If present, `"note"` must be a JSON string of at most `80` characters; any non-string value (including `null`, number, boolean, or array) or string longer than `80` characters rejects the entire import with `invalidProduct`.
+   - `rating` (`int?`, optional — added in `1.13.0`, still `schemaVersion: 1`): Optional integer product rating in `1..5` (omitted when null). Backwards compatibility: older `schemaVersion: 1` backups without `"rating"` import unrated (`null`). If present, `"rating"` must be a JSON integer in `1..5`; any non-integer value (including `null`, float, string, or boolean) or out-of-range integer (`< 1` or `> 5`) rejects the entire import with `invalidProduct`.
 2. **`dailyLogs`** (`Object<String, Object>`): Map keyed by valid calendar date `"yyyy-MM-dd"`. Each value comes from `DailyLogRecord.toJson()`:
    - `am` (`Array<int>`, required): Checked morning product IDs.
    - `pm` (`Array<int>`, required): Checked night product IDs.
    - `done` (`bool`, required): Whether all scheduled sections for that day were completed.
+   - `skipReason` (`String?`, optional — added in `1.13.0`, still `schemaVersion: 1`): Optional skip reason tag from the fixed set `kSkipReasons` (`"Tired"`, `"Irritated skin"`, `"Travelling"`, `"Out of product"`, `"Forgot"`, `"Other"`), omitted when null. Backwards compatibility: older `schemaVersion: 1` backups without `"skipReason"` import cleanly as none (`null`). If present, `"skipReason"` must be a string in `kSkipReasons`; any non-string or unknown value rejects the entire import with `invalidSection`.
 3. **`reminderSettings`** (`Object`): Serialized from `ReminderSettings.toJson()` (with `pausedDates` placed in its own top-level `data.pausedDates` section):
    - `morningEnabled` (`bool`, required), `morningTime` (`{"hour": 0..23, "minute": 0..59}`, required).
    - `nightEnabled` (`bool`, required), `nightTime` (`{"hour": 0..23, "minute": 0..59}`, required).
@@ -117,7 +126,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 
 ### Excluded Data
 
-UI-only flags, local metadata, and widget cache preferences are intentionally excluded:
+UI-only flags, local metadata, and widget cache preferences are intentionally excluded (`schemaVersion: 1` has no generic `settings` object):
+- `am_pm_minimal_mode` (Today minimal-layout toggle; defaults to `false` on fresh install)
 - `am_pm_hint_today_dismissed`
 - `am_pm_hint_shelf_dismissed`
 - `am_pm_last_backup_at`
@@ -133,8 +143,8 @@ UI-only flags, local metadata, and widget cache preferences are intentionally ex
 | `wrongApp` | Valid JSON object, but `"app"` is missing or not `"am_pm"` (e.g. a JSON file from another app). | `This file is not an AM/PM backup` |
 | `unsupportedSchemaVersion` | `"schemaVersion"` is missing, not an integer, or `< 1`. | `The file is damaged` |
 | `newerSchemaVersion` | `"schemaVersion"` is an integer `> 1` (e.g. `2`). | `This backup was made by a newer version` |
-| `invalidSection` | Invalid `exportedAt`/`appVersion`, missing `data`, missing or wrongly typed `products`/`dailyLogs`/`reminderSettings`/`pausedDates`/`themeMode`, invalid calendar date keys (e.g. `2026-02-30`), out-of-range reminder times, invalid `routineConfig` (`retinolNights`/`ahaNights` outside `0..3`, `maskNights` outside `0..(7 - retinolNights - ahaNights)`, or present non-boolean `bufferRetinol`), invalid `dayOverrides` (bad date key, unknown wire value, empty entry, or swap on `morning`), or invalid `irritationMode` (unknown key, bad date range, length outside `1..30`, or unknown severity). | `The file is damaged` |
-| `invalidProduct` | Any product entry is not an object, has a missing/non-int `id`, `id <= 0`, `id > 2147482999`, duplicate `id`, empty `name`, unknown enum value (`type`, `useTime`, `actives`, `expiryReminder`), non-int date timestamp, or a present `note` that is not a string or exceeds `80` characters. | `The file is damaged` |
+| `invalidSection` | Invalid `exportedAt`/`appVersion`, missing `data`, missing or wrongly typed `products`/`dailyLogs`/`reminderSettings`/`pausedDates`/`themeMode`, invalid calendar date keys (e.g. `2026-02-30`), invalid `dailyLogs[].skipReason` (present value not a string in `kSkipReasons`), out-of-range reminder times, invalid `routineConfig` (`retinolNights`/`ahaNights` outside `0..3`, `maskNights` outside `0..(7 - retinolNights - ahaNights)`, or present non-boolean `bufferRetinol`), invalid `dayOverrides` (bad date key, unknown wire value, empty entry, or swap on `morning`), or invalid `irritationMode` (unknown key, bad date range, length outside `1..30`, or unknown severity). | `The file is damaged` |
+| `invalidProduct` | Any product entry is not an object, has a missing/non-int `id`, `id <= 0`, `id > 2147482999`, duplicate `id`, empty `name`, unknown enum value (`type`, `useTime`, `actives`, `expiryReminder`), non-int date timestamp, a present `note` that is not a string or exceeds `80` characters, or a present `rating` that is not an integer in `1..5`. | `The file is damaged` |
 
 ## 3. Restore Ordering
 

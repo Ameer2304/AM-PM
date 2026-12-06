@@ -1,6 +1,12 @@
 /// Short What's New bullets per semantic version (`x.y.z`), shown on the About screen.
 /// Checked by `tool/release.ps1` and `test/features/about/about_test.dart`.
 const Map<String, List<String>> kWhatsNewByVersion = {
+  '1.13.0': [
+    'Optional skip reason tags (Tired, Irritated skin, Travelling, Out of product, Forgot, Other) on skipped routines in Today, shown in History day detail with a neutral monthly skip count.',
+    'Optional 1 to 5 star rating per product on the Shelf card and Add/Edit form without changing routine order, widget text, or reminders.',
+    'Optional Minimal mode switch in Settings > Routine to show only the current routine and a big Done button on Today, turned off by Reset to defaults.',
+    'Offline JSON backups now save, validate, and restore skip reasons and product ratings while staying compatible with older backups.',
+  ],
   '1.12.0': [
     'Optional short step notes (up to 80 characters) on products in the Add/Edit form, shown beneath each product name on Routine and Today.',
     'Step notes are display-only and keep routine order, step counts, home widget text, and reminder notifications unchanged.',
