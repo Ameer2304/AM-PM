@@ -20,14 +20,14 @@ lib/
     ├── features.dart                  # Feature barrel
     ├── about/                         # Static AboutView & versioned whats_new.dart bullets
     ├── nav_bar/                       # 3-tab bottom navigation shell: Today (0), Routine (1), Shelf (2)
-    ├── daily_log/                     # Today checklist & History calendar UI, DailyLogNotifier, DailyLogRecord, StreakCalculator (with milestoneFor), HistoryCalendarBuilder, HistoryCsvFormatter
+    ├── daily_log/                     # Today checklist (with in-app StepTimerController & optional skin check-in) & History calendar UI, DailyLogNotifier, DailyLogRecord, StreakCalculator (with milestoneFor), HistoryCalendarBuilder, HistoryCsvFormatter
     ├── routine/                       # Pure-Dart RoutineEngine, RoutinePlanner (single buffer wrapper), routine models & experience presets, routine_date_preview.dart, weekly_plan_formatter.dart, day_override.dart, irritation_mode.dart, notifiers, routinePlanProvider, Routine tab UI & irritation sheet
-    ├── track_product/                 # Shelf UI (with collapsible Actives overview), Add/Edit bottom sheet (with UI-only PAO helper), actives_overview.dart, pao_date.dart, ProductNotifier, SkinCareProduct & ExpiryReminder
+    ├── track_product/                 # Shelf UI (with collapsible Actives overview & Testing chip), Add/Edit bottom sheet (with wait time, rating, testing toggle, UI-only PAO helper), actives_overview.dart, pao_date.dart, ProductNotifier, SkinCareProduct & ExpiryReminder
     ├── reminders/                     # Settings UI (notification channel shortcut, About row), ReminderSettingsNotifier, RoutineReminderService, message builder, NotificationActionCoordinator, notification action handler
     ├── backup/                        # Pure-Dart BackupCodec (JSON v1, sharing kAppVersion), BackupService (JSON backup export/restore + CSV history export)
-    └── widget/                        # Pure-Dart WidgetSummaryBuilder, MethodChannel bridge (widget sync + Android notification channel settings shortcut), background Done callback
+    └── widget/                        # Pure-Dart WidgetSummaryBuilder, MethodChannel bridge (widget sync + Android notification channel settings shortcut + one-shot timer vibration), background Done callback
 packages/
-└── am_pm_widget_bridge/               # Local Android path plugin (AmPmWidgetBridgePlugin) registering com.example.am_pm/widget on every FlutterEngine (widget bridge + system notification channel settings intent)
+└── am_pm_widget_bridge/               # Local Android path plugin (AmPmWidgetBridgePlugin) registering com.example.am_pm/widget on every FlutterEngine (widget bridge + system notification channel settings intent + vibrateOnce)
 ```
 
 ## 2. State Management (Riverpod)
@@ -70,8 +70,8 @@ All persisted data lives in a single Hive box named **`am_pm_local_cache`** (ope
 
 | Hive Key | Dart Type Stored | Owner | JSON / Value Shape |
 |---|---|---|---|
-| `am_pm_products_list` | `String` (JSON array) | `ProductNotifier` | `[{"id": 123456, "name": "Gentle Cleanser", "type": "cleanser", "useTime": "both", "actives": ["niacinamide"], "openedDate": 1764288000000, "expiryDate": 1795824000000, "expiryReminder": "1 week before", "note": "wait 2 min", "rating": 5}]` (`openedDate`, `expiryDate`, `expiryReminder`, `note`, `rating` omitted when null) |
-| `am_pm_daily_logs` | `String` (JSON object) | `DailyLogNotifier` | `{"2026-11-28": {"am": [1, 4, 5, 6], "pm": [1, 3, 4, 5], "done": true, "skipReason": "Tired"}}` (`skipReason` omitted when null) |
+| `am_pm_products_list` | `String` (JSON array) | `ProductNotifier` | `[{"id": 123456, "name": "Gentle Cleanser", "type": "cleanser", "useTime": "both", "actives": ["niacinamide"], "openedDate": 1764288000000, "expiryDate": 1795824000000, "expiryReminder": "1 week before", "note": "wait 2 min", "rating": 5, "waitMinutes": 2, "testing": true}]` (`openedDate`, `expiryDate`, `expiryReminder`, `note`, `rating` omitted when null; `waitMinutes` omitted when `0`; `testing` omitted when `false`) |
+| `am_pm_daily_logs` | `String` (JSON object) | `DailyLogNotifier` | `{"2026-11-28": {"am": [1, 4, 5, 6], "pm": [1, 3, 4, 5], "done": true, "skipReason": "Tired", "skinCheckIn": ["Calm", "Dry"]}}` (`skipReason` omitted when null; `skinCheckIn` omitted when empty) |
 | `am_pm_reminder_settings` | `String` (JSON object) | `ReminderSettingsNotifier` | `{"morningEnabled": true, "morningTime": {"hour": 7, "minute": 30}, "nightEnabled": true, "nightTime": {"hour": 21, "minute": 30}, "pausedUntil": "2026-11-29", "pausedDates": ["2026-11-28"]}` (`pausedUntil` and `pausedDates` omitted when empty/null) |
 | `am_pm_routine_config` | `String` (JSON object) | `RoutineConfigNotifier` | `{"retinolNights": 2, "ahaNights": 1, "maskNights": 1, "bufferRetinol": false}` (`bufferRetinol` missing -> `false`; stored `1.3.0` values above engine limits are clamped on load; corrupt/missing falls back to defaults without overwriting until changed) |
 | `am_pm_day_overrides` | `String` (JSON object) | `DayOverridesNotifier` | `{"2026-12-02": {"morning": "skip_slot", "night": "swap_retinol"}}` (pruned after 60 days on load; corrupt payload preserved under `am_pm_corrupt_day_overrides_<ts>`) |
@@ -97,12 +97,15 @@ Storage writes in `SessionManager` (backed by the minimal `KeyValueStore` interf
 - `expiryReminder` (`ExpiryReminder?`): `oneWeekBefore` (`"1 week before"`), `twoWeeksBefore` (`"2 weeks before"`), `oneMonthBefore` (`"1 month before"`). Automatically cleared whenever `expiryDate == null`.
 - `note` (`String?`): optional short usage reminder (`<= 80` characters, trimmed, empty stored as `null` and omitted in JSON), displayed as a small secondary line under the product name on Routine and Today step rows without affecting step order, counts, widget text, or reminder text.
 - `rating` (`int?`): optional `1..5` integer rating (`null` = unrated, omitted in JSON; out-of-range/non-int reads as `null` locally, rejected on backup decode), shown as `<N>/5` on the Shelf card and edited in `AddProductBottomSheet` without changing routine order, widget text, or reminder text.
+- `waitMinutes` (`int`): optional whole-minute wait timer `0..10` (`0` = none, omitted in JSON; out-of-range/non-int reads as `0` locally, rejected on backup decode). Drives the in-app `StepTimerController` (`lib/features/daily_log/domain/step_timer.dart`) on Today (one active timer at a time, `mm:ss` countdown, Cancel, one-shot finish vibration via `AmPmWidgetBridgePlugin.vibrateOnce` using existing `VIBRATE` permission, stops when app closes) without changing routine order, widget text, or reminder text.
+- `testing` (`bool`): optional display-only flag (`false` default, omitted in JSON; non-bool reads as `false` locally, rejected on backup decode), toggled via `"Trying this product"` in `AddProductBottomSheet` and shown as a `"Testing"` chip on the Shelf card without changing routine order, widget text, or reminder text.
 
 ### `DailyLogRecord` (`lib/features/daily_log/domain/daily_log_record.dart`)
 - `amCheckedIds` (`Set<int>`): product IDs checked off in the morning.
 - `pmCheckedIds` (`Set<int>`): product IDs checked off at night.
 - `done` (`bool`): `true` when at least one section has scheduled steps and every non-empty section has all of its planned product IDs checked (`DailyLogRecord.computeDone`).
 - `skipReason` (`String?`): optional fixed tag from `kSkipReasons` (`Tired`, `Irritated skin`, `Travelling`, `Out of product`, `Forgot`, `Other`), omitted when null; unknown local values read as `Other`; only valid while a slot is skipped and cleared when the skip is undone.
+- `skinCheckIn` (`Set<String>`): optional multi-select tags from `kSkinCheckInTags` (`Calm`, `Oily`, `Dry`, `Irritated`, `Breakout`, `Dull`), omitted when empty; unknown local tags ignored on read; hidden in Minimal mode on Today and shown as `"Skin check-in: <tags>"` in History day detail without affecting streaks, completion counts, widget text, or reminders.
 
 ### `ReminderSettings` & `ReminderTime` (`lib/features/reminders/domain/reminder_settings.dart`)
 - `morningEnabled` (`bool`, default `false`), `morningTime` (`ReminderTime`, default `07:30`).

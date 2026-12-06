@@ -1,6 +1,6 @@
 # AM/PM Data Dictionary
 
-- **Version:** `1.13.0` (`1.13.0+22`)
+- **Version:** `1.14.0` (`1.14.0+23`)
 - **Last updated:** 2026-12-06
 - **Backup schema companion:** [BACKUP_FORMAT.md](BACKUP_FORMAT.md) (`schemaVersion: 1`)
 
@@ -41,6 +41,8 @@ JSON array of product objects (`lib/features/track_product/domain/models/skincar
 | `expiryReminder` | `String` | No (omitted if null) | `null` | `"1 week before"`, `"2 weeks before"`, or `"1 month before"` (enum names also accepted on read). Forced to `null` whenever `expiryDate == null`. |
 | `note` | `String` | No (omitted if null/empty) | `null` | Optional short usage reminder (`1.12.0+`), e.g. `"wait 2 min"`. Trimmed; empty becomes `null`. Max `80` characters (`SkinCareProduct.maxNoteLength`), enforced in UI, model (`fromJson`), and `BackupCodec.decode` (non-string or length `> 80` fails decode). |
 | `rating` | `int` | No (omitted if null) | `null` | Optional integer rating `1..5` (`1.13.0+`, `SkinCareProduct.minRating..maxRating`). Missing or out-of-range/non-int reads as `null` locally; in `BackupCodec.decode`, a present non-int or out-of-range value fails decode (`invalidProduct`). |
+| `waitMinutes` | `int` | No (omitted if `0`) | `0` | Optional whole-minute wait timer `0..10` (`1.14.0+`, `SkinCareProduct.minWaitMinutes..maxWaitMinutes`). `0` = none; existing `note` is never parsed. Missing or out-of-range/non-int reads as `0` locally; in `BackupCodec.decode`, a present non-int or out-of-range value fails decode (`invalidProduct`). |
+| `testing` | `bool` | No (omitted if `false`) | `false` | Optional display-only flag (`1.14.0+`, `"Trying this product"` -> Shelf `"Testing"` chip). Missing or non-bool reads as `false` locally; in `BackupCodec.decode`, a present non-bool value fails decode (`invalidProduct`). |
 
 ### `am_pm_daily_logs` (`Map<String, DailyLogRecord>`)
 
@@ -53,6 +55,7 @@ JSON object keyed by local calendar date `"yyyy-MM-dd"` (`lib/features/daily_log
 | `pm` | `Array<int>` | Yes | `[]` | Sorted list of checked night product IDs. |
 | `done` | `bool` | Yes | `false` | `true` iff at least one section has steps and every non-empty section has all planned product IDs checked. |
 | `skipReason` | `String` | No (omitted if null) | `null` | Optional skip reason tag (`1.13.0+`) from fixed set `kSkipReasons`: `"Tired"`, `"Irritated skin"`, `"Travelling"`, `"Out of product"`, `"Forgot"`, `"Other"`. Only valid on a skipped slot; clearing the skip clears it. Unknown/non-string values on local read fall back to `"Other"`; in `BackupCodec.decode`, any present value outside `kSkipReasons` rejects the entire import (`invalidSection`). |
+| `skinCheckIn` | `Array<String>` | No (omitted if empty) | `[]` | Optional multi-select daily skin check-in tags (`1.14.0+`) from fixed set `kSkinCheckInTags`: `"Calm"`, `"Oily"`, `"Dry"`, `"Irritated"`, `"Breakout"`, `"Dull"`. Missing = none; unknown/non-string entries ignored on local read; canonical order preserved on encode. In `BackupCodec.decode`, wrong type or any tag outside `kSkinCheckInTags` rejects the entire import (`invalidSection`). |
 
 ### `am_pm_reminder_settings` (`ReminderSettings`)
 
@@ -191,4 +194,4 @@ Each `am` / `pm` `WidgetSlotSummary` object contains:
 
 ## 6. Backup Consistency Summary
 
-Exact backup envelope, validation failures, and atomic 7-key restore ordering (`themeMode` -> `routineConfig` -> `reminderSettings` -> `dailyLogs` -> `dayOverrides` -> `irritationMode` -> `products` last, with snapshot rollback on failure) are specified in [BACKUP_FORMAT.md](BACKUP_FORMAT.md). Both documents share identical field names, `1..2147482999` product ID rules, optional `note` (`<= 80` chars) and `rating` (`1..5`) on products, optional `skipReason` (`kSkipReasons`) on daily logs, `RoutineConfig` limits (`0..3` retinol/AHA, `0..(7 - retinol - AHA)` mask, optional boolean `bufferRetinol`), optional `routineConfig`/`dayOverrides`/`irritationMode` handling, UI-only exclusion of `am_pm_minimal_mode`, and clearing of expired `irritationMode` on apply.
+Exact backup envelope, validation failures, and atomic 7-key restore ordering (`themeMode` -> `routineConfig` -> `reminderSettings` -> `dailyLogs` -> `dayOverrides` -> `irritationMode` -> `products` last, with snapshot rollback on failure) are specified in [BACKUP_FORMAT.md](BACKUP_FORMAT.md). Both documents share identical field names, `1..2147482999` product ID rules, optional `note` (`<= 80` chars), `rating` (`1..5`), `waitMinutes` (`0..10`), and `testing` (`bool`) on products, optional `skipReason` (`kSkipReasons`) and `skinCheckIn` (`kSkinCheckInTags`) on daily logs, `RoutineConfig` limits (`0..3` retinol/AHA, `0..(7 - retinol - AHA)` mask, optional boolean `bufferRetinol`), optional `routineConfig`/`dayOverrides`/`irritationMode` handling, UI-only exclusion of `am_pm_minimal_mode`, and clearing of expired `irritationMode` on apply.

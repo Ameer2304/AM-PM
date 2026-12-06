@@ -1,6 +1,6 @@
 # AM/PM Requirements
 
-- **Version:** `1.13.0` (`1.13.0+22`)
+- **Version:** `1.14.0` (`1.14.0+23`)
 - **Last updated:** 2026-12-06
 
 ## 1. Purpose & Problem Statement
@@ -21,9 +21,9 @@
 
 ### In Scope
 
-- Product shelf management (CRUD, categories, use times, actives, optional step notes, optional 1–5 ratings, opened/expiry dates, search, sort, expiry badges).
+- Product shelf management (CRUD, categories, use times, actives, optional step notes, optional 0–10 min wait times, optional 1–5 ratings, optional Testing flag, opened/expiry dates, search, sort, expiry badges).
 - Deterministic 7-day AM/PM routine generation with configurable weekly strong-active and mask frequency.
-- Daily Today checklist (including optional Minimal mode, single-day skip/swap overrides with optional skip reason tags and Undo, and Irritation Mode with optional gentle restart), streak counter, and History calendar.
+- Daily Today checklist (including optional in-app step wait timers, optional Minimal mode, optional daily skin check-in tags, single-day skip/swap overrides with optional skip reason tags and Undo, and Irritation Mode with optional gentle restart), streak counter, and History calendar.
 - Local Morning/Night routine reminders (with pause windows) and product expiry reminders.
 - Light/dark/system theming and Android home screen widget.
 - Offline JSON backup export and validated atomic restore, plus UTF-8 CSV history export.
@@ -250,7 +250,25 @@
   - Status: `Implemented`
 - **FR-039** — The app shall provide a Settings switch for Minimal mode on Today (`AMPM-049`).
   - Acceptance: Settings > Routine includes a `"Minimal mode"` switch (default off, persisted under Hive bool key `am_pm_minimal_mode`, corrupt non-bool preserved under `am_pm_corrupt_minimal_mode_<ts>` and reads `false`, excluded from `schemaVersion: 1` backups as a UI-only preference, reset to off by **Reset to defaults**).
-  - Acceptance: When enabled, Today shows only the current routine slot (`Morning` before `15:00`, `Night` from `15:00`) with a large full-width **Done** button and hides the Hint card, streak/milestone banner, Irritation button/banner, non-current slot, recovery note, and step secondary note/detail lines without changing any data or reminder behavior, wrapping cleanly at `2.0×` text scale in light and dark mode.
+  - Acceptance: When enabled, Today shows only the current routine slot (`Morning` before `15:00`, `Night` from `15:00`) with a large full-width **Done** button and hides the Hint card, streak/milestone banner, Irritation button/banner, non-current slot, recovery note, daily skin check-in card, and step secondary note/detail lines without changing any data or reminder behavior, wrapping cleanly at `2.0×` text scale in light and dark mode.
+  - Status: `Implemented`
+
+### Step Timers, Testing Flag & Daily Skin Check-in
+
+- **FR-040** — The app shall support optional per-product wait times with an in-app step timer on Today (`AMPM-051`).
+  - Acceptance: `SkinCareProduct` stores an optional `waitMinutes` integer in `0..10` (`0` = none, omitted in JSON; missing/out-of-range/non-int reads as `0` locally; existing 80-char `note` is never parsed). Editable via a `"Wait time (optional)"` `0..10` stepper in `AddProductBottomSheet`.
+  - Acceptance: On Today, steps with `waitMinutes > 0` show a `"Start timer"` button and `<N> min` label. Starting runs a single in-memory countdown (`mm:ss` with `"Cancel"` button; starting another replaces the first without firing the first's vibration), vibrates once on finish via the existing `VIBRATE` permission (`AmPmWidgetBridgePlugin.vibrateOnce` / `HapticFeedback.vibrate` fallback), and stops when the app closes (no notifications, no alarms, no new permissions, no background work). Routine order, widget text, and reminder text remain unchanged.
+  - Acceptance: Optional `"waitMinutes"` integer (`0..10`) round-trips in `schemaVersion: 1` backup `data.products` (old backups import `0`; present non-int or out-of-range rejects the entire import; rollback restores original products). Wait field and timer row wrap cleanly at `2.0×` text scale in light and dark mode.
+  - Status: `Implemented`
+- **FR-041** — The app shall allow marking a product as currently being tested (`AMPM-056`).
+  - Acceptance: `SkinCareProduct` stores an optional boolean `testing` (default `false`, omitted in JSON when `false`; missing/non-bool reads as `false` locally). Toggled via `"Trying this product"` in `AddProductBottomSheet` and displayed as a small `"Testing"` chip on the Shelf card.
+  - Acceptance: Display-only; does not alter routine generation, ordering, warnings, widget text, or reminders.
+  - Acceptance: Optional `"testing"` boolean round-trips in `schemaVersion: 1` backup `data.products` (old backups import `false`; present non-bool rejects the entire import; rollback restores original products). Switch and chip wrap cleanly at `2.0×` text scale in light and dark mode.
+  - Status: `Implemented`
+- **FR-042** — The app shall allow an optional daily skin check-in with fixed descriptive tags (`AMPM-062`).
+  - Acceptance: Fixed constant list `kSkinCheckInTags` (`Calm`, `Oily`, `Dry`, `Irritated`, `Breakout`, `Dull`; multi-select plus none; no scores, no advice, no charts). Stored as optional `skinCheckIn` array on `DailyLogRecord` in `am_pm_daily_logs` (omitted when empty; missing = none; unknown/invalid stored tags ignored on local read). Preserved across step toggles, recomputes, skip reasons, and widget **Done** writes.
+  - Acceptance: Today shows an optional `"How is your skin today?"` chip row with `"Clear"` when any tag is selected; skippable, no streak or reminder effect, hidden in Minimal mode. History opens when check-ins exist (without changing streak or completion counts) and shows `"Skin check-in: <tags>"` as a secondary line in day detail.
+  - Acceptance: Optional `"skinCheckIn"` array of strings from `kSkinCheckInTags` round-trips in `schemaVersion: 1` backup `data.dailyLogs` (old backups import none; wrong type or unknown tag rejects the entire import; rollback restores original logs). Chips and History line wrap cleanly at `2.0×` text scale in light and dark mode.
   - Status: `Implemented`
 
 ## 4. Non-Functional Requirements
@@ -331,6 +349,9 @@ Note: Automated coverage consists of domain/data unit tests plus `text_scaling_o
 | `FR-037` | `lib/features/daily_log/domain/daily_log_record.dart`, `lib/features/daily_log/domain/history_calendar.dart`, `lib/features/daily_log/presentation/daily_log_view.dart`, `lib/features/daily_log/presentation/history_view.dart`, `lib/features/backup/domain/backup_codec.dart` | `test/features/daily_log/domain/skip_reason_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-038` | `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `lib/features/track_product/presentation/ui/views/track_product_view.dart`, `lib/features/backup/domain/backup_codec.dart` | `test/features/track_product/domain/product_rating_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-039` | `lib/features/routine/presentation/notifiers/minimal_mode_notifier.dart`, `lib/features/reminders/presentation/views/reminders_view.dart`, `lib/features/daily_log/presentation/daily_log_view.dart` | `test/features/routine/domain/minimal_mode_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-040` | `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/daily_log/domain/step_timer.dart`, `lib/features/daily_log/presentation/daily_log_view.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `packages/am_pm_widget_bridge/android/src/main/kotlin/com/example/am_pm_widget_bridge/AmPmWidgetBridgePlugin.kt` | `test/features/track_product/domain/step_timer_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-041` | `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `lib/features/track_product/presentation/ui/views/track_product_view.dart`, `lib/features/backup/domain/backup_codec.dart` | `test/features/track_product/domain/product_testing_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-042` | `lib/features/daily_log/domain/daily_log_record.dart`, `lib/features/daily_log/presentation/notifiers/daily_log_notifier.dart`, `lib/features/daily_log/presentation/daily_log_view.dart`, `lib/features/daily_log/presentation/history_view.dart`, `lib/features/backup/domain/backup_codec.dart` | `test/features/daily_log/domain/skin_check_in_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `NFR-001` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-002` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-003` | `lib/cores/utils/session_manager.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |

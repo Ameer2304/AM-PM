@@ -1,6 +1,12 @@
 /// Short What's New bullets per semantic version (`x.y.z`), shown on the About screen.
 /// Checked by `tool/release.ps1` and `test/features/about/about_test.dart`.
 const Map<String, List<String>> kWhatsNewByVersion = {
+  '1.14.0': [
+    'Optional per-product wait time (0 to 10 minutes) in Add/Edit product with an in-app Start timer countdown and one-shot vibration on Today.',
+    'Optional "Trying this product" switch in Add/Edit product showing a display-only Testing chip on the Shelf card.',
+    'Optional daily skin check-in tags (Calm, Oily, Dry, Irritated, Breakout, Dull) on Today (hidden in Minimal mode) and shown in History day detail.',
+    'Offline JSON backups now save, validate, and restore wait times, testing flags, and daily skin check-ins while staying compatible with older backups.',
+  ],
   '1.13.0': [
     'Optional skip reason tags (Tired, Irritated skin, Travelling, Out of product, Forgot, Other) on skipped routines in Today, shown in History day detail with a neutral monthly skip count.',
     'Optional 1 to 5 star rating per product on the Shelf card and Add/Edit form without changing routine order, widget text, or reminders.',
