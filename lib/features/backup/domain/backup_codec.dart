@@ -103,6 +103,7 @@ class BackupData {
           p.note != q.note ||
           p.rating != q.rating ||
           p.waitMinutes != q.waitMinutes ||
+          p.testing != q.testing ||
           !_setsEqual(p.actives, q.actives)) {
         return false;
       }
@@ -671,6 +672,12 @@ class BackupCodec {
           'Product at index $index has invalid waitMinutes: $rawWait',
         );
       }
+    }
+    if (map.containsKey('testing') && map['testing'] is! bool) {
+      return BackupDecodeFailure(
+        BackupDecodeFailureType.invalidProduct,
+        'Product at index $index has invalid testing: ${map['testing']}',
+      );
     }
     return null;
   }

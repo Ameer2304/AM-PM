@@ -595,13 +595,27 @@ class _ProductCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (product.actives.isNotEmpty || expiryBadge != null) ...[
+                if (product.actives.isNotEmpty ||
+                    expiryBadge != null ||
+                    product.testing) ...[
                   8.h.verticalSpace,
                   Wrap(
                     spacing: 6.w,
                     runSpacing: 6.h,
                     children: [
                       if (expiryBadge != null) expiryBadge,
+                      if (product.testing)
+                        _TagChip(
+                          label: 'Testing',
+                          backgroundColor: (isDark
+                                  ? const Color(0xFF60A5FA)
+                                  : const Color(0xFF2563EB))
+                              .withValues(alpha: isDark ? 0.24 : 0.14),
+                          textColor: isDark
+                              ? const Color(0xFF60A5FA)
+                              : const Color(0xFF2563EB),
+                          fontWeight: w600,
+                        ),
                       ...ActiveIngredient.values
                           .where(product.actives.contains)
                           .map(

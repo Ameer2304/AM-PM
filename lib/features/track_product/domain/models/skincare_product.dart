@@ -125,6 +125,10 @@ class SkinCareProduct {
     return 0;
   }
 
+  /// Lenient local-storage parser for the optional testing flag: missing or
+  /// non-bool values read as `false` without crashing.
+  static bool parseTestingLenient(dynamic raw) => raw is bool ? raw : false;
+
   /// Validates an optional constructor rating, throwing [ArgumentError] if
   /// non-null and outside `1..5`.
   static int? normalizeRating(int? raw) {
@@ -195,6 +199,7 @@ class SkinCareProduct {
   final String? note;
   final int? rating;
   final int waitMinutes;
+  final bool testing;
 
   SkinCareProduct({
     int? id,
@@ -208,6 +213,7 @@ class SkinCareProduct {
     String? note,
     int? rating,
     int waitMinutes = 0,
+    this.testing = false,
   })  : id = id ?? generateId(),
         actives = Set<ActiveIngredient>.unmodifiable(actives ?? const {}),
         expiryReminder = expiryDate != null ? expiryReminder : null,
@@ -233,6 +239,7 @@ class SkinCareProduct {
     int? rating,
     bool clearRating = false,
     int? waitMinutes,
+    bool? testing,
   }) {
     final nextExpiryDate =
         clearExpiryDate ? null : (expiryDate ?? this.expiryDate);
@@ -251,6 +258,7 @@ class SkinCareProduct {
       note: clearNote ? null : (note ?? this.note),
       rating: clearRating ? null : (rating ?? this.rating),
       waitMinutes: waitMinutes ?? this.waitMinutes,
+      testing: testing ?? this.testing,
     );
   }
 
@@ -269,6 +277,7 @@ class SkinCareProduct {
       if (note != null) 'note': note,
       if (rating != null) 'rating': rating,
       if (waitMinutes > 0) 'waitMinutes': waitMinutes,
+      if (testing) 'testing': true,
     };
   }
 
@@ -316,6 +325,7 @@ class SkinCareProduct {
       note: rawNote as String?,
       rating: parseRatingLenient(json['rating']),
       waitMinutes: parseWaitMinutesLenient(json['waitMinutes']),
+      testing: parseTestingLenient(json['testing']),
     );
   }
 }

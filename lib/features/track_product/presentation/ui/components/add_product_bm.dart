@@ -64,6 +64,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   int? _selectedPaoMonths;
   int? _rating;
   int _waitMinutes = 0;
+  bool _testing = false;
 
   String? _productNameError;
   bool _isSaving = false;
@@ -85,6 +86,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
         existing?.expiryDate != null ? existing?.expiryReminder : null;
     _rating = existing?.rating;
     _waitMinutes = existing?.waitMinutes ?? 0;
+    _testing = existing?.testing ?? false;
   }
 
   @override
@@ -138,6 +140,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           note: noteText,
           rating: _rating,
           waitMinutes: _waitMinutes,
+          testing: _testing,
         );
         saved = await notifier.updateProduct(updated);
       } else {
@@ -154,6 +157,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           note: noteText,
           rating: _rating,
           waitMinutes: _waitMinutes,
+          testing: _testing,
         );
         saved = await notifier.addProduct(created);
       }
@@ -505,6 +509,58 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                         ),
                       ],
                     ],
+                  ).padding(bottom: 14.h),
+                  MergeSemantics(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () {
+                        setState(() {
+                          _testing = !_testing;
+                        });
+                      },
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 4.h),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  TextWidget(
+                                    'Trying this product',
+                                    fontWeight: w500,
+                                    fontSize: kfsTiny,
+                                    textColor:
+                                        isDark ? Colors.white : Palette.text2,
+                                  ),
+                                  2.h.verticalSpace,
+                                  TextWidget(
+                                    'Shows a Testing tag on your shelf.',
+                                    fontSize: kfsVeryTiny,
+                                    fontWeight: w400,
+                                    textColor: isDark
+                                        ? Colors.white70
+                                        : Palette.text1,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            8.w.horizontalSpace,
+                            Switch(
+                              value: _testing,
+                              onChanged: (value) {
+                                setState(() {
+                                  _testing = value;
+                                });
+                              },
+                              activeTrackColor: Palette.primaryColor,
+                              activeThumbColor: Colors.white,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ).padding(bottom: 14.h),
                   TextWidget(
                     "Opened date (optional)",

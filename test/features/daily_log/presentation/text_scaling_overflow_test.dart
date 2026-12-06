@@ -1037,4 +1037,70 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
+
+  testWidgets(
+      'Trying this product switch and Testing chip wrap cleanly at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final dark in [false, true]) {
+      final products = [
+        SkinCareProduct(
+          id: 1,
+          name: 'New Hydrating Serum',
+          type: ProductType.serum,
+          useTime: UseTime.both,
+          testing: true,
+        ),
+        SkinCareProduct(
+          id: 2,
+          name: 'Barrier Moisturizer',
+          type: ProductType.moisturizer,
+          useTime: UseTime.both,
+        ),
+      ];
+      final store = _FakeKeyValueStore({
+        productsStorageKey:
+            jsonEncode(products.map((p) => p.toJson()).toList()),
+      });
+
+      // Shelf card renders Testing chip only for testing: true product.
+      await tester.pumpWidget(
+        _wrapAtScale2(const TrackProductView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        find.text('New Hydrating Serum'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Testing'), findsOneWidget);
+
+      // Add/Edit form switch toggles cleanly without overflow.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        _wrapAtScale2(
+          Scaffold(body: AddProductBottomSheet(product: products.first)),
+          store,
+          dark: dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final tryingLabel = find.text('Trying this product');
+      await tester.ensureVisible(tryingLabel);
+      expect(tryingLabel, findsOneWidget);
+      await tester.tap(tryingLabel);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
 }
