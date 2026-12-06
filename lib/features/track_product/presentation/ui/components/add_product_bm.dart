@@ -62,6 +62,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   DateTime? _expiryDate;
   ExpiryReminder? _expiryReminder;
   int? _selectedPaoMonths;
+  int? _rating;
 
   String? _productNameError;
   bool _isSaving = false;
@@ -81,6 +82,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
     _expiryDate = existing?.expiryDate;
     _expiryReminder =
         existing?.expiryDate != null ? existing?.expiryReminder : null;
+    _rating = existing?.rating;
   }
 
   @override
@@ -132,6 +134,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           expiryDate: _expiryDate,
           expiryReminder: reminder,
           note: noteText,
+          rating: _rating,
         );
         saved = await notifier.updateProduct(updated);
       } else {
@@ -146,6 +149,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           expiryDate: _expiryDate,
           expiryReminder: reminder,
           note: noteText,
+          rating: _rating,
         );
         saved = await notifier.addProduct(created);
       }
@@ -365,6 +369,69 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                     textInputAction: TextInputAction.done,
                     inputFormatters: [
                       FilteringTextInputFormatter.deny(RegExp(r'[\r\n]')),
+                    ],
+                  ).padding(bottom: 14.h),
+                  TextWidget(
+                    "Rating (optional)",
+                    fontWeight: w500,
+                    fontSize: kfsTiny,
+                  ).padding(bottom: 6.h),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 2.w,
+                    runSpacing: 4.h,
+                    children: [
+                      for (var star = SkinCareProduct.minRating;
+                          star <= SkinCareProduct.maxRating;
+                          star++)
+                        IconButton(
+                          tooltip: _rating == star
+                              ? 'Clear rating'
+                              : 'Rate $star of ${SkinCareProduct.maxRating}',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          icon: Icon(
+                            star <= (_rating ?? 0)
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            size: 26,
+                            color: star <= (_rating ?? 0)
+                                ? Palette.primaryColor
+                                : (isDark ? Colors.white54 : Palette.text1),
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _rating = _rating == star ? null : star;
+                            });
+                          },
+                        ),
+                      if (_rating != null) ...[
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 4.w),
+                          child: TextWidget(
+                            '$_rating/${SkinCareProduct.maxRating}',
+                            fontSize: kfsVeryTiny,
+                            fontWeight: w600,
+                            textColor: isDark ? Colors.white : Palette.text2,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _rating = null;
+                            });
+                          },
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                            padding: EdgeInsets.symmetric(horizontal: 8.w),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text('Clear'),
+                        ),
+                      ],
                     ],
                   ).padding(bottom: 14.h),
                   TextWidget(

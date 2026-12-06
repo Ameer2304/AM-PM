@@ -725,4 +725,81 @@ void main() {
         : jsonDecode(rawLogs) as Map<String, dynamic>;
     expect(decodedLogs[todayKey]?['skipReason'], isNull);
   });
+
+  testWidgets(
+      'Product rating control and Shelf card rating wrap cleanly at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final dark in [false, true]) {
+      final products = [
+        SkinCareProduct(
+          id: 1,
+          name: 'Gentle Hydrating Cleanser',
+          type: ProductType.cleanser,
+          useTime: UseTime.both,
+          rating: 4,
+        ),
+        SkinCareProduct(
+          id: 2,
+          name: 'Barrier Moisturizer',
+          type: ProductType.moisturizer,
+          useTime: UseTime.both,
+        ),
+      ];
+      final store = _FakeKeyValueStore({
+        productsStorageKey:
+            jsonEncode(products.map((p) => p.toJson()).toList()),
+      });
+
+      // Shelf card renders 4/5 for rated product and nothing for unrated.
+      await tester.pumpWidget(
+        _wrapAtScale2(const TrackProductView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        find.text('Gentle Hydrating Cleanser'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('4/5'), findsOneWidget);
+
+      // Edit form rating control sets and clears rating without overflow.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        _wrapAtScale2(
+          Scaffold(body: AddProductBottomSheet(product: products.first)),
+          store,
+          dark: dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final ratingLabel = find.text('Rating (optional)');
+      await tester.ensureVisible(ratingLabel);
+      expect(ratingLabel, findsOneWidget);
+      expect(find.text('4/5'), findsOneWidget);
+
+      final rate5 = find.byTooltip('Rate 5 of 5');
+      await tester.ensureVisible(rate5);
+      await tester.tap(rate5);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('5/5'), findsOneWidget);
+
+      final clearBtn = find.text('Clear');
+      await tester.ensureVisible(clearBtn);
+      await tester.tap(clearBtn);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('5/5'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
 }

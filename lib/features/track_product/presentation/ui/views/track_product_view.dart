@@ -491,11 +491,42 @@ class _ProductCard extends StatelessWidget {
                             textColor: isDark ? Colors.white : Palette.text2,
                           ),
                           2.h.verticalSpace,
-                          TextWidget(
-                            product.type.label,
-                            fontSize: kfsVeryTiny,
-                            fontWeight: w500,
-                            textColor: Palette.text1,
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8.w,
+                            runSpacing: 2.h,
+                            children: [
+                              TextWidget(
+                                product.type.label,
+                                fontSize: kfsVeryTiny,
+                                fontWeight: w500,
+                                textColor: Palette.text1,
+                              ),
+                              if (product.rating != null)
+                                Semantics(
+                                  label:
+                                      'Rated ${product.rating} of ${SkinCareProduct.maxRating}',
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.star_rounded,
+                                        size: 14,
+                                        color: Palette.primaryColor,
+                                      ),
+                                      2.w.horizontalSpace,
+                                      TextWidget(
+                                        '${product.rating}/${SkinCareProduct.maxRating}',
+                                        fontSize: kfsVeryTiny,
+                                        fontWeight: w600,
+                                        textColor: isDark
+                                            ? Colors.white70
+                                            : Palette.text2,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
                           ),
                         ],
                       ),

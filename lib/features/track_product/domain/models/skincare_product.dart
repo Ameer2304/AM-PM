@@ -88,6 +88,35 @@ class SkinCareProduct {
   /// Maximum allowed length (in characters) for an optional product step note.
   static const int maxNoteLength = 80;
 
+  /// Inclusive bounds for an optional product rating (`null` means unrated).
+  static const int minRating = 1;
+  static const int maxRating = 5;
+
+  /// Returns `true` when [value] is an integer rating in `1..5`.
+  static bool isValidRating(int value) =>
+      value >= minRating && value <= maxRating;
+
+  /// Validates an optional constructor rating, throwing [ArgumentError] if
+  /// non-null and outside `1..5`.
+  static int? normalizeRating(int? raw) {
+    if (raw == null) return null;
+    if (!isValidRating(raw)) {
+      throw ArgumentError.value(
+        raw,
+        'rating',
+        'Product rating must be between $minRating and $maxRating.',
+      );
+    }
+    return raw;
+  }
+
+  /// Lenient local-storage parser: missing, null, non-int, or out-of-range
+  /// values read as `null` (unrated) without crashing.
+  static int? parseRatingLenient(dynamic raw) {
+    if (raw is int && isValidRating(raw)) return raw;
+    return null;
+  }
+
   /// Trims [raw] and returns `null` when empty. Throws [ArgumentError] if the
   /// trimmed value exceeds [maxNoteLength] characters.
   static String? normalizeNote(String? raw) {
@@ -135,6 +164,7 @@ class SkinCareProduct {
   final DateTime? expiryDate;
   final ExpiryReminder? expiryReminder;
   final String? note;
+  final int? rating;
 
   SkinCareProduct({
     int? id,
@@ -146,10 +176,12 @@ class SkinCareProduct {
     this.expiryDate,
     ExpiryReminder? expiryReminder,
     String? note,
+    int? rating,
   })  : id = id ?? generateId(),
         actives = Set<ActiveIngredient>.unmodifiable(actives ?? const {}),
         expiryReminder = expiryDate != null ? expiryReminder : null,
-        note = normalizeNote(note);
+        note = normalizeNote(note),
+        rating = normalizeRating(rating);
 
   /// Returns a copy of this product with the provided fields replaced.
   SkinCareProduct copyWith({
@@ -166,6 +198,8 @@ class SkinCareProduct {
     bool clearExpiryReminder = false,
     String? note,
     bool clearNote = false,
+    int? rating,
+    bool clearRating = false,
   }) {
     final nextExpiryDate =
         clearExpiryDate ? null : (expiryDate ?? this.expiryDate);
@@ -182,6 +216,7 @@ class SkinCareProduct {
       expiryDate: nextExpiryDate,
       expiryReminder: nextExpiryReminder,
       note: clearNote ? null : (note ?? this.note),
+      rating: clearRating ? null : (rating ?? this.rating),
     );
   }
 
@@ -198,6 +233,7 @@ class SkinCareProduct {
       if (expiryDate != null && expiryReminder != null)
         'expiryReminder': expiryReminder!.toJson(),
       if (note != null) 'note': note,
+      if (rating != null) 'rating': rating,
     };
   }
 
@@ -243,6 +279,7 @@ class SkinCareProduct {
           ? ExpiryReminder.tryFromJson(json['expiryReminder'])
           : null,
       note: rawNote as String?,
+      rating: parseRatingLenient(json['rating']),
     );
   }
 }
