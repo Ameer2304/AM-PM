@@ -248,6 +248,15 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                     ],
                   ),
                 ],
+                if (record != null && record.skinCheckIn.isNotEmpty) ...[
+                  8.h.verticalSpace,
+                  TextWidget(
+                    'Skin check-in: ${record.sortedSkinCheckIn.join(', ')}',
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w400,
+                    textColor: isDark ? Colors.white70 : Palette.text1,
+                  ),
+                ],
                 16.h.verticalSpace,
                 _SheetSlotRow(
                   icon: Icons.wb_sunny_outlined,

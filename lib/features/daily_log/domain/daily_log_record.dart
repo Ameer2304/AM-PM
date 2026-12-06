@@ -8,18 +8,30 @@ const List<String> kSkipReasons = [
   'Other',
 ];
 
+/// Fixed set of optional daily skin check-in tags in canonical display order.
+const List<String> kSkinCheckInTags = [
+  'Calm',
+  'Oily',
+  'Dry',
+  'Irritated',
+  'Breakout',
+  'Dull',
+];
+
 /// Persisted checklist state for a single calendar date (`yyyy-MM-dd`).
 class DailyLogRecord {
   final Set<int> amCheckedIds;
   final Set<int> pmCheckedIds;
   final bool done;
   final String? skipReason;
+  final Set<String> skinCheckIn;
 
   const DailyLogRecord({
     this.amCheckedIds = const {},
     this.pmCheckedIds = const {},
     this.done = false,
     this.skipReason,
+    this.skinCheckIn = const {},
   });
 
   /// Returns `true` when [raw] is one of the fixed [kSkipReasons] strings.
@@ -34,6 +46,40 @@ class DailyLogRecord {
     return 'Other';
   }
 
+  /// Returns `true` when [raw] is one of the fixed [kSkinCheckInTags] strings.
+  static bool isValidSkinCheckInTag(dynamic raw) =>
+      raw is String && kSkinCheckInTags.contains(raw);
+
+  /// Strict validator for backups: [raw] must be a list containing only strings
+  /// from [kSkinCheckInTags].
+  static bool isValidSkinCheckInList(dynamic raw) {
+    if (raw is! List) return false;
+    for (final item in raw) {
+      if (!isValidSkinCheckInTag(item)) return false;
+    }
+    return true;
+  }
+
+  /// Lenient local-storage parser: missing/null/non-list reads as empty;
+  /// unknown or non-string tags are ignored without crashing.
+  static Set<String> parseSkinCheckInLenient(dynamic raw) {
+    if (raw is! List) return const {};
+    final tags = <String>{};
+    for (final item in raw) {
+      if (isValidSkinCheckInTag(item)) {
+        tags.add(item as String);
+      }
+    }
+    if (tags.isEmpty) return const {};
+    return Set<String>.unmodifiable(tags);
+  }
+
+  /// Selected skin check-in tags in canonical [kSkinCheckInTags] display order.
+  List<String> get sortedSkinCheckIn => [
+        for (final tag in kSkinCheckInTags)
+          if (skinCheckIn.contains(tag)) tag,
+      ];
+
   /// Returns a copy of this record with the specified fields replaced.
   DailyLogRecord copyWith({
     Set<int>? amCheckedIds,
@@ -41,12 +87,14 @@ class DailyLogRecord {
     bool? done,
     String? skipReason,
     bool clearSkipReason = false,
+    Set<String>? skinCheckIn,
   }) {
     return DailyLogRecord(
       amCheckedIds: amCheckedIds ?? this.amCheckedIds,
       pmCheckedIds: pmCheckedIds ?? this.pmCheckedIds,
       done: done ?? this.done,
       skipReason: clearSkipReason ? null : (skipReason ?? this.skipReason),
+      skinCheckIn: skinCheckIn ?? this.skinCheckIn,
     );
   }
 
@@ -71,11 +119,13 @@ class DailyLogRecord {
   Map<String, dynamic> toJson() {
     final amList = amCheckedIds.toList()..sort();
     final pmList = pmCheckedIds.toList()..sort();
+    final checkInList = sortedSkinCheckIn;
     return {
       'am': amList,
       'pm': pmList,
       'done': done,
       if (skipReason != null) 'skipReason': skipReason,
+      if (checkInList.isNotEmpty) 'skinCheckIn': checkInList,
     };
   }
 
@@ -97,6 +147,7 @@ class DailyLogRecord {
       pmCheckedIds: parseIds(json['pm']),
       done: json['done'] == true,
       skipReason: parseSkipReasonLenient(json['skipReason']),
+      skinCheckIn: parseSkinCheckInLenient(json['skinCheckIn']),
     );
   }
 }

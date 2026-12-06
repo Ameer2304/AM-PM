@@ -334,6 +334,7 @@ class WidgetSummaryBuilder {
       pmCheckedIds: Set<int>.unmodifiable(nextPm),
       done: done,
       skipReason: current.skipReason,
+      skinCheckIn: current.skinCheckIn,
     );
     return Map<String, DailyLogRecord>.unmodifiable(updated);
   }

@@ -121,6 +121,7 @@ class BackupData {
       if (other == null ||
           entry.value.done != other.done ||
           entry.value.skipReason != other.skipReason ||
+          !_setsEqual(entry.value.skinCheckIn, other.skinCheckIn) ||
           !_setsEqual(entry.value.amCheckedIds, other.amCheckedIds) ||
           !_setsEqual(entry.value.pmCheckedIds, other.pmCheckedIds)) {
         return false;
@@ -404,6 +405,15 @@ class BackupCodec {
             BackupDecodeFailure(
               BackupDecodeFailureType.invalidSection,
               'Invalid skipReason for $key: ${map['skipReason']}',
+            ),
+          );
+        }
+        if (map.containsKey('skinCheckIn') &&
+            !DailyLogRecord.isValidSkinCheckInList(map['skinCheckIn'])) {
+          return BackupDecodeError(
+            BackupDecodeFailure(
+              BackupDecodeFailureType.invalidSection,
+              'Invalid skinCheckIn for $key: ${map['skinCheckIn']}',
             ),
           );
         }

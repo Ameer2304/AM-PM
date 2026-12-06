@@ -914,6 +914,30 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                         buildMorningCard(),
                         14.h.verticalSpace,
                         buildNightCard(),
+                        14.h.verticalSpace,
+                        _SkinCheckInCard(
+                          selectedTags: record.skinCheckIn,
+                          isDark: isDark,
+                          onToggleTag: (tag) async {
+                            final ok = await ref
+                                .read(dailyLogProvider.notifier)
+                                .toggleSkinCheckInTag(
+                                  date: _today,
+                                  tag: tag,
+                                );
+                            if (!ok) {
+                              Toast.showSaveErrorToast();
+                            }
+                          },
+                          onClear: () async {
+                            final ok = await ref
+                                .read(dailyLogProvider.notifier)
+                                .clearSkinCheckIn(date: _today);
+                            if (!ok) {
+                              Toast.showSaveErrorToast();
+                            }
+                          },
+                        ),
                         if (!isIrritationEffective) ...[
                           14.h.verticalSpace,
                           SizedBox(
@@ -1657,6 +1681,95 @@ class _ChecklistStepRow extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SkinCheckInCard extends StatelessWidget {
+  final Set<String> selectedTags;
+  final bool isDark;
+  final ValueChanged<String> onToggleTag;
+  final VoidCallback onClear;
+
+  const _SkinCheckInCard({
+    required this.selectedTags,
+    required this.isDark,
+    required this.onToggleTag,
+    required this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final chipBg = isDark
+        ? Palette.darkGrey.withValues(alpha: 0.25)
+        : Palette.backgroundColor;
+    final selectedBg = Palette.primaryColor.withValues(alpha: 0.18);
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(14.h),
+      decoration: BoxDecoration(
+        color: isDark ? Palette.text2 : Palette.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? Palette.darkGrey : Palette.borderColor,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextWidget(
+                  'How is your skin today?',
+                  fontSize: kfsTiny,
+                  fontWeight: w600,
+                  textColor: isDark ? Colors.white : Palette.text2,
+                ),
+              ),
+              if (selectedTags.isNotEmpty)
+                TextButton(
+                  onPressed: onClear,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    padding: EdgeInsets.symmetric(horizontal: 8.w),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('Clear'),
+                ),
+            ],
+          ),
+          6.h.verticalSpace,
+          Wrap(
+            spacing: 6.w,
+            runSpacing: 6.h,
+            children: [
+              for (final tag in kSkinCheckInTags)
+                FilterChip(
+                  label: TextWidget(
+                    tag,
+                    fontSize: kfsVeryTiny,
+                    fontWeight: selectedTags.contains(tag) ? w600 : w400,
+                    textColor: selectedTags.contains(tag)
+                        ? Palette.primaryColor
+                        : (isDark ? Colors.white : Palette.text2),
+                  ),
+                  selected: selectedTags.contains(tag),
+                  checkmarkColor: Palette.primaryColor,
+                  backgroundColor: chipBg,
+                  selectedColor: selectedBg,
+                  side: BorderSide(
+                    color: selectedTags.contains(tag)
+                        ? Palette.primaryColor
+                        : (isDark ? Palette.darkGrey : Palette.borderColor),
+                  ),
+                  onSelected: (_) => onToggleTag(tag),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

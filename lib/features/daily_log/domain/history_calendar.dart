@@ -119,7 +119,7 @@ class HistoryCalendarBuilder {
   }
 
   /// Returns true when at least one day on or before [today] has logged data,
-  /// a skip reason, or was skipped by the user.
+  /// a skip reason, a skin check-in, or was skipped by the user.
   static bool hasAnyHistory(
     Map<String, DailyLogRecord> logs,
     DateTime today, {
@@ -128,7 +128,9 @@ class HistoryCalendarBuilder {
     if (firstLoggedDate(logs, today) != null) return true;
     final todayDate = DateTime(today.year, today.month, today.day);
     for (final entry in logs.entries) {
-      if (entry.value.skipReason == null) continue;
+      if (entry.value.skipReason == null && entry.value.skinCheckIn.isEmpty) {
+        continue;
+      }
       final parsed = StreakCalculator.parseDateKey(entry.key);
       if (parsed != null && !parsed.isAfter(todayDate)) {
         return true;

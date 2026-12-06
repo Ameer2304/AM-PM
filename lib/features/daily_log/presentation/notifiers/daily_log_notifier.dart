@@ -122,6 +122,7 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
       pmCheckedIds: Set<int>.unmodifiable(nextPm),
       done: done,
       skipReason: current.skipReason,
+      skinCheckIn: current.skinCheckIn,
     );
 
     try {
@@ -224,7 +225,11 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
     }
 
     final updated = Map<String, DailyLogRecord>.from(latest);
-    if (nextAm.isEmpty && nextPm.isEmpty && !done && nextSkipReason == null) {
+    if (nextAm.isEmpty &&
+        nextPm.isEmpty &&
+        !done &&
+        nextSkipReason == null &&
+        current.skinCheckIn.isEmpty) {
       updated.remove(dateKey);
     } else {
       updated[dateKey] = DailyLogRecord(
@@ -232,6 +237,7 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
         pmCheckedIds: Set<int>.unmodifiable(nextPm),
         done: done,
         skipReason: nextSkipReason,
+        skinCheckIn: current.skinCheckIn,
       );
     }
 
@@ -279,7 +285,8 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
     if (current.amCheckedIds.isEmpty &&
         current.pmCheckedIds.isEmpty &&
         !current.done &&
-        nextReason == null) {
+        nextReason == null &&
+        current.skinCheckIn.isEmpty) {
       updated.remove(dateKey);
     } else {
       updated[dateKey] = current.copyWith(
@@ -295,6 +302,77 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
     } catch (e) {
       AppLogger.logError(
         'Error persisting skip reason: $e',
+        tag: 'DailyLogNotifier',
+      );
+      state = latest;
+      return false;
+    }
+  }
+
+  /// Toggles an optional daily skin check-in [tag] for [date] without
+  /// affecting checklist completion, streaks, or reminders.
+  Future<bool> toggleSkinCheckInTag({
+    required DateTime date,
+    required String tag,
+  }) async {
+    if (!DailyLogRecord.isValidSkinCheckInTag(tag)) {
+      return false;
+    }
+    final latest = _readFromStorage();
+    final dateKey = StreakCalculator.dateKey(date);
+    final current = latest[dateKey] ?? const DailyLogRecord();
+    final nextTags = Set<String>.from(current.skinCheckIn);
+    if (!nextTags.remove(tag)) {
+      nextTags.add(tag);
+    }
+    return _persistSkinCheckIn(
+      latest: latest,
+      dateKey: dateKey,
+      current: current,
+      nextTags: nextTags,
+    );
+  }
+
+  /// Clears all skin check-in tags for [date].
+  Future<bool> clearSkinCheckIn({required DateTime date}) async {
+    final latest = _readFromStorage();
+    final dateKey = StreakCalculator.dateKey(date);
+    final current = latest[dateKey];
+    if (current == null || current.skinCheckIn.isEmpty) return true;
+    return _persistSkinCheckIn(
+      latest: latest,
+      dateKey: dateKey,
+      current: current,
+      nextTags: const {},
+    );
+  }
+
+  Future<bool> _persistSkinCheckIn({
+    required Map<String, DailyLogRecord> latest,
+    required String dateKey,
+    required DailyLogRecord current,
+    required Set<String> nextTags,
+  }) async {
+    final updated = Map<String, DailyLogRecord>.from(latest);
+    if (current.amCheckedIds.isEmpty &&
+        current.pmCheckedIds.isEmpty &&
+        !current.done &&
+        current.skipReason == null &&
+        nextTags.isEmpty) {
+      updated.remove(dateKey);
+    } else {
+      updated[dateKey] = current.copyWith(
+        skinCheckIn: Set<String>.unmodifiable(nextTags),
+      );
+    }
+
+    try {
+      await _persist(updated);
+      state = Map<String, DailyLogRecord>.unmodifiable(updated);
+      return true;
+    } catch (e) {
+      AppLogger.logError(
+        'Error persisting skin check-in: $e',
         tag: 'DailyLogNotifier',
       );
       state = latest;

@@ -1103,4 +1103,91 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
+
+  testWidgets(
+      'Daily skin check-in chips on Today, hidden in Minimal mode, and shown in History day detail at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final today = DateTime.now();
+    final todayKey = StreakCalculator.dateKey(today);
+
+    for (final dark in [false, true]) {
+      final store = _populatedStore();
+
+      // Today shows "How is your skin today?" with all 6 tags; multi-select works.
+      await tester.pumpWidget(
+        _wrapAtScale2(const DailyLogView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final heading = find.text('How is your skin today?');
+      await tester.ensureVisible(heading);
+      expect(heading, findsOneWidget);
+
+      final calmChip = find.text('Calm');
+      await tester.ensureVisible(calmChip);
+      await tester.tap(calmChip);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final dryChip = find.text('Dry');
+      await tester.ensureVisible(dryChip);
+      await tester.tap(dryChip);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // History day detail shows "Skin check-in: Calm, Dry" cleanly at 2.0x.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        _wrapAtScale2(const HistoryView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final todayCell = find.text('${today.day}').first;
+      await tester.ensureVisible(todayCell);
+      await tester.tap(todayCell);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Skin check-in: Calm, Dry'), findsOneWidget);
+
+      // Minimal mode hides the skin check-in card on Today.
+      await tester.pumpWidget(const SizedBox.shrink());
+      store.data[minimalModeStorageKey] = true;
+      await tester.pumpWidget(
+        _wrapAtScale2(
+          DailyLogView(now: () => DateTime(today.year, today.month, today.day, 9, 0)),
+          store,
+          dark: dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('How is your skin today?'), findsNothing);
+
+      // Turning Minimal mode off and tapping Clear removes check-in tags.
+      await tester.pumpWidget(const SizedBox.shrink());
+      store.data[minimalModeStorageKey] = false;
+      await tester.pumpWidget(
+        _wrapAtScale2(const DailyLogView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      final clearBtn = find.text('Clear');
+      await tester.ensureVisible(clearBtn);
+      await tester.tap(clearBtn);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final rawLogs = store.data[dailyLogStorageKey] as String?;
+      final decodedLogs = rawLogs == null
+          ? const <String, dynamic>{}
+          : jsonDecode(rawLogs) as Map<String, dynamic>;
+      expect(decodedLogs[todayKey]?['skinCheckIn'], isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
 }
