@@ -10,8 +10,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 {
   "app": "am_pm",
   "schemaVersion": 1,
-  "exportedAt": "2026-12-03T10:10:00.000",
-  "appVersion": "1.7.1+16",
+  "exportedAt": "2026-12-06T21:55:00.000",
+  "appVersion": "1.11.0+20",
   "data": {
     "products": [
       {
@@ -44,7 +44,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
     "routineConfig": {
       "retinolNights": 2,
       "ahaNights": 1,
-      "maskNights": 1
+      "maskNights": 1,
+      "bufferRetinol": false
     },
     "dayOverrides": {
       "2026-12-02": {
@@ -68,7 +69,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 | `app` | `String` | Yes | Must be `"am_pm"`. |
 | `schemaVersion` | `int` | Yes | Format version. Supported value: `1`. |
 | `exportedAt` | `String` | Yes | ISO-8601 timestamp when the backup was generated. |
-| `appVersion` | `String` | Yes | Shared constant `kAppVersion` (`lib/cores/constants/app_version.dart`, aliased as `backupAppVersion` in `backup_codec.dart`), verified against `pubspec.yaml` by tests and `tool/release.ps1` (e.g. `"1.10.0+19"`). |
+| `appVersion` | `String` | Yes | Shared constant `kAppVersion` (`lib/cores/constants/app_version.dart`, aliased as `backupAppVersion` in `backup_codec.dart`), verified against `pubspec.yaml` by tests and `tool/release.ps1` (e.g. `"1.11.0+20"`). |
 | `data` | `Object` | Yes | Container for persisted data sections (`products`, `dailyLogs`, `reminderSettings`, `pausedDates`, `themeMode`, and optional `routineConfig`, `dayOverrides`, and `irritationMode`). |
 
 ### `data` Sections
@@ -92,11 +93,13 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
    - `pausedUntil` (`String?`, optional): Local resume date `"yyyy-MM-dd"` when paused.
 4. **`pausedDates`** (`Array<String>`): Sorted list of `"yyyy-MM-dd"` dates covered by reminder pauses so streaks remain protected.
 5. **`themeMode`** (`String`): One of `"system"`, `"light"`, or `"dark"`.
-6. **`routineConfig`** (`Object`, optional — added in `1.3.0`, still `schemaVersion: 1`):
+6. **`routineConfig`** (`Object`, optional — added in `1.3.0`, `bufferRetinol` added in `1.11.0`, still `schemaVersion: 1`):
    - `retinolNights` (`int`, required when section present): `0..3` (`RoutineConfig.maxRetinolNights`).
    - `ahaNights` (`int`, required when section present): `0..3` (`RoutineConfig.maxAhaNights`).
    - `maskNights` (`int`, required when section present): `0..7` and at most `7 - retinolNights - ahaNights` (`RoutineConfig.maxMaskNightsFor`).
-   - Backwards compatibility: older `schemaVersion: 1` backups without `routineConfig` import cleanly and set routine frequency to defaults (`2`, `1`, `1`). If `routineConfig` is present but invalid (wrong type, missing field, retinol/AHA outside `0..3`, or `maskNights > 7 - retinolNights - ahaNights`), the entire import is rejected with `invalidSection`.
+   - `bufferRetinol` (`bool`, optional, default `false` — added in `1.11.0`): Whether Moisturizer moves directly before Retinol on retinol nights. If present, it must be a JSON boolean; any other type (including `null`, string, or number) rejects the entire import with `invalidSection`.
+   - Experience level (`Beginner` / `Intermediate` / `Advanced` / `Custom`) is derived from `retinolNights`, `ahaNights`, and `maskNights` and is not stored in backups.
+   - Backwards compatibility: older `schemaVersion: 1` backups without `routineConfig` import cleanly with defaults (`2`, `1`, `1`, `bufferRetinol: false`); `1.3.0`–`1.10.0` backups with `routineConfig` but without `bufferRetinol` import cleanly with `bufferRetinol: false`. If `routineConfig` is present but invalid (wrong type, missing count field, non-boolean `bufferRetinol`, retinol/AHA outside `0..3`, or `maskNights > 7 - retinolNights - ahaNights`), the entire import is rejected with `invalidSection`.
 7. **`dayOverrides`** (`Object<String, Object>`, optional — added in `1.6.0`, still `schemaVersion: 1`):
    - Map keyed by valid calendar date `"yyyy-MM-dd"`. Each value is an object with optional `"morning"` and/or `"night"` string fields (at least one slot must be present; unknown keys are rejected):
      - `"morning"` accepts `"skip_active"` or `"skip_slot"` (swaps are disallowed on `morning`).
@@ -128,7 +131,7 @@ UI-only flags, local metadata, and widget cache preferences are intentionally ex
 | `wrongApp` | Valid JSON object, but `"app"` is missing or not `"am_pm"` (e.g. a JSON file from another app). | `This file is not an AM/PM backup` |
 | `unsupportedSchemaVersion` | `"schemaVersion"` is missing, not an integer, or `< 1`. | `The file is damaged` |
 | `newerSchemaVersion` | `"schemaVersion"` is an integer `> 1` (e.g. `2`). | `This backup was made by a newer version` |
-| `invalidSection` | Invalid `exportedAt`/`appVersion`, missing `data`, missing or wrongly typed `products`/`dailyLogs`/`reminderSettings`/`pausedDates`/`themeMode`, invalid calendar date keys (e.g. `2026-02-30`), out-of-range reminder times, invalid `routineConfig` (`retinolNights`/`ahaNights` outside `0..3` or `maskNights` outside `0..(7 - retinolNights - ahaNights)`), invalid `dayOverrides` (bad date key, unknown wire value, empty entry, or swap on `morning`), or invalid `irritationMode` (unknown key, bad date range, length outside `1..30`, or unknown severity). | `The file is damaged` |
+| `invalidSection` | Invalid `exportedAt`/`appVersion`, missing `data`, missing or wrongly typed `products`/`dailyLogs`/`reminderSettings`/`pausedDates`/`themeMode`, invalid calendar date keys (e.g. `2026-02-30`), out-of-range reminder times, invalid `routineConfig` (`retinolNights`/`ahaNights` outside `0..3`, `maskNights` outside `0..(7 - retinolNights - ahaNights)`, or present non-boolean `bufferRetinol`), invalid `dayOverrides` (bad date key, unknown wire value, empty entry, or swap on `morning`), or invalid `irritationMode` (unknown key, bad date range, length outside `1..30`, or unknown severity). | `The file is damaged` |
 | `invalidProduct` | Any product entry is not an object, has a missing/non-int `id`, `id <= 0`, `id > 2147482999`, duplicate `id`, empty `name`, unknown enum value (`type`, `useTime`, `actives`, `expiryReminder`), or non-int date timestamp. | `The file is damaged` |
 
 ## 3. Restore Ordering

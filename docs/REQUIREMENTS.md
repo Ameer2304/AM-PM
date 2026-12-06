@@ -1,7 +1,7 @@
 # AM/PM Requirements
 
-- **Version:** `1.10.0` (`1.10.0+19`)
-- **Last updated:** 2026-12-04
+- **Version:** `1.11.0` (`1.11.0+20`)
+- **Last updated:** 2026-12-06
 
 ## 1. Purpose & Problem Statement
 
@@ -217,6 +217,18 @@
   - Acceptance: Tapping **About** in Settings opens `AboutView` displaying `AM/PM`, the shared `kAppVersion` constant matching `pubspec.yaml`, `"What's new"` bullets from `whats_new.dart`, a short offline privacy and permissions summary (`POST_NOTIFICATIONS`, `USE_EXACT_ALARM`, `VIBRATE`, `RECEIVE_BOOT_COMPLETED`), and `"This app is not medical advice."`, wrapping cleanly at `2.0×` text scale. (The in-app diagnostic log viewer stays in Backlog as `AMPM-085`.)
   - Status: `Implemented`
 
+### Experience Level Presets & Retinol Buffering
+
+- **FR-034** — The app shall provide derived experience level presets in Settings > Routine (`AMPM-037`).
+  - Acceptance: Displays three selectable choice chips above the weekly steppers — `Beginner` (`1/1/1`), `Intermediate` (`2/1/1`, default), and `Advanced` (`3/2/1`) — sourced from a single constant map `kExperienceLevelPresets` next to `RoutineConfig`, with every preset satisfying `RoutineConfig.isValid` and engine limits.
+  - Acceptance: Experience level is derived via pure `experienceLevelFor(RoutineConfig)` (never stored in Hive or backups); deviating from any preset shows a non-selectable `"Custom"` chip, tapping **Reset to defaults** selects `Intermediate`, users can adjust steppers afterwards, and Settings displays `"Presets are app conventions to start from, not medical advice."` under the chips while keeping the existing max-frequency note and wrapping cleanly at `2.0×` text scale.
+  - Status: `Implemented`
+- **FR-035** — The app shall provide an optional **Buffer retinol with moisturizer** toggle in Settings > Routine (`AMPM-040`).
+  - Acceptance: Persists optional boolean `bufferRetinol` (default `false`, reset to `false` by **Reset to defaults**) in `am_pm_routine_config` and optional backup `data.routineConfig` (`schemaVersion: 1`; missing means `false`; non-boolean rejects the whole import).
+  - Acceptance: Settings shows switch `"Buffer retinol with moisturizer"` with subtitle `"On retinol nights, moisturizer goes on before the retinol. A common technique; optional."` wrapping cleanly at `2.0×` text scale.
+  - Acceptance: Implemented as pure `applyRetinolBuffer` inside one shared wrapper (`RoutinePlanner`) routing every production call to `RoutineEngine.generate` / `RoutineEngine.buildPmSteps` without changing `RoutineEngine` internals: when ON, on nights whose Treatment step is a Retinol product and a moisturizer is on the shelf, Moisturizer moves directly before Retinol carrying `"buffer"` in its detail text (`Moisturizer (buffer)`), never adding a second moisturizer and keeping multiple moisturizers in `id` order; AHA, Mask, Rest nights, Morning, missing-moisturizer shelves, and active Irritation Mode are unchanged; Today, Routine, swaps, date preview, widget, reminders, and weekly share text all reflect the same order.
+  - Status: `Implemented`
+
 ## 4. Non-Functional Requirements
 
 - **NFR-001 (Offline-only):** The release app shall operate with zero network calls and no remote dependencies. — `Implemented` (no network client code in `lib/`; no `INTERNET` permission in release APK).
@@ -289,6 +301,8 @@ Note: Automated coverage consists of domain/data unit tests plus `text_scaling_o
 | `FR-031` | `lib/features/routine/domain/routine_date_preview.dart`, `lib/features/routine/presentation/views/routine_view.dart` | `test/features/routine/domain/routine_date_preview_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-032` | `lib/features/track_product/domain/actives_overview.dart`, `lib/features/track_product/presentation/ui/views/track_product_view.dart` | `test/features/track_product/domain/actives_overview_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-033` | `lib/features/about/about_view.dart`, `lib/features/about/whats_new.dart`, `lib/cores/constants/app_version.dart` | `test/features/about/about_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-034` | `lib/features/routine/domain/routine_models.dart`, `lib/features/reminders/presentation/views/reminders_view.dart` | `test/features/routine/domain/routine_config_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-035` | `lib/features/routine/domain/routine_planner.dart`, `lib/features/routine/domain/routine_models.dart`, `lib/features/reminders/presentation/views/reminders_view.dart` | `test/features/routine/domain/retinol_buffer_test.dart`, `test/features/routine/domain/routine_config_test.dart`, `test/features/backup/domain/backup_codec_test.dart`, `test/features/backup/data/backup_service_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `NFR-001` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-002` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-003` | `lib/cores/utils/session_manager.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |

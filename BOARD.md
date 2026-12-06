@@ -2,19 +2,19 @@
 
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
-- **Last updated:** 2026-12-04
-- **Current version:** `1.10.0` (`1.10.0+19`)
-- **Current focus:** Shipped `1.10.0+19` (`AMPM-076` Routine future-date preview up to 60 days, `AMPM-058` collapsible Shelf Actives overview & weekly exposure summary, and `AMPM-073` About & What's New screen with `tool/release.ps1` version/changelog guard; 214 passing tests across 21 files, 0 new permissions/dependencies, signed APK verified via `tool/release.ps1` and emulator checks passed); ready to pick the next item from Backlog.
+- **Last updated:** 2026-12-06
+- **Current version:** `1.11.0` (`1.11.0+20`)
+- **Current focus:** Shipped `1.11.0+20` (`AMPM-037` derived experience level presets `Beginner`/`Intermediate`/`Advanced`/`Custom` and `AMPM-040` optional retinol buffering routed through single wrapper `RoutinePlanner`; 228 passing tests across 22 files, `RoutineEngine` internals untouched, 0 new permissions/dependencies, signed APK verified via `tool/release.ps1` and emulator checks passed); ready to pick the next item from Backlog.
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 62 |
+| Done | 64 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 56 |
+| Backlog | 54 |
 | Future / scope change | 5 |
 | Not planned | 10 |
 
@@ -44,10 +44,8 @@ Nothing queued yet — pick the next item from **Backlog**.
 | `AMPM-010` | Suggestions for gaps in the shelf | Surface actionable tips when essentials (e.g. moisturizer) are missing. Also: only point out routine gaps (for example no SPF with retinoids or AHA); never recommend brands. |
 | `AMPM-011` | Malay language support and accessibility checks | Bahasa Melayu localization plus large-font scaling and TalkBack verification. |
 | `AMPM-012` | Dependency updates plus widget and integration tests | Keep packages current (including the `material_ui` analyzer notice) and expand test coverage beyond domain unit tests. |
-| `AMPM-037` | Experience level setting for default weekly retinol and AHA nights | Sets default weekly nights for retinol and AHA based on experience level. Also: use the level to suggest conservative starting frequencies. |
 | `AMPM-038` | Paste an ingredient list to auto-tick actives | Offline rule-based matching; no AI. Also: show parsing confidence, flag unknown ingredients, allow manual correction. |
 | `AMPM-039` | Optional step notes on Routine and Today | Switchable off in Settings. |
-| `AMPM-040` | Optional buffering setting for retinol nights | Configure retinol buffering guidance on retinol nights. |
 | `AMPM-041` | Offline ingredient guide screen | Reuses `docs/ROUTINE_RULES.md` wording. Also: searchable, includes the user's own notes. |
 | `AMPM-045` | Reminder follow-up nudge (30 minutes later if slot still unchecked) | Builds on `AMPM-006`; cancels automatically when the slot is checked; no new permissions or dependencies; offline. |
 | `AMPM-046` | Quiet hours, and separate weekday and weekend reminder times | Extends `RoutineReminderService`; no new permissions or dependencies; offline. |
@@ -135,6 +133,11 @@ Nothing queued yet — pick the next item from **Backlog**.
 | Medical diagnosis or prescriptions | Out of scope. |
 
 ## Done
+
+### 1.11.0 (`1.11.0+20`)
+
+- `AMPM-037`: Added derived experience level presets (`Beginner` `1/1/1`, `Intermediate` `2/1/1`, `Advanced` `3/2/1`, and non-selectable `Custom`) above the Settings > Routine steppers backed by `kExperienceLevelPresets` and pure `experienceLevelFor(RoutineConfig)` (no new Hive key or backup field, neutral disclaimer `"Presets are app conventions to start from, not medical advice."`, Reset to defaults selects `Intermediate`), plus unit and `textScaler: 2.0` widget tests (`8a6c299`, 2026-12-06)
+- `AMPM-040`: Added optional `bufferRetinol` (`bool`, default `false`) to `RoutineConfig` (`am_pm_routine_config` and optional `schemaVersion: 1` backup `data.routineConfig`) and **Buffer retinol with moisturizer** switch in Settings > Routine. Implemented pure `applyRetinolBuffer` in single shared wrapper `RoutinePlanner` (`lib/features/routine/domain/routine_planner.dart`) routing all 6 production `RoutineEngine.generate` / `buildPmSteps` call sites without editing `RoutineEngine` internals (`Moisturizer (buffer)` directly before Retinol on retinol nights across Routine, Today, swaps, date preview, widget, reminders, and weekly share text; AHA/Mask/Rest/Morning, missing moisturizer, and Irritation Mode unchanged), plus unit, backup rollback, `textScaler: 2.0`, and emulator tests (`8a6c299`, 2026-12-06)
 
 ### 1.10.0 (`1.10.0+19`)
 
@@ -287,18 +290,19 @@ Nothing queued yet — pick the next item from **Backlog**.
 | 2026-12-02 | Single-day overrides (`AMPM-004`) live in a separate date-keyed Hive map (`am_pm_day_overrides`, pruned at 60 days) resolved at read time via `DayOverrideResolver` + `RoutineEngine.buildPmSteps`, leaving `RoutinePlan` and `RoutineConfig` immutable and using `delayFirstFire: true` to skip today's reminder while preserving weekly alarms. | Keeps the weekly schedule untouched, reuses every layering and Retinol/AHA separation rule without duplicating engine logic, avoids new permissions or dependencies, and stays backwards compatible in `schemaVersion: 1` backups. |
 | 2026-12-02 | Keep weekly routine alarms (`2147483002..2147483015`) strictly on planned text and route today-only swaps (`swap_*`) and active skips (`skip_active`) through non-repeating override one-shots (`2147483102` Morning / `2147483103` Night) decided by pure `RoutineNotificationActions.decideSlotSchedule`. | Eliminates the `1.6.0` stale-text hazard where a swapped or active-skipped notification repeated next week if the app was not opened, while preserving **Done** / **Snooze 15 min** actions and adding zero permissions or dependencies. |
 | 2026-12-03 | Layer `IrritationModeResolver` (`am_pm_irritation_mode`) before `DayOverrideResolver` without mutating `RoutineEngine`/`RoutinePlan`, cap 7-day gentle restart chronologically at 1st Retinol + 1st AHA night, and emit bounded mode one-shots (`2147483200..2147483273`, `<= 34` UI / `<= 48` max) only on affected strong-active occurrences. | Keeps the weekly plan intact on the Routine tab, respects existing single-day overrides, keeps total AlarmManager alarms far under Android OEM limits with zero new permissions/dependencies, and avoids touching `RoutineEngine`. |
+| 2026-12-06 | Keep experience level (`AMPM-037`) derived via `experienceLevelFor(RoutineConfig)` with no new storage key, and apply optional retinol buffering (`AMPM-040`) through a single wrapper `RoutinePlanner` around `RoutineEngine.generate` / `RoutineEngine.buildPmSteps`. | Avoids schema bloat for presets while guaranteeing Routine, Today, swaps, date preview, widget, reminders, and weekly share text always see the exact same step order without modifying `RoutineEngine` internals. |
 
 ## Release status
 
-- **Current version:** `1.10.0` (`1.10.0+19`)
+- **Current version:** `1.11.0` (`1.11.0+20`)
 - **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.10.0-arm64.apk` — **install this on your arm64 phone** (`19,803,862` bytes; `1.9.0` APK deleted)
-  - `dist/AM-PM-1.10.0-x86_64.apk` — signed `x86_64` APK copied via `-Emulator` (`21,121,200` bytes; for emulator verification)
+  - `dist/AM-PM-1.11.0-arm64.apk` — **install this on your arm64 phone** (`19,803,858` bytes; `1.10.0` APK deleted)
+  - `dist/AM-PM-1.11.0-x86_64.apk` — signed `x86_64` APK copied via `-Emulator` (`21,186,736` bytes; for emulator verification)
 - **Signing certificate SHA-256** (from [Release Guide](docs/RELEASE.md)):
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.10.0-arm64.apk
+  adb install -r dist\AM-PM-1.11.0-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 

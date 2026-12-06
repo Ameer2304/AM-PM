@@ -1,7 +1,7 @@
 # AM/PM Data Dictionary
 
-- **Version:** `1.7.1` (`1.7.1+16`)
-- **Last updated:** 2026-12-03
+- **Version:** `1.11.0` (`1.11.0+20`)
+- **Last updated:** 2026-12-06
 - **Backup schema companion:** [BACKUP_FORMAT.md](BACKUP_FORMAT.md) (`schemaVersion: 1`)
 
 All app persistence is local to the Android device. Flutter state lives in one Hive box (`am_pm_local_cache` via `lib/cores/utils/session_manager.dart`), and the Android home screen widget caches its latest render snapshot in Android `SharedPreferences` (`am_pm_widget_prefs`).
@@ -72,9 +72,11 @@ JSON object (`lib/features/routine/domain/routine_models.dart`):
 | `retinolNights` | `int` | Yes | `2` | `0..3` (`RoutineConfig.maxRetinolNights`). |
 | `ahaNights` | `int` | Yes | `1` | `0..3` (`RoutineConfig.maxAhaNights`). |
 | `maskNights` | `int` | Yes | `1` | `0..(7 - retinolNights - ahaNights)` (`RoutineConfig.maxMaskNightsFor`). |
+| `bufferRetinol` | `bool` | No (missing -> `false`) | `false` | Optional boolean (`1.11.0+`). If present, must be a `bool`; any other value fails strict decode. |
 
-- On Hive load, `1.3.0` values within `0..7` that exceed `1.3.1` limits are clamped instead of discarded. Out-of-range or malformed payloads trigger corrupt-value preservation and fall back to defaults (`2, 1, 1`).
-- In `schemaVersion: 1` backups, `data.routineConfig` is optional for backwards compatibility (defaults to `2, 1, 1` when omitted; rejects the whole import if present and invalid).
+- Experience level (`Beginner` `1/1/1`, `Intermediate` `2/1/1`, `Advanced` `3/2/1`, `Custom`) is derived via `experienceLevelFor(RoutineConfig)` and is not stored in Hive or backups.
+- On Hive load, `1.3.0` values within `0..7` that exceed `1.3.1` limits are clamped instead of discarded, and missing `bufferRetinol` defaults to `false`. Out-of-range or malformed payloads (including non-boolean `bufferRetinol`) trigger corrupt-value preservation and fall back to defaults (`2, 1, 1, bufferRetinol: false`).
+- In `schemaVersion: 1` backups, `data.routineConfig` is optional for backwards compatibility (defaults to `2, 1, 1, bufferRetinol: false` when omitted; older backups without `bufferRetinol` import with `bufferRetinol: false`; rejects the whole import if present and invalid).
 
 ### `am_pm_day_overrides` (`Map<String, DaySlotOverrides>`)
 
@@ -183,4 +185,4 @@ Each `am` / `pm` `WidgetSlotSummary` object contains:
 
 ## 6. Backup Consistency Summary
 
-Exact backup envelope, validation failures, and atomic 7-key restore ordering (`themeMode` -> `routineConfig` -> `reminderSettings` -> `dailyLogs` -> `dayOverrides` -> `irritationMode` -> `products` last, with snapshot rollback on failure) are specified in [BACKUP_FORMAT.md](BACKUP_FORMAT.md). Both documents share identical field names, `1..2147482999` product ID rules, `RoutineConfig` limits (`0..3` retinol/AHA, `0..(7 - retinol - AHA)` mask), optional `routineConfig`/`dayOverrides`/`irritationMode` handling, and clearing of expired `irritationMode` on apply.
+Exact backup envelope, validation failures, and atomic 7-key restore ordering (`themeMode` -> `routineConfig` -> `reminderSettings` -> `dailyLogs` -> `dayOverrides` -> `irritationMode` -> `products` last, with snapshot rollback on failure) are specified in [BACKUP_FORMAT.md](BACKUP_FORMAT.md). Both documents share identical field names, `1..2147482999` product ID rules, `RoutineConfig` limits (`0..3` retinol/AHA, `0..(7 - retinol - AHA)` mask, optional boolean `bufferRetinol`), optional `routineConfig`/`dayOverrides`/`irritationMode` handling, and clearing of expired `irritationMode` on apply.

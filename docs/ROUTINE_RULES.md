@@ -1,18 +1,32 @@
 # Routine Rules
 
-`RoutineEngine.generate` (`lib/features/routine/domain/routine_engine.dart`) is pure Dart logic (no Flutter imports) that converts the current shelf (`List<SkinCareProduct>`) and `RoutineConfig` into a deterministic Monday–Sunday `RoutinePlan` on demand. Plans are never saved to disk; `routinePlanProvider` recomputes them whenever the shelf or `RoutineConfig` changes, and when invalidated at local midnight.
+`RoutineEngine.generate` (`lib/features/routine/domain/routine_engine.dart`) is pure Dart logic (no Flutter imports) that converts the current shelf (`List<SkinCareProduct>`) and `RoutineConfig` into a deterministic Monday–Sunday `RoutinePlan` on demand. Production callers go through `RoutinePlanner` (`lib/features/routine/domain/routine_planner.dart`), which delegates to `RoutineEngine` and applies optional retinol buffering (`applyRetinolBuffer`) in one place without changing `RoutineEngine` internals. Plans are never saved to disk; `routinePlanProvider` recomputes them whenever the shelf or `RoutineConfig` changes, and when invalidated at local midnight.
 
 > **General guidelines notice:** These rules reflect common, conservative skincare layering and active-separation guidelines for personal organization. They are not medical or dermatological advice.
 
 ## Configuration Knobs & Limits (`RoutineConfig`)
 
-Users can adjust weekly counts in **Settings -> Routine** (persisted under `am_pm_routine_config`, with a **Reset to defaults** action). Settings, `RoutineConfig` validation, `BackupCodec`, and `RoutineEngine` all share the same limits defined on `RoutineConfig`:
+Users can adjust weekly counts and optional retinol buffering in **Settings -> Routine** (persisted under `am_pm_routine_config`, with a **Reset to defaults** action). Settings, `RoutineConfig` validation, `BackupCodec`, and `RoutineEngine` all share the same limits defined on `RoutineConfig`:
 
 | Parameter | Default | Allowed Range | Effective Engine Behavior | Meaning |
 |---|---|---|---|---|
 | `retinolNightsPerWeek` (`retinolNights`) | `2` | `0..3` | `0..3` (or `0` if no retinol products) | Number of PM routines per week assigned to a retinol product. |
 | `ahaNightsPerWeek` (`ahaNights`) | `1` | `0..3` | `0..3` (or `0` if no AHA products) | Number of PM routines per week assigned to an AHA product. |
 | `maskNightsPerWeek` (`maskNights`) | `1` | `0..(7 - retinol - AHA)` | `0..restWeekdays.length` (or `0` if no mask products) | Number of non-strong-active nights assigned to masks. |
+| `bufferRetinol` (`bufferRetinol`) | `false` | `bool` | Moves Moisturizer before Retinol on retinol nights via `RoutinePlanner` | Optional retinol buffering ("Buffer retinol with moisturizer"). |
+
+### Experience Level Presets (`AMPM-037`)
+
+Settings -> Routine displays three choice chips above the steppers backed by `kExperienceLevelPresets` next to `RoutineConfig`:
+
+| Preset (`ExperienceLevel`) | Retinol / week | AHA / week | Mask / week | Notes |
+|---|---:|---:|---:|---|
+| `Beginner` | `1` | `1` | `1` | Conservative app-convention starting point. |
+| `Intermediate` | `2` | `1` | `1` | Existing default (`RoutineConfig.defaults`); selected by **Reset to defaults**. |
+| `Advanced` | `3` | `2` | `1` | Higher frequency within engine limits (`retinol`/`aha` `0..3`, `mask <= 7 - retinol - aha`). |
+
+- **Derived, not stored:** `experienceLevelFor(RoutineConfig)` compares only the three weekly counts (ignoring `bufferRetinol`) and returns `ExperienceLevel.custom` whenever any stepper deviates from the presets (shown as a non-selectable `"Custom"` chip). No new Hive key or backup field is stored for experience level.
+- **Non-medical note:** Settings displays *"Presets are app conventions to start from, not medical advice."* directly under the chips. Every preset satisfies `RoutineConfig.isValid`, and the user can still adjust any stepper afterwards.
 
 - **Dynamic mask ceiling:** Masks only schedule on rest nights (`7 - retinolNights - ahaNights`). Raising retinol or AHA automatically shrinks the Mask stepper ceiling and clamps the stored mask value down if needed.
 - **Soft irritation note (non-blocking):** When retinol or AHA is set to `3`, Settings shows: *"3 nights a week is the maximum. Higher frequency can irritate skin. Increase slowly."*
@@ -77,8 +91,20 @@ Related non-engine notices shown elsewhere in the UI:
 
 - **Skip today's / tonight's active (`skip_active`):** Removes strong actives (Retinol/AHA) and non-strong masks for that slot today while keeping all gentle daily steps in normal layering order; for Night, `pmLabel` becomes `"Rest night"`. Only offered when the planned slot contains a removable active or mask.
 - **Skip this routine (`skip_slot`):** Clears that slot's effective steps for today. Skipped slots are neutral (never break streaks, recorded as `"Skipped by you"` in History) and suppress today's reminder for that slot.
-- **Swap tonight (`swap_rest`, `swap_retinol`, `swap_aha`, `swap_mask`):** Night-only; rebuilds today's PM steps directly via `RoutineEngine.buildPmSteps` so every engine rule stays enforced (expired products excluded, Retinol and AHA never combined, PM layering order preserved, applicable PM warnings kept). Swapping to the planned night type clears the override; if a swapped strong-active or mask product is later removed or expires, the resolver safely falls back to `"Rest night"`.
+- **Swap tonight (`swap_rest`, `swap_retinol`, `swap_aha`, `swap_mask`):** Night-only; rebuilds today's PM steps directly via `RoutinePlanner.buildPmSteps` (wrapping `RoutineEngine.buildPmSteps`) so every engine rule and optional retinol buffering stay enforced (expired products excluded, Retinol and AHA never combined, PM layering order preserved, applicable PM warnings kept). Swapping to the planned night type clears the override; if a swapped strong-active or mask product is later removed or expires, the resolver safely falls back to `"Rest night"`.
 - **Undo:** Removes the slot override immediately and restores the planned weekly routine (and today's reminder if its time has not passed). Overrides are pruned automatically after 60 days on load.
+
+## Retinol Buffering (`AMPM-040`)
+
+`applyRetinolBuffer` (`lib/features/routine/domain/routine_planner.dart`) is a pure post-processing transform applied in one place by `RoutinePlanner.generate` and `RoutinePlanner.buildPmSteps` (leaving `RoutineEngine` internals untouched) so every consumer—Routine tab, Today, single-day swaps, future-date preview, home screen widget, notification reminders, and weekly share text—sees the exact same step order:
+
+- **When off (`bufferRetinol: false`, default):** Output is identical byte-for-byte to `RoutineEngine`.
+- **When on (`bufferRetinol: true`):**
+  - Applies **only** to PM routines that contain a non-sunscreen Retinol step (`product.actives.contains(ActiveIngredient.retinol)` and `product.type != ProductType.sunscreen`) and at least one non-retinol Moisturizer step (`product.type == ProductType.moisturizer`).
+  - Moves the Moisturizer step(s) immediately before the Retinol step(s) (`Cleanser -> Toner -> Serum -> Moisturizer (buffer) -> Retinol Treatment`, keeping multiple moisturizers in ascending `product.id` order and never adding a second moisturizer step).
+  - Sets `RoutineStep.note = 'buffer'`, formatted by `RoutineStep.detailLabel` as `"Moisturizer (buffer)"` in Routine and Today.
+  - **Unchanged cases:** AHA nights, Mask nights, Rest nights, and Morning (AM) are unchanged. If no moisturizer is on the shelf, steps are unchanged and the existing `missingMoisturizer` warning remains.
+  - **Overrides & Irritation Mode:** Swapping tonight to `Retinol night` (`swap_retinol`) applies buffering; skipping tonight's active (`skip_active`), active Irritation Mode (`Recovery night`), and capped gentle-restart nights strip Retinol and clear the buffer note via `unbufferPmSteps`.
 
 ## Irritation Mode & Gentle Restart (AMPM-005)
 
@@ -99,7 +125,7 @@ Related non-engine notices shown elsewhere in the UI:
 
 `previewRoutineFor` (`lib/features/routine/domain/routine_date_preview.dart`) computes a read-only preview for any date in `today..today+60 days` (`clampPreviewDate`) without modifying the live schedule, storage, reminders, or widget:
 
-- **Fresh engine pass for target date:** Calls `RoutineEngine.generate(shelf, today: previewDate, config: config)`, so products expiring strictly before `previewDate` are excluded on that date.
+- **Fresh engine pass for target date:** Calls `RoutinePlanner.generate(shelf, today: previewDate, config: config)`, so products expiring strictly before `previewDate` are excluded and optional retinol buffering matches the live schedule.
 - **Expiry notices:** Collects `"<Name> expires before this date"` (or `"<Name> expires on this date"`) for any shelf product with `expiryDate <= previewDate`.
 - **Irritation mode & gentle restart:** Resolves `IrritationModeResolver.resolveEffectiveDay` for `previewDate` and flags `irritationModeApplies` (`"Irritation mode applies on this date"`) whenever `previewDate` falls inside an active Irritation Mode or its 7-day gentle-restart window.
 - **Today-only overrides:** Applies today's `DaySlotOverrides` only when `previewDate == today` (so previewing today matches the Today tab's effective routine); ignores today's overrides on all other dates.
