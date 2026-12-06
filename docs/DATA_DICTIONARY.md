@@ -1,6 +1,6 @@
 # AM/PM Data Dictionary
 
-- **Version:** `1.11.0` (`1.11.0+20`)
+- **Version:** `1.12.0` (`1.12.0+21`)
 - **Last updated:** 2026-12-06
 - **Backup schema companion:** [BACKUP_FORMAT.md](BACKUP_FORMAT.md) (`schemaVersion: 1`)
 
@@ -38,6 +38,7 @@ JSON array of product objects (`lib/features/track_product/domain/models/skincar
 | `openedDate` | `int` | No (omitted if null) | `null` | Unix epoch milliseconds. |
 | `expiryDate` | `int` | No (omitted if null) | `null` | Unix epoch milliseconds. |
 | `expiryReminder` | `String` | No (omitted if null) | `null` | `"1 week before"`, `"2 weeks before"`, or `"1 month before"` (enum names also accepted on read). Forced to `null` whenever `expiryDate == null`. |
+| `note` | `String` | No (omitted if null/empty) | `null` | Optional short usage reminder (`1.12.0+`), e.g. `"wait 2 min"`. Trimmed; empty becomes `null`. Max `80` characters (`SkinCareProduct.maxNoteLength`), enforced in UI, model (`fromJson`), and `BackupCodec.decode` (non-string or length `> 80` fails decode). |
 
 ### `am_pm_daily_logs` (`Map<String, DailyLogRecord>`)
 
@@ -185,4 +186,4 @@ Each `am` / `pm` `WidgetSlotSummary` object contains:
 
 ## 6. Backup Consistency Summary
 
-Exact backup envelope, validation failures, and atomic 7-key restore ordering (`themeMode` -> `routineConfig` -> `reminderSettings` -> `dailyLogs` -> `dayOverrides` -> `irritationMode` -> `products` last, with snapshot rollback on failure) are specified in [BACKUP_FORMAT.md](BACKUP_FORMAT.md). Both documents share identical field names, `1..2147482999` product ID rules, `RoutineConfig` limits (`0..3` retinol/AHA, `0..(7 - retinol - AHA)` mask, optional boolean `bufferRetinol`), optional `routineConfig`/`dayOverrides`/`irritationMode` handling, and clearing of expired `irritationMode` on apply.
+Exact backup envelope, validation failures, and atomic 7-key restore ordering (`themeMode` -> `routineConfig` -> `reminderSettings` -> `dailyLogs` -> `dayOverrides` -> `irritationMode` -> `products` last, with snapshot rollback on failure) are specified in [BACKUP_FORMAT.md](BACKUP_FORMAT.md). Both documents share identical field names, `1..2147482999` product ID rules, optional `note` (`<= 80` chars) on products, `RoutineConfig` limits (`0..3` retinol/AHA, `0..(7 - retinol - AHA)` mask, optional boolean `bufferRetinol`), optional `routineConfig`/`dayOverrides`/`irritationMode` handling, and clearing of expired `irritationMode` on apply.

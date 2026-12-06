@@ -11,7 +11,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
   "app": "am_pm",
   "schemaVersion": 1,
   "exportedAt": "2026-12-06T21:55:00.000",
-  "appVersion": "1.11.0+20",
+  "appVersion": "1.12.0+21",
   "data": {
     "products": [
       {
@@ -22,7 +22,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
         "actives": ["centella"],
         "openedDate": 1790812800000,
         "expiryDate": 1806537600000,
-        "expiryReminder": "1 week before"
+        "expiryReminder": "1 week before",
+        "note": "wait 2 min"
       }
     ],
     "dailyLogs": {
@@ -69,7 +70,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 | `app` | `String` | Yes | Must be `"am_pm"`. |
 | `schemaVersion` | `int` | Yes | Format version. Supported value: `1`. |
 | `exportedAt` | `String` | Yes | ISO-8601 timestamp when the backup was generated. |
-| `appVersion` | `String` | Yes | Shared constant `kAppVersion` (`lib/cores/constants/app_version.dart`, aliased as `backupAppVersion` in `backup_codec.dart`), verified against `pubspec.yaml` by tests and `tool/release.ps1` (e.g. `"1.11.0+20"`). |
+| `appVersion` | `String` | Yes | Shared constant `kAppVersion` (`lib/cores/constants/app_version.dart`, aliased as `backupAppVersion` in `backup_codec.dart`), verified against `pubspec.yaml` by tests and `tool/release.ps1` (e.g. `"1.12.0+21"`). |
 | `data` | `Object` | Yes | Container for persisted data sections (`products`, `dailyLogs`, `reminderSettings`, `pausedDates`, `themeMode`, and optional `routineConfig`, `dayOverrides`, and `irritationMode`). |
 
 ### `data` Sections
@@ -83,6 +84,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
    - `openedDate` (`int?`, optional): Unix epoch milliseconds.
    - `expiryDate` (`int?`, optional): Unix epoch milliseconds.
    - `expiryReminder` (`String?`, optional): `"1 week before"`, `"2 weeks before"`, or `"1 month before"` (also accepts enum names on read; cleared when `expiryDate` is null).
+   - `note` (`String?`, optional — added in `1.12.0`, still `schemaVersion: 1`): Short per-product usage reminder (`<= 80` characters after trimming; omitted when null/empty). Backwards compatibility: older `schemaVersion: 1` backups without `"note"` import with no note (`null`). If present, `"note"` must be a JSON string of at most `80` characters; any non-string value (including `null`, number, boolean, or array) or string longer than `80` characters rejects the entire import with `invalidProduct`.
 2. **`dailyLogs`** (`Object<String, Object>`): Map keyed by valid calendar date `"yyyy-MM-dd"`. Each value comes from `DailyLogRecord.toJson()`:
    - `am` (`Array<int>`, required): Checked morning product IDs.
    - `pm` (`Array<int>`, required): Checked night product IDs.
@@ -132,7 +134,7 @@ UI-only flags, local metadata, and widget cache preferences are intentionally ex
 | `unsupportedSchemaVersion` | `"schemaVersion"` is missing, not an integer, or `< 1`. | `The file is damaged` |
 | `newerSchemaVersion` | `"schemaVersion"` is an integer `> 1` (e.g. `2`). | `This backup was made by a newer version` |
 | `invalidSection` | Invalid `exportedAt`/`appVersion`, missing `data`, missing or wrongly typed `products`/`dailyLogs`/`reminderSettings`/`pausedDates`/`themeMode`, invalid calendar date keys (e.g. `2026-02-30`), out-of-range reminder times, invalid `routineConfig` (`retinolNights`/`ahaNights` outside `0..3`, `maskNights` outside `0..(7 - retinolNights - ahaNights)`, or present non-boolean `bufferRetinol`), invalid `dayOverrides` (bad date key, unknown wire value, empty entry, or swap on `morning`), or invalid `irritationMode` (unknown key, bad date range, length outside `1..30`, or unknown severity). | `The file is damaged` |
-| `invalidProduct` | Any product entry is not an object, has a missing/non-int `id`, `id <= 0`, `id > 2147482999`, duplicate `id`, empty `name`, unknown enum value (`type`, `useTime`, `actives`, `expiryReminder`), or non-int date timestamp. | `The file is damaged` |
+| `invalidProduct` | Any product entry is not an object, has a missing/non-int `id`, `id <= 0`, `id > 2147482999`, duplicate `id`, empty `name`, unknown enum value (`type`, `useTime`, `actives`, `expiryReminder`), non-int date timestamp, or a present `note` that is not a string or exceeds `80` characters. | `The file is damaged` |
 
 ## 3. Restore Ordering
 

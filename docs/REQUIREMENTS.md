@@ -1,6 +1,6 @@
 # AM/PM Requirements
 
-- **Version:** `1.11.0` (`1.11.0+20`)
+- **Version:** `1.12.0` (`1.12.0+21`)
 - **Last updated:** 2026-12-06
 
 ## 1. Purpose & Problem Statement
@@ -229,6 +229,14 @@
   - Acceptance: Implemented as pure `applyRetinolBuffer` inside one shared wrapper (`RoutinePlanner`) routing every production call to `RoutineEngine.generate` / `RoutineEngine.buildPmSteps` without changing `RoutineEngine` internals: when ON, on nights whose Treatment step is a Retinol product and a moisturizer is on the shelf, Moisturizer moves directly before Retinol carrying `"buffer"` in its detail text (`Moisturizer (buffer)`), never adding a second moisturizer and keeping multiple moisturizers in `id` order; AHA, Mask, Rest nights, Morning, missing-moisturizer shelves, and active Irritation Mode are unchanged; Today, Routine, swaps, date preview, widget, reminders, and weekly share text all reflect the same order.
   - Status: `Implemented`
 
+### Product Step Notes
+
+- **FR-036** — The app shall allow an optional short per-product note shown on Routine and Today step rows (`AMPM-039`).
+  - Acceptance: `SkinCareProduct` stores an optional `note` string (max `80` characters, trimmed, empty means none/omitted in JSON; missing means none for existing data), edited via a `"Note (optional)"` field with a character counter and enforced 80-character cap in the Add/Edit product sheet.
+  - Acceptance: Non-empty notes display as a small secondary line under the product name on Routine and Today step rows (wrapping without overflow in light and dark mode at `2.0×` text scale), without altering step order, counts, home screen widget text, or notification text.
+  - Acceptance: Optional `"note"` string round-trips in `schemaVersion: 1` backup JSON (missing imports as none; present non-string or length `> 80` rejects the whole import).
+  - Status: `Implemented`
+
 ## 4. Non-Functional Requirements
 
 - **NFR-001 (Offline-only):** The release app shall operate with zero network calls and no remote dependencies. — `Implemented` (no network client code in `lib/`; no `INTERNET` permission in release APK).
@@ -302,7 +310,8 @@ Note: Automated coverage consists of domain/data unit tests plus `text_scaling_o
 | `FR-032` | `lib/features/track_product/domain/actives_overview.dart`, `lib/features/track_product/presentation/ui/views/track_product_view.dart` | `test/features/track_product/domain/actives_overview_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-033` | `lib/features/about/about_view.dart`, `lib/features/about/whats_new.dart`, `lib/cores/constants/app_version.dart` | `test/features/about/about_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-034` | `lib/features/routine/domain/routine_models.dart`, `lib/features/reminders/presentation/views/reminders_view.dart` | `test/features/routine/domain/routine_config_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
-| `FR-035` | `lib/features/routine/domain/routine_planner.dart`, `lib/features/routine/domain/routine_models.dart`, `lib/features/reminders/presentation/views/reminders_view.dart` | `test/features/routine/domain/retinol_buffer_test.dart`, `test/features/routine/domain/routine_config_test.dart`, `test/features/backup/domain/backup_codec_test.dart`, `test/features/backup/data/backup_service_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-035` | `lib/features/routine/domain/routine_planner.dart`, `lib/features/routine/domain/routine_models.dart`, `lib/features/reminders/presentation/views/reminders_view.dart` | `test/features/routine/domain/retinol_buffer_test.dart`, `test/features/routine/domain/routine_planner_guard_test.dart`, `test/features/routine/domain/routine_config_test.dart`, `test/features/backup/domain/backup_codec_test.dart`, `test/features/backup/data/backup_service_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-036` | `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `lib/features/routine/presentation/views/routine_view.dart`, `lib/features/daily_log/presentation/daily_log_view.dart` | `test/features/track_product/domain/product_note_test.dart`, `test/features/backup/domain/backup_codec_test.dart`, `test/features/backup/data/backup_service_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `NFR-001` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-002` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-003` | `lib/cores/utils/session_manager.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |

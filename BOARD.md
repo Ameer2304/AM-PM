@@ -3,18 +3,18 @@
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
 - **Last updated:** 2026-12-06
-- **Current version:** `1.11.0` (`1.11.0+20`)
-- **Current focus:** Shipped `1.11.0+20` (`AMPM-037` derived experience level presets `Beginner`/`Intermediate`/`Advanced`/`Custom` and `AMPM-040` optional retinol buffering routed through single wrapper `RoutinePlanner`; 228 passing tests across 22 files, `RoutineEngine` internals untouched, 0 new permissions/dependencies, signed APK verified via `tool/release.ps1` and emulator checks passed); ready to pick the next item from Backlog.
+- **Current version:** `1.12.0` (`1.12.0+21`)
+- **Current focus:** Shipped `1.12.0+21` (`AMPM-039` optional per-product step notes up to 80 chars on Routine and Today plus `RoutinePlanner` architecture guard test; 238 passing tests across 24 files, `RoutineEngine` and `RoutinePlanner` ordering untouched, 0 new permissions/dependencies, signed APK verified via `tool/release.ps1` and emulator checks passed); ready to pick the next item from Backlog.
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 64 |
+| Done | 65 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 54 |
+| Backlog | 53 |
 | Future / scope change | 5 |
 | Not planned | 10 |
 
@@ -45,7 +45,6 @@ Nothing queued yet — pick the next item from **Backlog**.
 | `AMPM-011` | Malay language support and accessibility checks | Bahasa Melayu localization plus large-font scaling and TalkBack verification. |
 | `AMPM-012` | Dependency updates plus widget and integration tests | Keep packages current (including the `material_ui` analyzer notice) and expand test coverage beyond domain unit tests. |
 | `AMPM-038` | Paste an ingredient list to auto-tick actives | Offline rule-based matching; no AI. Also: show parsing confidence, flag unknown ingredients, allow manual correction. |
-| `AMPM-039` | Optional step notes on Routine and Today | Switchable off in Settings. |
 | `AMPM-041` | Offline ingredient guide screen | Reuses `docs/ROUTINE_RULES.md` wording. Also: searchable, includes the user's own notes. |
 | `AMPM-045` | Reminder follow-up nudge (30 minutes later if slot still unchecked) | Builds on `AMPM-006`; cancels automatically when the slot is checked; no new permissions or dependencies; offline. |
 | `AMPM-046` | Quiet hours, and separate weekday and weekend reminder times | Extends `RoutineReminderService`; no new permissions or dependencies; offline. |
@@ -133,6 +132,10 @@ Nothing queued yet — pick the next item from **Backlog**.
 | Medical diagnosis or prescriptions | Out of scope. |
 
 ## Done
+
+### 1.12.0 (`1.12.0+21`)
+
+- `AMPM-039`: Added optional short `note` (`<= 80` chars, trimmed, empty stored as `null` and omitted in JSON) to `SkinCareProduct`, a `"Note (optional)"` text field with character counter and enforced 80-char cap in `AddProductBottomSheet`, secondary-line note rendering under product names on Routine and Today step rows (leaving step order, counts, home screen widget text, and reminder text untouched), optional `"note"` validation in `schemaVersion: 1` backups (missing imports as none, non-string or `> 80` chars rejects the import), plus `routine_planner_guard_test.dart` scanning `lib/` to enforce calling `RoutinePlanner` instead of `RoutineEngine.generate`/`buildPmSteps` directly (note: Settings toggle to hide notes was skipped as not requested in the 1.12.0 scope; notes are already optional per product), `product_note_test.dart`, light/dark `textScaler: 2.0` tests, and emulator verification (`6e91fcb`, 2026-12-06)
 
 ### 1.11.0 (`1.11.0+20`)
 
@@ -294,15 +297,15 @@ Nothing queued yet — pick the next item from **Backlog**.
 
 ## Release status
 
-- **Current version:** `1.11.0` (`1.11.0+20`)
+- **Current version:** `1.12.0` (`1.12.0+21`)
 - **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.11.0-arm64.apk` — **install this on your arm64 phone** (`19,803,858` bytes; `1.10.0` APK deleted)
-  - `dist/AM-PM-1.11.0-x86_64.apk` — signed `x86_64` APK copied via `-Emulator` (`21,186,736` bytes; for emulator verification)
+  - `dist/AM-PM-1.12.0-arm64.apk` — **install this on your arm64 phone** (`19,803,862` bytes; `1.11.0` APK deleted)
+  - `dist/AM-PM-1.12.0-x86_64.apk` — signed `x86_64` APK copied via `-Emulator` (`21,186,736` bytes; for emulator verification)
 - **Signing certificate SHA-256** (from [Release Guide](docs/RELEASE.md)):
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.11.0-arm64.apk
+  adb install -r dist\AM-PM-1.12.0-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 
