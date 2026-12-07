@@ -16,9 +16,11 @@ import 'package:am_pm/features/routine/presentation/views/routine_view.dart';
 import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/avoid_list_notifier.dart';
+import 'package:am_pm/features/track_product/presentation/notifiers/ingredient_notes_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/ui/components/add_product_bm.dart';
 import 'package:am_pm/features/track_product/presentation/ui/views/avoid_list_view.dart';
+import 'package:am_pm/features/track_product/presentation/ui/views/ingredient_guide_view.dart';
 import 'package:am_pm/features/track_product/presentation/ui/views/track_product_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1517,6 +1519,147 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('No ingredients added yet.'), findsOneWidget);
       expect(store.data.containsKey(avoidListStorageKey), isFalse);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets(
+      'Active concentration field and Shelf card display wrap cleanly at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final dark in [false, true]) {
+      final product = SkinCareProduct(
+        id: 701,
+        name: 'Retinol Night Serum',
+        type: ProductType.treatment,
+        useTime: UseTime.pm,
+        actives: {ActiveIngredient.retinol},
+        concentration: '0.5%',
+      );
+      final store = _FakeKeyValueStore({
+        productsStorageKey: jsonEncode([product.toJson()]),
+      });
+
+      await tester.pumpWidget(
+        _wrapAtScale2(const TrackProductView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('0.5%'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('0.5%'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        _wrapAtScale2(
+          Scaffold(body: AddProductBottomSheet(product: product)),
+          store,
+          dark: dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Active concentration (optional)'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Active concentration (optional)'), findsOneWidget);
+      expect(find.text('0.5%'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets(
+      'History Monthly report card expands and wraps cleanly at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final now = DateTime.now();
+    final todayKey = StreakCalculator.dateKey(now);
+
+    for (final dark in [false, true]) {
+      final cleanser = SkinCareProduct(
+        id: 801,
+        name: 'Gentle Cleanser',
+        type: ProductType.cleanser,
+        expiryDate: now.add(const Duration(days: 10)),
+      );
+      final store = _FakeKeyValueStore({
+        productsStorageKey: jsonEncode([cleanser.toJson()]),
+        dailyLogStorageKey: jsonEncode({
+          todayKey: DailyLogRecord(
+            amCheckedIds: const {801},
+            pmCheckedIds: const {801},
+            done: true,
+          ).toJson(),
+        }),
+      });
+
+      await tester.pumpWidget(
+        _wrapAtScale2(const HistoryView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.textContaining('Monthly report'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.textContaining('Monthly report'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Morning & Night'), findsOneWidget);
+      expect(find.text('By weekday (done / tracked)'), findsOneWidget);
+      expect(find.text('Most used products'), findsOneWidget);
+      expect(find.text('Upcoming expiries (next 30 days)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets(
+      'IngredientGuideView search and personal notes wrap cleanly at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final dark in [false, true]) {
+      final store = _FakeKeyValueStore({
+        ingredientNotesStorageKey: jsonEncode({
+          'retinol': 'Use pea-sized amount on dry skin.',
+        }),
+      });
+
+      await tester.pumpWidget(
+        _wrapAtScale2(const IngredientGuideView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Ingredient guide'), findsOneWidget);
+      expect(find.text('Retinol'), findsOneWidget);
+      expect(
+        find.text('Your note: Use pea-sized amount on dry skin.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.enterText(find.byType(TextFormField).first, 'SPF');
+      await tester.pumpAndSettle();
+      expect(find.text('Sunscreen'), findsOneWidget);
+      expect(find.text('Retinol'), findsNothing);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());

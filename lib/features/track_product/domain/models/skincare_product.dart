@@ -116,6 +116,10 @@ class SkinCareProduct {
   /// Maximum allowed length (in characters) for an optional product step note.
   static const int maxNoteLength = 80;
 
+  /// Maximum allowed length (in characters) for an optional display-only
+  /// active concentration label (e.g. `"0.5%"`, `"10% AHA"`).
+  static const int maxConcentrationLength = 20;
+
   /// Inclusive bounds for an optional product rating (`null` means unrated).
   static const int minRating = 1;
   static const int maxRating = 5;
@@ -262,6 +266,31 @@ class SkinCareProduct {
   }
 
   /// Trims [raw] and returns `null` when empty. Throws [ArgumentError] if the
+  /// trimmed value exceeds [maxConcentrationLength] characters.
+  static String? normalizeConcentration(String? raw) {
+    if (raw == null) return null;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.length > maxConcentrationLength) {
+      throw ArgumentError.value(
+        raw,
+        'concentration',
+        'Active concentration must be at most $maxConcentrationLength characters.',
+      );
+    }
+    return trimmed;
+  }
+
+  /// Lenient local-storage parser: missing, null, non-string, empty, or
+  /// over-length values read as `null` without crashing.
+  static String? parseConcentrationLenient(dynamic raw) {
+    if (raw is! String) return null;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty || trimmed.length > maxConcentrationLength) return null;
+    return trimmed;
+  }
+
+  /// Trims [raw] and returns `null` when empty. Throws [ArgumentError] if the
   /// trimmed value exceeds [maxNoteLength] characters.
   static String? normalizeNote(String? raw) {
     if (raw == null) return null;
@@ -314,6 +343,7 @@ class SkinCareProduct {
   final ProductStatus status;
   final int? priceCents;
   final DateTime? purchasedOn;
+  final String? concentration;
 
   SkinCareProduct({
     int? id,
@@ -331,6 +361,7 @@ class SkinCareProduct {
     this.status = ProductStatus.active,
     int? priceCents,
     DateTime? purchasedOn,
+    String? concentration,
   })  : id = id ?? generateId(),
         actives = Set<ActiveIngredient>.unmodifiable(actives ?? const {}),
         expiryReminder = expiryDate != null ? expiryReminder : null,
@@ -338,7 +369,8 @@ class SkinCareProduct {
         rating = normalizeRating(rating),
         waitMinutes = normalizeWaitMinutes(waitMinutes),
         priceCents = normalizePriceCents(priceCents),
-        purchasedOn = _normalizeDateOnly(purchasedOn);
+        purchasedOn = _normalizeDateOnly(purchasedOn),
+        concentration = normalizeConcentration(concentration);
 
   /// Returns a copy of this product with the provided fields replaced.
   SkinCareProduct copyWith({
@@ -364,6 +396,8 @@ class SkinCareProduct {
     bool clearPriceCents = false,
     DateTime? purchasedOn,
     bool clearPurchasedOn = false,
+    String? concentration,
+    bool clearConcentration = false,
   }) {
     final nextExpiryDate =
         clearExpiryDate ? null : (expiryDate ?? this.expiryDate);
@@ -386,6 +420,8 @@ class SkinCareProduct {
       status: status ?? this.status,
       priceCents: clearPriceCents ? null : (priceCents ?? this.priceCents),
       purchasedOn: clearPurchasedOn ? null : (purchasedOn ?? this.purchasedOn),
+      concentration:
+          clearConcentration ? null : (concentration ?? this.concentration),
     );
   }
 
@@ -408,6 +444,7 @@ class SkinCareProduct {
       if (status != ProductStatus.active) 'status': status.toJson(),
       if (priceCents != null) 'priceCents': priceCents,
       if (purchasedOn != null) 'purchasedOn': formatDateOnly(purchasedOn!),
+      if (concentration != null) 'concentration': concentration,
     };
   }
 
@@ -459,6 +496,7 @@ class SkinCareProduct {
       status: ProductStatus.parseLenient(json['status']),
       priceCents: parsePriceCentsLenient(json['priceCents']),
       purchasedOn: tryParseDateOnly(json['purchasedOn']),
+      concentration: parseConcentrationLenient(json['concentration']),
     );
   }
 }

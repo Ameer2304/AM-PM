@@ -16,6 +16,7 @@ import 'package:am_pm/features/routine/presentation/widgets/irritation_mode_shee
 import 'package:am_pm/features/track_product/presentation/notifiers/avoid_list_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/currency_label_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/ui/views/avoid_list_view.dart';
+import 'package:am_pm/features/track_product/presentation/ui/views/ingredient_guide_view.dart';
 import 'package:am_pm/features/widget/data/home_widget_service.dart';
 
 class RemindersView extends ConsumerStatefulWidget {
@@ -531,6 +532,20 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
               onExportCsv: _onExportHistoryCsv,
             ),
             24.h.verticalSpace,
+            _SettingsNavRowCard(
+              icon: Icons.menu_book_outlined,
+              title: 'Ingredient guide',
+              subtitle: 'Offline routine rules and your personal notes',
+              isDark: isDark,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const IngredientGuideView(),
+                  ),
+                );
+              },
+            ),
+            12.h.verticalSpace,
             _SettingsNavRowCard(
               icon: Icons.info_outline,
               title: 'About',

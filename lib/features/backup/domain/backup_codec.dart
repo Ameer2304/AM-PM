@@ -751,6 +751,16 @@ class BackupCodec {
         );
       }
     }
+    if (map.containsKey('concentration')) {
+      final rawConcentration = map['concentration'];
+      if (rawConcentration is! String ||
+          rawConcentration.length > SkinCareProduct.maxConcentrationLength) {
+        return BackupDecodeFailure(
+          BackupDecodeFailureType.invalidProduct,
+          'Product at index $index has invalid concentration',
+        );
+      }
+    }
     return null;
   }
 

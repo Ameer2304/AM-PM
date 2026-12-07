@@ -59,6 +59,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   late final TextEditingController _controller;
   late final TextEditingController _noteController;
   late final TextEditingController _priceController;
+  late final TextEditingController _concentrationController;
   late ProductType _selectedType;
   late UseTime _selectedUseTime;
   late Set<ActiveIngredient> _selectedActives;
@@ -89,6 +90,9 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           ? SkinCareProduct.formatPriceInput(existing!.priceCents!)
           : '',
     );
+    _concentrationController = TextEditingController(
+      text: existing?.concentration ?? '',
+    );
     _selectedType = existing?.type ?? ProductType.serum;
     _selectedUseTime = existing?.useTime ?? UseTime.both;
     _selectedActives = Set<ActiveIngredient>.from(existing?.actives ?? const {});
@@ -108,6 +112,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
     _controller.dispose();
     _noteController.dispose();
     _priceController.dispose();
+    _concentrationController.dispose();
     super.dispose();
   }
 
@@ -156,6 +161,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
 
       final bool saved;
       final noteText = _noteController.text;
+      final concentrationText = _concentrationController.text;
       if (_isEditing) {
         final updated = SkinCareProduct(
           id: widget.product!.id,
@@ -173,6 +179,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           status: _status,
           priceCents: priceCents,
           purchasedOn: _purchasedOn,
+          concentration: concentrationText,
         );
         saved = await notifier.updateProduct(updated);
       } else {
@@ -193,6 +200,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           status: _status,
           priceCents: priceCents,
           purchasedOn: _purchasedOn,
+          concentration: concentrationText,
         );
         saved = await notifier.addProduct(created);
       }
@@ -408,6 +416,22 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                     fontSize: kfsVeryTiny,
                     fontWeight: w400,
                     textColor: Palette.text1,
+                  ).padding(bottom: 14.h),
+                  TextWidget(
+                    "Active concentration (optional)",
+                    fontWeight: w500,
+                    fontSize: kfsTiny,
+                  ).padding(bottom: 6.h),
+                  TextFieldWidget(
+                    textController: _concentrationController,
+                    hintText: "e.g. 0.5%, 10%",
+                    minLines: 1,
+                    maxLines: 1,
+                    maxLength: SkinCareProduct.maxConcentrationLength,
+                    textInputAction: TextInputAction.next,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.deny(RegExp(r'[\r\n]')),
+                    ],
                   ).padding(bottom: 14.h),
                   TextWidget(
                     "Note (optional)",

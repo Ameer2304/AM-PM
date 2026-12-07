@@ -4,6 +4,7 @@ import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/backup/backup.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/daily_log/domain/history_calendar.dart';
+import 'package:am_pm/features/daily_log/domain/monthly_report.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
@@ -38,6 +39,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
 
   late DateTime _displayedMonth;
   bool _exportingCsv = false;
+  bool _reportExpanded = false;
 
   @override
   void initState() {
@@ -392,6 +394,15 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                 : 'Skips in ${DateFormat('MMM yyyy').format(_displayedMonth)}',
           )
         : null;
+    final monthlyReport = MonthlyReportBuilder.build(
+      year: _displayedMonth.year,
+      month: _displayedMonth.month,
+      logs: logs,
+      products: products,
+      pausedDates: reminderSettings.pausedDates,
+      dayOverrides: overrides,
+      today: today,
+    );
 
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     return Scaffold(
@@ -639,6 +650,15 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                         _CalendarLegend(isDark: isDark),
                       ],
                     ),
+                  ),
+                  14.h.verticalSpace,
+                  _MonthlyReportCard(
+                    report: monthlyReport,
+                    monthTitle: monthTitle,
+                    isDark: isDark,
+                    expanded: _reportExpanded,
+                    onToggle: () =>
+                        setState(() => _reportExpanded = !_reportExpanded),
                   ),
                 ],
               ),
@@ -1109,6 +1129,221 @@ class _SheetSlotRow extends StatelessWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MonthlyReportCard extends StatelessWidget {
+  final MonthlyAdherenceReport report;
+  final String monthTitle;
+  final bool isDark;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  static const List<String> _weekdayShort = [
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
+
+  const _MonthlyReportCard({
+    required this.report,
+    required this.monthTitle,
+    required this.isDark,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isDark ? Colors.white : Palette.text2;
+    final subColor = isDark ? Colors.white70 : Palette.text1;
+    final borderColor = isDark ? Palette.darkGrey : Palette.borderColor;
+    final chipBg = isDark
+        ? Colors.white.withValues(alpha: 0.06)
+        : Palette.primaryColor.withValues(alpha: 0.08);
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: isDark ? Palette.text2 : Palette.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onToggle,
+            child: Padding(
+              padding: EdgeInsets.all(14.h),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.bar_chart_rounded,
+                    size: 18,
+                    color: Palette.primaryColor,
+                  ),
+                  8.w.horizontalSpace,
+                  Expanded(
+                    child: TextWidget(
+                      'Monthly report ($monthTitle)',
+                      fontSize: kfsTiny,
+                      fontWeight: w600,
+                      textColor: textColor,
+                    ),
+                  ),
+                  Icon(
+                    expanded
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
+                    color: subColor,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (expanded) ...[
+            Divider(height: 1, color: borderColor),
+            Padding(
+              padding: EdgeInsets.all(14.h),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextWidget(
+                    'Morning & Night',
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w600,
+                    textColor: textColor,
+                  ),
+                  4.h.verticalSpace,
+                  TextWidget(
+                    'Morning: ${report.morningLoggedDays} '
+                    '${report.morningLoggedDays == 1 ? 'day' : 'days'} · '
+                    'Night: ${report.nightLoggedDays} '
+                    '${report.nightLoggedDays == 1 ? 'day' : 'days'}',
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w400,
+                    textColor: subColor,
+                  ),
+                  12.h.verticalSpace,
+                  TextWidget(
+                    'By weekday (done / tracked)',
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w600,
+                    textColor: textColor,
+                  ),
+                  6.h.verticalSpace,
+                  Wrap(
+                    spacing: 6.w,
+                    runSpacing: 6.h,
+                    children: [
+                      for (var w = 1; w <= 7; w++)
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 8.w,
+                            vertical: 4.h,
+                          ),
+                          decoration: BoxDecoration(
+                            color: chipBg,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: TextWidget(
+                            '${_weekdayShort[w - 1]} '
+                            '${report.byWeekday[w]!.doneDays}/'
+                            '${report.byWeekday[w]!.totalDays}',
+                            fontSize: kfsVeryTiny,
+                            fontWeight: w500,
+                            textColor: textColor,
+                          ),
+                        ),
+                    ],
+                  ),
+                  12.h.verticalSpace,
+                  TextWidget(
+                    'Most used products',
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w600,
+                    textColor: textColor,
+                  ),
+                  4.h.verticalSpace,
+                  if (report.mostUsed.isEmpty)
+                    TextWidget(
+                      'No product checks logged this month.',
+                      fontSize: kfsVeryTiny,
+                      fontWeight: w400,
+                      textColor: subColor,
+                    )
+                  else
+                    for (final item in report.mostUsed)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: 2.h),
+                        child: TextWidget(
+                          '${item.productName} (${item.count})',
+                          fontSize: kfsVeryTiny,
+                          fontWeight: w400,
+                          textColor: subColor,
+                        ),
+                      ),
+                  if (report.leastUsed.isNotEmpty) ...[
+                    10.h.verticalSpace,
+                    TextWidget(
+                      'Least used on shelf',
+                      fontSize: kfsVeryTiny,
+                      fontWeight: w600,
+                      textColor: textColor,
+                    ),
+                    4.h.verticalSpace,
+                    for (final item in report.leastUsed)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: 2.h),
+                        child: TextWidget(
+                          '${item.productName} (${item.count})',
+                          fontSize: kfsVeryTiny,
+                          fontWeight: w400,
+                          textColor: subColor,
+                        ),
+                      ),
+                  ],
+                  12.h.verticalSpace,
+                  TextWidget(
+                    'Upcoming expiries (next 30 days)',
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w600,
+                    textColor: textColor,
+                  ),
+                  4.h.verticalSpace,
+                  if (report.upcomingExpiries.isEmpty)
+                    TextWidget(
+                      'None in the next 30 days.',
+                      fontSize: kfsVeryTiny,
+                      fontWeight: w400,
+                      textColor: subColor,
+                    )
+                  else
+                    for (final item in report.upcomingExpiries)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: 2.h),
+                        child: TextWidget(
+                          '${item.productName} — '
+                          '${DateFormat('d MMM yyyy').format(item.expiryDate)} '
+                          '(${item.daysRemaining == 0 ? 'today' : 'in ${item.daysRemaining}d'})',
+                          fontSize: kfsVeryTiny,
+                          fontWeight: w400,
+                          textColor: subColor,
+                        ),
+                      ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -568,6 +568,15 @@ class _ProductCard extends StatelessWidget {
                                 fontWeight: w500,
                                 textColor: Palette.text1,
                               ),
+                              if (product.concentration != null)
+                                TextWidget(
+                                  product.concentration!,
+                                  fontSize: kfsVeryTiny,
+                                  fontWeight: w500,
+                                  textColor: isDark
+                                      ? Colors.white70
+                                      : Palette.text2,
+                                ),
                               if (product.rating != null)
                                 Semantics(
                                   label:
