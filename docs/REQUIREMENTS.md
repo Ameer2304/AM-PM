@@ -1,7 +1,7 @@
 # AM/PM Requirements
 
-- **Version:** `1.14.0` (`1.14.0+23`)
-- **Last updated:** 2026-12-06
+- **Version:** `1.15.0` (`1.15.0+24`)
+- **Last updated:** 2026-12-07
 
 ## 1. Purpose & Problem Statement
 
@@ -21,7 +21,7 @@
 
 ### In Scope
 
-- Product shelf management (CRUD, categories, use times, actives, optional step notes, optional 0–10 min wait times, optional 1–5 ratings, optional Testing flag, opened/expiry dates, search, sort, expiry badges).
+- Product shelf management (CRUD, categories, use times, actives, optional step notes, optional 0–10 min wait times, optional 1–5 ratings, optional Testing flag, optional lifecycle status with Shelf filter chips, optional purchase price/date with customizable currency label, informational Ingredients to avoid list, opened/expiry dates, search, sort, expiry badges).
 - Deterministic 7-day AM/PM routine generation with configurable weekly strong-active and mask frequency.
 - Daily Today checklist (including optional in-app step wait timers, optional Minimal mode, optional daily skin check-in tags, single-day skip/swap overrides with optional skip reason tags and Undo, and Irritation Mode with optional gentle restart), streak counter, and History calendar.
 - Local Morning/Night routine reminders (with pause windows) and product expiry reminders.
@@ -271,6 +271,21 @@
   - Acceptance: Optional `"skinCheckIn"` array of strings from `kSkinCheckInTags` round-trips in `schemaVersion: 1` backup `data.dailyLogs` (old backups import none; wrong type or unknown tag rejects the entire import; rollback restores original logs). Chips and History line wrap cleanly at `2.0×` text scale in light and dark mode.
   - Status: `Implemented`
 
+### Product Status, Purchase Metadata & Avoid List
+
+- **FR-043** — The app shall support an optional display-only lifecycle status on products with Shelf filter chips (`AMPM-053`).
+  - Acceptance: `SkinCareProduct` stores optional `status` (`ProductStatus`: `Active`, `Finished`, `Paused`; default `Active`, omitted in JSON; missing/unknown local read = `Active`). Editable via status chips in `AddProductBottomSheet`; Shelf shows filter chips (`All`, `Active`, `Finished`, `Paused`) and status tags on non-Active cards without changing routine generation, widget text, or reminders.
+  - Acceptance: Optional `"status"` round-trips in `schemaVersion: 1` backup `data.products` (old backups import `Active`; unknown values reject the import) and wraps cleanly at `2.0×` text scale in light and dark mode.
+  - Status: `Implemented`
+- **FR-044** — The app shall support optional purchase price, purchase date, and a Settings currency label (`AMPM-054`).
+  - Acceptance: `SkinCareProduct` stores optional `priceCents` (`int? >= 0`) and date-only `purchasedOn` (`yyyy-MM-dd`), both omitted when null, editable in `AddProductBottomSheet`, and displayed secondary on Shelf cards using `CurrencyLabelNotifier` (`am_pm_currency_label`, default `RM`, max 10 chars, excluded from backups).
+  - Acceptance: Optional `"priceCents"` and `"purchasedOn"` round-trip in `schemaVersion: 1` backup `data.products` (old backups import `null`; invalid values reject the import) and wrap cleanly at `2.0×` text scale in light and dark mode.
+  - Status: `Implemented`
+- **FR-045** — The app shall provide a user-defined Settings > Ingredients to avoid list with informational matching in the product form (`AMPM-059`).
+  - Acceptance: `AvoidListView` and `AvoidListNotifier` (`am_pm_avoid_list`) manage up to `20` unique (case-insensitive) entries of up to `40` characters with **Clear avoid list** confirmation and corrupt payload preservation. `AddProductBottomSheet` displays a neutral informational match note when an entry matches the product name or note (case-insensitive substring) without blocking saves or altering routines.
+  - Acceptance: Optional `"avoidList"` round-trips in `schemaVersion: 1` backups with atomic 8-key restore (old backups import empty; invalid payloads reject the import) and wraps cleanly at `2.0×` text scale in light and dark mode.
+  - Status: `Implemented`
+
 ## 4. Non-Functional Requirements
 
 - **NFR-001 (Offline-only):** The release app shall operate with zero network calls and no remote dependencies. — `Implemented` (no network client code in `lib/`; no `INTERNET` permission in release APK).
@@ -352,6 +367,9 @@ Note: Automated coverage consists of domain/data unit tests plus `text_scaling_o
 | `FR-040` | `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/daily_log/domain/step_timer.dart`, `lib/features/daily_log/presentation/daily_log_view.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `packages/am_pm_widget_bridge/android/src/main/kotlin/com/example/am_pm_widget_bridge/AmPmWidgetBridgePlugin.kt` | `test/features/track_product/domain/step_timer_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-041` | `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `lib/features/track_product/presentation/ui/views/track_product_view.dart`, `lib/features/backup/domain/backup_codec.dart` | `test/features/track_product/domain/product_testing_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-042` | `lib/features/daily_log/domain/daily_log_record.dart`, `lib/features/daily_log/presentation/notifiers/daily_log_notifier.dart`, `lib/features/daily_log/presentation/daily_log_view.dart`, `lib/features/daily_log/presentation/history_view.dart`, `lib/features/backup/domain/backup_codec.dart` | `test/features/daily_log/domain/skin_check_in_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-043` | `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `lib/features/track_product/presentation/ui/views/track_product_view.dart`, `lib/features/backup/domain/backup_codec.dart` | `test/features/track_product/domain/product_status_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-044` | `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/track_product/presentation/notifiers/currency_label_notifier.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `lib/features/track_product/presentation/ui/views/track_product_view.dart`, `lib/features/reminders/presentation/views/reminders_view.dart` | `test/features/track_product/domain/product_purchase_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-045` | `lib/features/track_product/domain/avoid_list.dart`, `lib/features/track_product/presentation/notifiers/avoid_list_notifier.dart`, `lib/features/track_product/presentation/ui/views/avoid_list_view.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `lib/features/backup/data/backup_service.dart` | `test/features/track_product/domain/avoid_list_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `NFR-001` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-002` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-003` | `lib/cores/utils/session_manager.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |

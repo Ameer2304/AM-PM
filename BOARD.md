@@ -2,19 +2,19 @@
 
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
-- **Last updated:** 2026-12-06
-- **Current version:** `1.14.0` (`1.14.0+23`)
-- **Current focus:** Shipped `1.14.0+23` bundle (`AMPM-051` in-app step wait timers, `AMPM-056` product Testing flag, `AMPM-062` daily skin check-in tags, plus unused test import cleanup; 307 passing tests across 30 files, `flutter analyze` has 0 warnings and only the 1 known `material_ui` `info`, `RoutineEngine`, `RoutinePlanner`, notification IDs, and alarm logic untouched, 0 new permissions/dependencies, signed APKs verified via `tool/release.ps1` and emulator checks passed including `dumpsys vibrator_manager`); ready to pick the next item from Backlog.
+- **Last updated:** 2026-12-07
+- **Current version:** `1.15.0` (`1.15.0+24`)
+- **Current focus:** Implemented `1.15.0+24` bundle (`AMPM-053` product lifecycle status `Active`/`Finished`/`Paused` + Shelf filter chips, `AMPM-054` optional purchase price, purchase date, and Settings currency label, `AMPM-059` Settings > Ingredients to avoid list with informational match note; 341 passing tests across 33 files, `flutter analyze` has 0 warnings and only the 1 known `material_ui` `info`, `RoutineEngine`, `RoutinePlanner`, notification IDs, and alarm logic untouched, 0 new permissions/dependencies; signed APK build and visual/emulator/phone testing deferred until feature batch is complete); ready to pick the next item from Backlog.
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 71 |
+| Done | 74 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 47 |
+| Backlog | 44 |
 | Future / scope change | 5 |
 | Not planned | 10 |
 
@@ -51,10 +51,7 @@ Nothing queued yet — pick the next item from **Backlog**.
 | `AMPM-047` | Optional midday sunscreen reapply reminder | Reuses local alarm scheduling; off by default; no new permissions or dependencies; offline. |
 | `AMPM-048` | Optional evening "streak at risk" prompt | Off by default, neutral wording (no guilt), one tap to open Today; no new permissions or dependencies; offline. |
 | `AMPM-052` | Pin a product to fixed weekdays and lock a step order | Extends `RoutineEngine` while keeping `docs/ROUTINE_RULES.md` safety rules; no new permissions or dependencies; offline. |
-| `AMPM-053` | Product lifecycle statuses (`Unopened`, `Opened`, `Active`, `Paused`, `Empty`, `Expired`, `Discarded`) with archive and date timeline | Relates to `AMPM-017` and `AMPM-008`; archive instead of delete; no new permissions or dependencies; offline. |
-| `AMPM-054` | Purchase date, store, price, cost per month, and collection statistics | Optional local metadata fields on products; no new permissions or dependencies; offline. |
 | `AMPM-057` | "What if I buy this?" checker and wishlist | Paste an ingredient list to see where it fits and which shelf items overlap; needs `AMPM-038` and `AMPM-060`; no brand pushing; no new permissions or dependencies; offline. |
-| `AMPM-059` | Custom avoid list (user-defined ingredients flagged on shelf and in paste matcher) | User-defined entries only, no built-in medical or sensitivity claims; relates to `AMPM-038`; no new permissions or dependencies; offline. |
 | `AMPM-060` | Offline ingredient dictionary and alias table (INCI and common names, confidence level, "unknown ingredient" flag) | Prerequisite for `AMPM-038`, `AMPM-042`, and `AMPM-043`; every entry needs a verified source and license check; bundled local asset; no new permissions or dependencies; offline. |
 | `AMPM-061` | Optional active concentration field on products | Display only; no new warnings until rules are verified in `docs/ROUTINE_RULES.md`; no new permissions or dependencies; offline. |
 | `AMPM-064` | Monthly adherence report (completion by AM/PM and weekday, most/least used products, upcoming expiries) | Builds on daily logs (`AMPM-002`) and shelf dates; no new permissions or dependencies; offline. |
@@ -126,6 +123,12 @@ Nothing queued yet — pick the next item from **Backlog**.
 | Medical diagnosis or prescriptions | Out of scope. |
 
 ## Done
+
+### 1.15.0 (`1.15.0+24`)
+
+- `AMPM-053`: Added optional display-only `ProductStatus` (`Active`, `Finished`, `Paused`; default `Active`, omitted in JSON; missing/unknown local read = `Active`; archive/timeline/7-status lifecycle skipped for minimal scope) on `SkinCareProduct`, status chips in `AddProductBottomSheet`, Shelf status filter chips (`All`, `Active`, `Finished`, `Paused`), and non-Active status tags on Shelf cards without changing routine order, widget, or reminders, optional `"status"` in `schemaVersion: 1` backups, `product_status_test.dart`, and `2.0×` light/dark widget tests (`3e5b193`, 2026-12-07)
+- `AMPM-054`: Added optional `priceCents` (`int? >= 0`, omitted in JSON; negative/non-int local read = `null`) and date-only `purchasedOn` (`yyyy-MM-dd`, omitted in JSON) on `SkinCareProduct`, editable in `AddProductBottomSheet` and displayed small/secondary on Shelf cards, plus Settings **Currency label** (`CurrencyLabelNotifier`, Hive key `am_pm_currency_label`, default `RM`, max 10 chars, excluded from backups, corrupt preservation; store/cost-per-month/collection stats skipped for minimal scope), optional `"priceCents"` and `"purchasedOn"` in `schemaVersion: 1` backups, `product_purchase_test.dart`, and `2.0×` light/dark widget tests (`9b1f86d`, 2026-12-07)
+- `AMPM-059`: Added Settings > **Ingredients to avoid** (`AvoidListView`, `AvoidListNotifier`, Hive key `am_pm_avoid_list`, pure `AvoidListRules` allowing up to 20 entries of up to 40 chars with case-insensitive deduplication, corrupt preservation, and **Clear avoid list** confirmation), neutral informational substring match note against product name/note in `AddProductBottomSheet` (never blocks saving or alters routines), optional `"avoidList"` in `schemaVersion: 1` backups with atomic 8-key restore, `avoid_list_test.dart`, and `2.0×` light/dark widget tests (`4e23d72`, 2026-12-07)
 
 ### 1.14.0 (`1.14.0+23`)
 

@@ -1,6 +1,12 @@
 /// Short What's New bullets per semantic version (`x.y.z`), shown on the About screen.
 /// Checked by `tool/release.ps1` and `test/features/about/about_test.dart`.
 const Map<String, List<String>> kWhatsNewByVersion = {
+  '1.15.0': [
+    'Optional product lifecycle status (Active, Finished, Paused) in Add/Edit product with Shelf filter chips and status tags for non-Active items (display and filtering only; routine unchanged).',
+    'Optional purchase price (with a customizable Currency label in Settings, default RM) and purchase date on products, shown small and secondary on Shelf cards.',
+    'New Settings > Ingredients to avoid list (up to 20 entries, 40 chars each) with a neutral informational match note when adding or editing matching product names or notes, plus Clear avoid list confirmation.',
+    'Offline JSON backups now save, validate, and restore product status, price, purchase date, and the avoid list while staying compatible with older backups.',
+  ],
   '1.14.0': [
     'Optional per-product wait time (0 to 10 minutes) in Add/Edit product with an in-app Start timer countdown and one-shot vibration on Today.',
     'Optional "Trying this product" switch in Add/Edit product showing a display-only Testing chip on the Shelf card.',

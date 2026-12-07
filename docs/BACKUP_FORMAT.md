@@ -10,8 +10,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 {
   "app": "am_pm",
   "schemaVersion": 1,
-  "exportedAt": "2026-12-06T23:55:00.000",
-  "appVersion": "1.14.0+23",
+  "exportedAt": "2026-12-07T00:25:00.000",
+  "appVersion": "1.15.0+24",
   "data": {
     "products": [
       {
@@ -26,7 +26,10 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
         "note": "wait 2 min",
         "rating": 5,
         "waitMinutes": 2,
-        "testing": true
+        "testing": true,
+        "status": "Paused",
+        "priceCents": 4990,
+        "purchasedOn": "2026-12-01"
       }
     ],
     "dailyLogs": {
@@ -68,7 +71,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
       "endDate": "2026-12-09",
       "severity": "moderate",
       "gentleRestart": true
-    }
+    },
+    "avoidList": ["fragrance", "essential oil"]
   }
 }
 ```
@@ -80,8 +84,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 | `app` | `String` | Yes | Must be `"am_pm"`. |
 | `schemaVersion` | `int` | Yes | Format version. Supported value: `1`. |
 | `exportedAt` | `String` | Yes | ISO-8601 timestamp when the backup was generated. |
-| `appVersion` | `String` | Yes | Shared constant `kAppVersion` (`lib/cores/constants/app_version.dart`, aliased as `backupAppVersion` in `backup_codec.dart`), verified against `pubspec.yaml` by tests and `tool/release.ps1` (e.g. `"1.14.0+23"`). |
-| `data` | `Object` | Yes | Container for persisted data sections (`products`, `dailyLogs`, `reminderSettings`, `pausedDates`, `themeMode`, and optional `routineConfig`, `dayOverrides`, and `irritationMode`). |
+| `appVersion` | `String` | Yes | Shared constant `kAppVersion` (`lib/cores/constants/app_version.dart`, aliased as `backupAppVersion` in `backup_codec.dart`), verified against `pubspec.yaml` by tests and `tool/release.ps1` (e.g. `"1.15.0+24"`). |
+| `data` | `Object` | Yes | Container for persisted data sections (`products`, `dailyLogs`, `reminderSettings`, `pausedDates`, `themeMode`, and optional `routineConfig`, `dayOverrides`, `irritationMode`, and `avoidList`). |
 
 ### `data` Sections
 
@@ -98,6 +102,9 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
    - `rating` (`int?`, optional — added in `1.13.0`, still `schemaVersion: 1`): Optional integer product rating in `1..5` (omitted when null). Backwards compatibility: older `schemaVersion: 1` backups without `"rating"` import unrated (`null`). If present, `"rating"` must be a JSON integer in `1..5`; any non-integer value (including `null`, float, string, or boolean) or out-of-range integer (`< 1` or `> 5`) rejects the entire import with `invalidProduct`.
    - `waitMinutes` (`int`, optional — added in `1.14.0`, still `schemaVersion: 1`): Optional whole-minute wait timer in `0..10` (`0` = none, omitted when `0`). Backwards compatibility: older `schemaVersion: 1` backups without `"waitMinutes"` import as `0`. If present, `"waitMinutes"` must be a JSON integer in `0..10`; any non-integer value (including `null`, float, string, or boolean) or out-of-range integer (`< 0` or `> 10`) rejects the entire import with `invalidProduct`.
    - `testing` (`bool`, optional — added in `1.14.0`, still `schemaVersion: 1`): Optional display-only product testing flag (default `false`, omitted when `false`). Backwards compatibility: older `schemaVersion: 1` backups without `"testing"` import as `false`. If present, `"testing"` must be a JSON boolean; any non-boolean value (including `null`, string, or number) rejects the entire import with `invalidProduct`.
+   - `status` (`String`, optional — added in `1.15.0`, still `schemaVersion: 1`): Optional display-only lifecycle status (`"Active"`, `"Finished"`, `"Paused"`; default `"Active"`, omitted when `"Active"`). Backwards compatibility: older `schemaVersion: 1` backups without `"status"` import as `"Active"`. If present, `"status"` must be one of the 3 valid strings; any other value rejects the entire import with `invalidProduct`.
+   - `priceCents` (`int`, optional — added in `1.15.0`, still `schemaVersion: 1`): Optional non-negative integer price in whole cents (omitted when null). Backwards compatibility: older `schemaVersion: 1` backups without `"priceCents"` import as `null`. If present, `"priceCents"` must be a JSON integer `>= 0`; any non-integer or negative value rejects the entire import with `invalidProduct`.
+   - `purchasedOn` (`String`, optional — added in `1.15.0`, still `schemaVersion: 1`): Optional local purchase date as strict ISO `"yyyy-MM-dd"` (omitted when null). Backwards compatibility: older `schemaVersion: 1` backups without `"purchasedOn"` import as `null`. If present, `"purchasedOn"` must be a valid calendar `"yyyy-MM-dd"` string; any invalid string or non-string rejects the entire import with `invalidProduct`.
 2. **`dailyLogs`** (`Object<String, Object>`): Map keyed by valid calendar date `"yyyy-MM-dd"`. Each value comes from `DailyLogRecord.toJson()`:
    - `am` (`Array<int>`, required): Checked morning product IDs.
    - `pm` (`Array<int>`, required): Checked night product IDs.
@@ -129,11 +136,15 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
    - `gentleRestart` (`bool`, required): whether the 7-day gentle restart follows `endDate`.
    - `endedEarly` (`bool`, optional): omitted when `false`; `true` when ended early.
    - Backwards compatibility & expiry: older `schemaVersion: 1` backups without `irritationMode` import with `null`. Present invalid payloads (wrong type, unknown keys, length outside `1..30`, bad dates/severity) reject the import with `invalidSection`. Modes already expired (`isExpiredOn(now)`) are ignored/cleared on apply.
+9. **`avoidList`** (`Array<String>`, optional — added in `1.15.0`, omitted when empty, still `schemaVersion: 1`):
+   - User-defined list of up to `20` unique (case-insensitive) non-empty strings, each at most `40` characters after trimming.
+   - Backwards compatibility: older `schemaVersion: 1` backups without `avoidList` import cleanly as empty (`[]`). If present and invalid (non-list, non-string element, empty/whitespace entry, length `> 40`, case-insensitive duplicate, or `> 20` entries), the entire import is rejected with `invalidSection`.
 
 ### Excluded Data
 
 UI-only flags, local metadata, and widget cache preferences are intentionally excluded (`schemaVersion: 1` has no generic `settings` object):
 - `am_pm_minimal_mode` (Today minimal-layout toggle; defaults to `false` on fresh install)
+- `am_pm_currency_label` (Shelf price currency label; defaults to `"RM"` on fresh install)
 - `am_pm_hint_today_dismissed`
 - `am_pm_hint_shelf_dismissed`
 - `am_pm_last_backup_at`
@@ -149,12 +160,12 @@ UI-only flags, local metadata, and widget cache preferences are intentionally ex
 | `wrongApp` | Valid JSON object, but `"app"` is missing or not `"am_pm"` (e.g. a JSON file from another app). | `This file is not an AM/PM backup` |
 | `unsupportedSchemaVersion` | `"schemaVersion"` is missing, not an integer, or `< 1`. | `The file is damaged` |
 | `newerSchemaVersion` | `"schemaVersion"` is an integer `> 1` (e.g. `2`). | `This backup was made by a newer version` |
-| `invalidSection` | Invalid `exportedAt`/`appVersion`, missing `data`, missing or wrongly typed `products`/`dailyLogs`/`reminderSettings`/`pausedDates`/`themeMode`, invalid calendar date keys (e.g. `2026-02-30`), invalid `dailyLogs[].skipReason` (present value not a string in `kSkipReasons`), invalid `dailyLogs[].skinCheckIn` (present value not an array of strings in `kSkinCheckInTags`), out-of-range reminder times, invalid `routineConfig` (`retinolNights`/`ahaNights` outside `0..3`, `maskNights` outside `0..(7 - retinolNights - ahaNights)`, or present non-boolean `bufferRetinol`), invalid `dayOverrides` (bad date key, unknown wire value, empty entry, or swap on `morning`), or invalid `irritationMode` (unknown key, bad date range, length outside `1..30`, or unknown severity). | `The file is damaged` |
-| `invalidProduct` | Any product entry is not an object, has a missing/non-int `id`, `id <= 0`, `id > 2147482999`, duplicate `id`, empty `name`, unknown enum value (`type`, `useTime`, `actives`, `expiryReminder`), non-int date timestamp, a present `note` that is not a string or exceeds `80` characters, a present `rating` that is not an integer in `1..5`, a present `waitMinutes` that is not an integer in `0..10`, or a present `testing` that is not a boolean. | `The file is damaged` |
+| `invalidSection` | Invalid `exportedAt`/`appVersion`, missing `data`, missing or wrongly typed `products`/`dailyLogs`/`reminderSettings`/`pausedDates`/`themeMode`, invalid calendar date keys (e.g. `2026-02-30`), invalid `dailyLogs[].skipReason` (present value not a string in `kSkipReasons`), invalid `dailyLogs[].skinCheckIn` (present value not an array of strings in `kSkinCheckInTags`), out-of-range reminder times, invalid `routineConfig` (`retinolNights`/`ahaNights` outside `0..3`, `maskNights` outside `0..(7 - retinolNights - ahaNights)`, or present non-boolean `bufferRetinol`), invalid `dayOverrides` (bad date key, unknown wire value, empty entry, or swap on `morning`), invalid `irritationMode` (unknown key, bad date range, length outside `1..30`, or unknown severity), or invalid `avoidList` (non-list, non-string/empty/`> 40`-char entry, case-insensitive duplicate, or `> 20` entries). | `The file is damaged` |
+| `invalidProduct` | Any product entry is not an object, has a missing/non-int `id`, `id <= 0`, `id > 2147482999`, duplicate `id`, empty `name`, unknown enum value (`type`, `useTime`, `actives`, `expiryReminder`, `status`), non-int date timestamp, a present `note` that is not a string or exceeds `80` characters, a present `rating` that is not an integer in `1..5`, a present `waitMinutes` that is not an integer in `0..10`, a present `testing` that is not a boolean, a present `priceCents` that is not an integer `>= 0`, or a present `purchasedOn` that is not a valid `"yyyy-MM-dd"` calendar date string. | `The file is damaged` |
 
 ## 3. Restore Ordering
 
 When the user confirms **Replace**:
-1. Snapshot the current raw values of all touched Hive keys (`am_pm_theme_mode`, `am_pm_routine_config`, `am_pm_reminder_settings` including `pausedDates`, `am_pm_daily_logs`, `am_pm_day_overrides`, `am_pm_irritation_mode`, and `am_pm_products_list`).
-2. Write every restored Hive key (`am_pm_products_list` **last**; expired or absent `irritationMode` deletes `am_pm_irritation_mode`). If any write throws, write the snapshot back (best-effort, per key, deleting keys that were originally absent), invalidate all Riverpod providers to reload original state, leave notifications and widget untouched, and show `"Restore failed. Your existing data was kept."`.
-3. Only after all writes succeed: cancel expiry notifications of the previous products, invalidate all Riverpod state providers (`themeModeProvider`, `routineConfigProvider`, `reminderSettingsProvider`, `dailyLogProvider`, `dayOverridesProvider`, `irritationModeProvider`, `skinCareProductProvider`, `routinePlanProvider`), reschedule expiry and weekday/mode routine reminders, refresh the home screen widget, and request notification permission if any restored reminders are enabled.
+1. Snapshot the current raw values of all touched Hive keys (`am_pm_theme_mode`, `am_pm_routine_config`, `am_pm_reminder_settings` including `pausedDates`, `am_pm_daily_logs`, `am_pm_day_overrides`, `am_pm_irritation_mode`, `am_pm_avoid_list`, and `am_pm_products_list`).
+2. Write every restored Hive key (`am_pm_products_list` **last**; expired or absent `irritationMode` deletes `am_pm_irritation_mode`; empty or absent `avoidList` deletes `am_pm_avoid_list`). If any write throws, write the snapshot back (best-effort, per key, deleting keys that were originally absent), invalidate all Riverpod providers to reload original state, leave notifications and widget untouched, and show `"Restore failed. Your existing data was kept."`.
+3. Only after all writes succeed: cancel expiry notifications of the previous products, invalidate all Riverpod state providers (`themeModeProvider`, `routineConfigProvider`, `reminderSettingsProvider`, `dailyLogProvider`, `dayOverridesProvider`, `irritationModeProvider`, `avoidListProvider`, `skinCareProductProvider`, `routinePlanProvider`), reschedule expiry and weekday/mode routine reminders, refresh the home screen widget, and request notification permission if any restored reminders are enabled.

@@ -1,7 +1,7 @@
 # AM/PM Data Dictionary
 
-- **Version:** `1.14.0` (`1.14.0+23`)
-- **Last updated:** 2026-12-06
+- **Version:** `1.15.0` (`1.15.0+24`)
+- **Last updated:** 2026-12-07
 - **Backup schema companion:** [BACKUP_FORMAT.md](BACKUP_FORMAT.md) (`schemaVersion: 1`)
 
 All app persistence is local to the Android device. Flutter state lives in one Hive box (`am_pm_local_cache` via `lib/cores/utils/session_manager.dart`), and the Android home screen widget caches its latest render snapshot in Android `SharedPreferences` (`am_pm_widget_prefs`).
@@ -16,8 +16,10 @@ All app persistence is local to the Android device. Flutter state lives in one H
 | `am_pm_routine_config` | `String` (JSON object) | Yes (optional `data.routineConfig`) | `RoutineConfigNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `RoutineConfigNotifier`, `BackupService` |
 | `am_pm_day_overrides` | `String` (JSON object) | Yes (optional `data.dayOverrides`) | `DayOverridesNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `DayOverridesNotifier`, `BackupService` |
 | `am_pm_irritation_mode` | `String` (JSON object) | Yes (optional `data.irritationMode`) | `IrritationModeNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `IrritationModeNotifier`, `BackupService` |
+| `am_pm_avoid_list` | `String` (JSON array) | Yes (optional `data.avoidList`) | `AvoidListNotifier`, `BackupService`, `AddProductBottomSheet`, `AvoidListView` | `AvoidListNotifier`, `BackupService` |
 | `am_pm_theme_mode` | `String` (legacy `bool` tolerated on read) | Yes (`data.themeMode`) | `ThemeModeNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `ThemeModeNotifier`, `BackupService` |
 | `am_pm_minimal_mode` | `bool` | No (UI-only preference) | `MinimalModeNotifier`, `DailyLogView`, `RemindersView` | `MinimalModeNotifier` |
+| `am_pm_currency_label` | `String` | No (UI-only preference) | `CurrencyLabelNotifier`, `TrackProductView`, `AddProductBottomSheet`, `RemindersView` | `CurrencyLabelNotifier` |
 | `am_pm_hint_today_dismissed` | `bool` | No | `DailyLogView` | `DailyLogView` |
 | `am_pm_hint_shelf_dismissed` | `bool` | No | `TrackProductView` | `TrackProductView` |
 | `am_pm_last_backup_at` | `String` (ISO-8601) | No | `LastBackupNotifier` | `LastBackupNotifier` |
@@ -43,6 +45,9 @@ JSON array of product objects (`lib/features/track_product/domain/models/skincar
 | `rating` | `int` | No (omitted if null) | `null` | Optional integer rating `1..5` (`1.13.0+`, `SkinCareProduct.minRating..maxRating`). Missing or out-of-range/non-int reads as `null` locally; in `BackupCodec.decode`, a present non-int or out-of-range value fails decode (`invalidProduct`). |
 | `waitMinutes` | `int` | No (omitted if `0`) | `0` | Optional whole-minute wait timer `0..10` (`1.14.0+`, `SkinCareProduct.minWaitMinutes..maxWaitMinutes`). `0` = none; existing `note` is never parsed. Missing or out-of-range/non-int reads as `0` locally; in `BackupCodec.decode`, a present non-int or out-of-range value fails decode (`invalidProduct`). |
 | `testing` | `bool` | No (omitted if `false`) | `false` | Optional display-only flag (`1.14.0+`, `"Trying this product"` -> Shelf `"Testing"` chip). Missing or non-bool reads as `false` locally; in `BackupCodec.decode`, a present non-bool value fails decode (`invalidProduct`). |
+| `status` | `String` | No (omitted if `"Active"`) | `"Active"` | Optional display-only lifecycle status (`1.15.0+`): `"Active"`, `"Finished"`, or `"Paused"`. Missing or unknown values read as `"Active"` locally; in `BackupCodec.decode`, a present unknown/non-string value fails decode (`invalidProduct`). |
+| `priceCents` | `int` | No (omitted if null) | `null` | Optional purchase price in whole cents (`1.15.0+`, `>= 0`). Missing, negative, or non-int reads as `null` locally; in `BackupCodec.decode`, a present negative or non-int value fails decode (`invalidProduct`). |
+| `purchasedOn` | `String` | No (omitted if null) | `null` | Optional purchase date as strict calendar `"yyyy-MM-dd"` (`1.15.0+`). Invalid/non-string reads as `null` locally; in `BackupCodec.decode`, a present invalid string or non-string fails decode (`invalidProduct`). |
 
 ### `am_pm_daily_logs` (`Map<String, DailyLogRecord>`)
 
@@ -113,6 +118,15 @@ JSON object (`lib/features/routine/domain/irritation_mode.dart`):
 - Unknown JSON keys or invalid values fail strict decode (`preserveCorruptValue` on Hive load; `invalidSection` on backup import). Modes strictly past `effectiveEndDate` (or `endedEarly == true`) are cleared automatically on load and ignored on backup restore.
 - In `schemaVersion: 1` backups, `data.irritationMode` is optional (`null` when omitted).
 
+### `am_pm_avoid_list` (`List<String>`)
+
+JSON array of user-defined ingredient strings (`lib/features/track_product/domain/avoid_list.dart`, `avoid_list_notifier.dart`):
+
+- Max `20` entries (`maxAvoidListEntries`), each non-empty after trim and at most `40` characters (`maxAvoidEntryLength`), with case-insensitive deduplication.
+- Deleted when empty; corrupt payloads preserved under `am_pm_corrupt_avoid_list_<ts>`.
+- Informational substring matching only against product `name` and `note` in `AddProductBottomSheet`; never blocks saving or alters routines.
+- In `schemaVersion: 1` backups, `data.avoidList` is optional (`[]` when omitted; rejects the whole import with `invalidSection` if present and invalid).
+
 ### Simple Scalar Hive Keys
 
 | Key | Type | Default | Allowed Values / Notes |
@@ -120,6 +134,7 @@ JSON object (`lib/features/routine/domain/irritation_mode.dart`):
 | `am_pm_theme_mode` | `String` | `"system"` | `"system"`, `"light"`, `"dark"`. Legacy `bool` (`true` -> `"dark"`, `false` -> `"light"`) tolerated on read. |
 | `am_pm_minimal_mode` | `bool` | `false` | `true` enables Today minimal layout (current slot + big Done button). Excluded from backups (UI-only preference); corrupt non-bool preserved under `am_pm_corrupt_minimal_mode_<ts>` and reads `false`; reset to `false` by **Reset to defaults**. |
 | `am_pm_hint_today_dismissed` | `bool` | `false` | `true` once dismissed. |
+| `am_pm_currency_label` | `String` | `"RM"` | Free-form currency label shown next to optional product prices (max `10` chars after trim; empty resets to `"RM"`). Excluded from backups (UI-only preference); corrupt payloads preserved under `am_pm_corrupt_currency_label_<ts>`. |
 | `am_pm_hint_shelf_dismissed` | `bool` | `false` | `true` once dismissed. |
 | `am_pm_last_backup_at` | `String` | `null` | ISO-8601 timestamp string; written only when share sheet reports `ShareResultStatus.success`. |
 
@@ -141,6 +156,8 @@ When startup decoding fails for a persisted key, `SessionManager.preserveCorrupt
 | `irritation_mode` | `am_pm_irritation_mode` | `IrritationModeNotifier._load` |
 | `theme_mode` | `am_pm_theme_mode` | `ThemeModeNotifier._loadInitialThemeMode` |
 | `minimal_mode` | `am_pm_minimal_mode` | `MinimalModeNotifier._loadInitial` |
+| `currency_label` | `am_pm_currency_label` | `CurrencyLabelNotifier._loadInitial` |
+| `avoid_list` | `am_pm_avoid_list` | `AvoidListNotifier._loadInitial` |
 
 ## 4. Notification IDs & Channels
 
