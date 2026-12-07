@@ -3,18 +3,18 @@
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
 - **Last updated:** 2026-12-07
-- **Current version:** `1.15.0` (`1.15.0+24`)
-- **Current focus:** Implemented `1.15.0+24` bundle (`AMPM-053` product lifecycle status `Active`/`Finished`/`Paused` + Shelf filter chips, `AMPM-054` optional purchase price, purchase date, and Settings currency label, `AMPM-059` Settings > Ingredients to avoid list with informational match note; 341 passing tests across 33 files, `flutter analyze` has 0 warnings and only the 1 known `material_ui` `info`, `RoutineEngine`, `RoutinePlanner`, notification IDs, and alarm logic untouched, 0 new permissions/dependencies; signed APK build and visual/emulator/phone testing deferred until feature batch is complete); ready to pick the next item from Backlog.
+- **Current version:** `1.16.0` (`1.16.0+25`)
+- **Current focus:** Implemented `1.16.0+25` bundle (`AMPM-061` optional active concentration field on products, `AMPM-064` collapsible Monthly report on History, `AMPM-041` searchable offline Ingredient guide with personal notes in Settings; 362 passing tests across 36 files, `flutter analyze` has 0 warnings and only the 1 known `material_ui` `info`, `RoutineEngine`, `RoutinePlanner`, notification IDs, and alarm logic untouched, 0 new permissions/dependencies; signed APK build and visual/emulator/phone testing deferred until feature batch is complete); ready to pick the next item from Backlog.
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 74 |
+| Done | 77 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 44 |
+| Backlog | 41 |
 | Future / scope change | 5 |
 | Not planned | 10 |
 
@@ -45,7 +45,6 @@ Nothing queued yet — pick the next item from **Backlog**.
 | `AMPM-011` | Malay language support and accessibility checks | Bahasa Melayu localization plus large-font scaling and TalkBack verification. |
 | `AMPM-012` | Dependency updates plus widget and integration tests | Keep packages current (including the `material_ui` analyzer notice) and expand test coverage beyond domain unit tests. |
 | `AMPM-038` | Paste an ingredient list to auto-tick actives | Offline rule-based matching; no AI. Also: show parsing confidence, flag unknown ingredients, allow manual correction. |
-| `AMPM-041` | Offline ingredient guide screen | Reuses `docs/ROUTINE_RULES.md` wording. Also: searchable, includes the user's own notes. |
 | `AMPM-045` | Reminder follow-up nudge (30 minutes later if slot still unchecked) | Builds on `AMPM-006`; cancels automatically when the slot is checked; no new permissions or dependencies; offline. |
 | `AMPM-046` | Quiet hours, and separate weekday and weekend reminder times | Extends `RoutineReminderService`; no new permissions or dependencies; offline. |
 | `AMPM-047` | Optional midday sunscreen reapply reminder | Reuses local alarm scheduling; off by default; no new permissions or dependencies; offline. |
@@ -53,8 +52,6 @@ Nothing queued yet — pick the next item from **Backlog**.
 | `AMPM-052` | Pin a product to fixed weekdays and lock a step order | Extends `RoutineEngine` while keeping `docs/ROUTINE_RULES.md` safety rules; no new permissions or dependencies; offline. |
 | `AMPM-057` | "What if I buy this?" checker and wishlist | Paste an ingredient list to see where it fits and which shelf items overlap; needs `AMPM-038` and `AMPM-060`; no brand pushing; no new permissions or dependencies; offline. |
 | `AMPM-060` | Offline ingredient dictionary and alias table (INCI and common names, confidence level, "unknown ingredient" flag) | Prerequisite for `AMPM-038`, `AMPM-042`, and `AMPM-043`; every entry needs a verified source and license check; bundled local asset; no new permissions or dependencies; offline. |
-| `AMPM-061` | Optional active concentration field on products | Display only; no new warnings until rules are verified in `docs/ROUTINE_RULES.md`; no new permissions or dependencies; offline. |
-| `AMPM-064` | Monthly adherence report (completion by AM/PM and weekday, most/least used products, upcoming expiries) | Builds on daily logs (`AMPM-002`) and shelf dates; no new permissions or dependencies; offline. |
 | `AMPM-065` | Android Quick Settings tile and launcher shortcuts (Today, Add product) | Native Android `TileService` and static/dynamic shortcuts; no new permissions or Dart dependencies; offline. |
 | `AMPM-066` | More home screen widgets: expiring-soon and streak | Builds on `AMPM-001`'s native `AppWidgetProvider` + `SharedPreferences` bridge; no new permissions or dependencies; offline. |
 | `AMPM-067` | Travel mode: lighter routine for a date range with optional carry-on volume check | Needs the product volume field from `AMPM-043`; no new permissions or dependencies; offline. |
@@ -123,6 +120,12 @@ Nothing queued yet — pick the next item from **Backlog**.
 | Medical diagnosis or prescriptions | Out of scope. |
 
 ## Done
+
+### 1.16.0 (`1.16.0+25`)
+
+- `AMPM-061`: Added optional display-only `concentration` (`String?`, max 20 chars, trimmed, omitted in JSON; invalid/over-length local read = `null`) on `SkinCareProduct`, editable in `AddProductBottomSheet` and shown secondary on Shelf cards without changing routine order, warnings, widget, or reminders, optional `"concentration"` in `schemaVersion: 1` backups, `product_concentration_test.dart`, and `2.0×` light/dark widget tests (`48487b6`, 2026-12-07)
+- `AMPM-064`: Added pure-Dart `MonthlyReportBuilder` (`lib/features/daily_log/domain/monthly_report.dart`) and a collapsible **Monthly report** card on `HistoryView` showing Morning vs. Night logged days, Mon–Sun completion breakdown (`done/tracked`), most and least used shelf products, and upcoming expiries in the next 30 days, `monthly_report_test.dart`, and `2.0×` light/dark widget tests (`48487b6`, 2026-12-07)
+- `AMPM-041`: Added offline searchable Settings > **Ingredient guide** (`IngredientGuideView`, `IngredientGuideRules`, `kIngredientGuideEntries` reusing verified `docs/ROUTINE_RULES.md` wording for Retinol, AHA, Niacinamide, Alpha arbutin, Centella, Sunscreen, and Masks) with personal notes per entry (`IngredientNotesNotifier`, Hive key `am_pm_ingredient_notes`, max 200 chars, corrupt preservation, rollback), `ingredient_guide_test.dart`, and `2.0×` light/dark widget tests (`48487b6`, 2026-12-07)
 
 ### 1.15.0 (`1.15.0+24`)
 

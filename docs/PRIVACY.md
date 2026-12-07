@@ -1,13 +1,13 @@
 # AM/PM Privacy & Data Handling
 
-- **Version:** `1.15.0` (`1.15.0+24`)
+- **Version:** `1.16.0` (`1.16.0+25`)
 - **Last updated:** 2026-12-07
 
 ## 1. Local-Only Storage
 
 All data created in AM/PM stays on your Android device inside the app's private storage:
 
-- **Hive box (`am_pm_local_cache`):** Product shelf (including optional step notes, 0–10 min wait times, 1–5 ratings, Testing flag, lifecycle status, purchase price, and purchase date), custom ingredients to avoid list, currency label preference, daily checklist history (including optional skip reason tags and daily skin check-in tags), routine frequency and retinol-buffering settings, minimal mode preference, single-day overrides, irritation mode window, reminder settings, paused dates, theme preference, first-run tip flags, last backup timestamp, and any preserved corrupt startup payloads.
+- **Hive box (`am_pm_local_cache`):** Product shelf (including optional step notes, 0–10 min wait times, 1–5 ratings, Testing flag, lifecycle status, purchase price, purchase date, and active concentration), custom ingredients to avoid list, personal ingredient guide notes, currency label preference, daily checklist history (including optional skip reason tags and daily skin check-in tags), routine frequency and retinol-buffering settings, minimal mode preference, single-day overrides, irritation mode window, reminder settings, paused dates, theme preference, first-run tip flags, last backup timestamp, and any preserved corrupt startup payloads.
 - **Android `SharedPreferences` (`am_pm_widget_prefs`):** Cached daily routine summary and callback handle for the home screen widget.
 
 AM/PM has no user accounts, no sign-in, no cloud sync, no telemetry, and no ads.
@@ -37,7 +37,7 @@ AM/PM requests **no** storage, camera, microphone, location, contacts, or networ
 When you tap **Export backup** in Settings:
 
 - AM/PM writes `am_pm_backup_YYYY-MM-DD.json` to the app's private cache directory (`Directory.systemTemp`) and hands it to the Android share sheet (`share_plus`).
-- **Contents:** Export metadata (`app`, `schemaVersion`, `exportedAt`, `appVersion`), all shelf products (names, types, actives, opened/expiry dates, expiry reminders, optional notes, 0–10 min wait times, 1–5 ratings, Testing flag, lifecycle status, purchase price, and purchase date), daily checklist history (`am`, `pm`, `done`, and optional `skipReason` and `skinCheckIn` tags per date), reminder times and enabled flags, pause dates, theme preference, weekly routine frequency and retinol-buffering settings, single-day overrides, optional irritation mode window, and optional ingredients to avoid list. See [BACKUP_FORMAT.md](BACKUP_FORMAT.md) for the exact schema. (UI-only preferences including minimal mode and currency label stay local and are not exported.)
+- **Contents:** Export metadata (`app`, `schemaVersion`, `exportedAt`, `appVersion`), all shelf products (names, types, actives, opened/expiry dates, expiry reminders, optional notes, 0–10 min wait times, 1–5 ratings, Testing flag, lifecycle status, purchase price, purchase date, and active concentration), daily checklist history (`am`, `pm`, `done`, and optional `skipReason` and `skinCheckIn` tags per date), reminder times and enabled flags, pause dates, theme preference, weekly routine frequency and retinol-buffering settings, single-day overrides, optional irritation mode window, and optional ingredients to avoid list. See [BACKUP_FORMAT.md](BACKUP_FORMAT.md) for the exact schema. (UI-only preferences including minimal mode and currency label stay local and are not exported.)
 - **Unencrypted JSON:** Exported backups are **plain, unencrypted UTF-8 JSON**. Once shared, the file is stored or transmitted wherever you choose (local Downloads folder, cloud drive, messaging app, or email). Treat backup files accordingly and delete old copies you no longer want.
 
 When you tap **Export history as CSV** (in Settings -> Backup or the History screen menu):

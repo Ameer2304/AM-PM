@@ -1,6 +1,6 @@
 # AM/PM Risk Register
 
-- **Version:** `1.15.0` (`1.15.0+24`)
+- **Version:** `1.16.0` (`1.16.0+25`)
 - **Last updated:** 2026-12-07
 
 Every entry below is verified against the current repository code, manifests, build files, and [BOARD.md](../BOARD.md).
@@ -28,3 +28,4 @@ Every entry below is verified against the current repository code, manifests, bu
 | **Minimal mode preference excluded from backups:** `am_pm_minimal_mode` is a UI-only flag not included in `schemaVersion: 1` backup JSON (which has no generic `settings` object), so restoring onto a fresh device starts with Minimal mode off. | Low | Low | Documented in [BACKUP_FORMAT.md](BACKUP_FORMAT.md) and [DATA_DICTIONARY.md](DATA_DICTIONARY.md); one-tap toggle in Settings > Routine. | Accepted (`1.13.0+22`) |
 | **In-app step timer stops if app is closed or background-killed:** Step wait timers (`AMPM-051`) run purely in-memory on Today with no background service, alarms, or notifications; closing the app or OS background eviction cancels an active countdown without vibrating. | Low | Low | Documented in `REQUIREMENTS.md` and `ARCHITECTURE.md`; keeps zero new permissions/alarms and relies on existing `VIBRATE` only while Today is open. | Accepted (`1.14.0+23`) |
 | **Currency label preference excluded from backups:** `am_pm_currency_label` is a UI-only display preference not included in `schemaVersion: 1` backups, so restoring onto a fresh device resets the currency prefix to `"RM"`. | Low | Low | Documented in [BACKUP_FORMAT.md](BACKUP_FORMAT.md) and [DATA_DICTIONARY.md](DATA_DICTIONARY.md); editable anytime in Settings. | Accepted (`1.15.0+24`) |
+| **Ingredient guide personal notes excluded from backups:** `am_pm_ingredient_notes` is stored locally in Hive and not yet included in `schemaVersion: 1` backup JSON. | Low | Low | Documented in [BACKUP_FORMAT.md](BACKUP_FORMAT.md) and [DATA_DICTIONARY.md](DATA_DICTIONARY.md); corrupt payloads are preserved locally under `am_pm_corrupt_ingredient_notes_<ts>`. | Accepted (`1.16.0+25`) |

@@ -20,7 +20,7 @@ lib/
     ├── features.dart                  # Feature barrel
     ├── about/                         # Static AboutView & versioned whats_new.dart bullets
     ├── nav_bar/                       # 3-tab bottom navigation shell: Today (0), Routine (1), Shelf (2)
-    ├── daily_log/                     # Today checklist (with in-app StepTimerController & optional skin check-in) & History calendar UI, DailyLogNotifier, DailyLogRecord, StreakCalculator (with milestoneFor), HistoryCalendarBuilder, HistoryCsvFormatter
+    ├── daily_log/                     # Today checklist (with in-app StepTimerController & optional skin check-in) & History calendar UI (with collapsible Monthly report), DailyLogNotifier, DailyLogRecord, StreakCalculator (with milestoneFor), HistoryCalendarBuilder, MonthlyReportBuilder, HistoryCsvFormatter
     ├── routine/                       # Pure-Dart RoutineEngine, RoutinePlanner (single buffer wrapper), routine models & experience presets, routine_date_preview.dart, weekly_plan_formatter.dart, day_override.dart, irritation_mode.dart, notifiers, routinePlanProvider, Routine tab UI & irritation sheet
     ├── track_product/                 # Shelf UI (with collapsible Actives overview, status filters, Testing/status chips, price/date), Add/Edit bottom sheet (with wait time, rating, testing toggle, status, price/date, avoid match note, UI-only PAO helper), AvoidListView, actives_overview.dart, avoid_list.dart, pao_date.dart, ProductNotifier, CurrencyLabelNotifier, AvoidListNotifier, SkinCareProduct & ExpiryReminder
     ├── reminders/                     # Settings UI (notification channel shortcut, About row), ReminderSettingsNotifier, RoutineReminderService, message builder, NotificationActionCoordinator, notification action handler
@@ -43,6 +43,7 @@ All state is managed with `flutter_riverpod` (`^2.6.1`). The dependency graph is
 | `skinCareProductProvider` | `StateNotifierProvider<ProductNotifier, List<SkinCareProduct>>` | reads `sessionManagerProvider`, `notificationServiceProvider` | Product shelf CRUD, Hive persistence, and expiry notification scheduling. |
 | `currencyLabelProvider` | `StateNotifierProvider<CurrencyLabelNotifier, String>` | reads `sessionManagerProvider` | Persists the free-form currency label (`am_pm_currency_label`, default `RM`, max 10 chars, excluded from backups). |
 | `avoidListProvider` | `StateNotifierProvider<AvoidListNotifier, List<String>>` | reads `sessionManagerProvider` | Persists user-defined ingredients to avoid (`am_pm_avoid_list`, up to 20 entries, max 40 chars each, included in backups). |
+| `ingredientNotesProvider` | `StateNotifierProvider<IngredientNotesNotifier, Map<String, String>>` | reads `sessionManagerProvider` | Persists local personal notes per Ingredient guide entry (`am_pm_ingredient_notes`, max 200 chars each, excluded from backups). |
 | `routineConfigProvider` | `StateNotifierProvider<RoutineConfigNotifier, RoutineConfig>` | reads `sessionManagerProvider` | Persists weekly retinol (`0..3`), AHA (`0..3`), mask (`0..(7 - retinol - AHA)`), and optional `bufferRetinol` (`am_pm_routine_config`); derives experience level via `experienceLevelFor`. |
 | `minimalModeProvider` | `StateNotifierProvider<MinimalModeNotifier, bool>` | reads `sessionManagerProvider` | Persists the Today Minimal mode switch (`am_pm_minimal_mode`, default `false`, excluded from backups, reset to `false` by Reset to defaults). |
 | `routinePlanProvider` | `Provider<RoutinePlan>` | watches `skinCareProductProvider`, `routineConfigProvider` | Recomputes the 7-day `RoutinePlan` via `RoutinePlanner.generate` (wrapping `RoutineEngine.generate` + `applyRetinolBuffer`) whenever the shelf or routine config changes (and when invalidated at midnight). |
@@ -64,7 +65,7 @@ UI bindings:
 - `HistoryView` (pushed from Today's header) watches `dailyLogProvider`, `reminderSettingsProvider`, `dayOverridesProvider`, `irritationModeProvider`, and `routinePlanProvider` (for today's step totals in the day sheet), rendering monthly views and monthly skip counts in-memory via `HistoryCalendarBuilder` and `StreakCalculator`.
 - `RoutineView` watches `skinCareProductProvider`, `routinePlanProvider`, `routineConfigProvider`, `dayOverridesProvider`, and `irritationModeProvider`, formats `routinePlanProvider` via `formatWeeklyPlan` for the app bar share action, and computes read-only date previews via `previewRoutineFor`.
 - `TrackProductView` watches `skinCareProductProvider`, `currencyLabelProvider`, and `routinePlanProvider` (for the collapsible `Actives overview` card via `activesOverview`).
-- `RemindersView` (Settings) watches `reminderSettingsProvider`, `routineConfigProvider`, `routinePlanProvider`, `minimalModeProvider`, `currencyLabelProvider`, `avoidListProvider`, `irritationModeProvider`, `themeModeProvider`, and `lastBackupProvider`, and pushes `AboutView` and `AvoidListView`.
+- `RemindersView` (Settings) watches `reminderSettingsProvider`, `routineConfigProvider`, `routinePlanProvider`, `minimalModeProvider`, `currencyLabelProvider`, `avoidListProvider`, `irritationModeProvider`, `themeModeProvider`, and `lastBackupProvider`, and pushes `AboutView`, `AvoidListView`, and `IngredientGuideView`.
 
 ## 3. Local Storage (Hive)
 
@@ -82,6 +83,7 @@ All persisted data lives in a single Hive box named **`am_pm_local_cache`** (ope
 | `am_pm_theme_mode` | `String` | `ThemeModeNotifier` | `"system"`, `"light"`, or `"dark"` (legacy `bool` values are also tolerated on read) |
 | `am_pm_minimal_mode` | `bool` | `MinimalModeNotifier` | `true` for Today minimal layout (current slot + big Done button); UI-only, excluded from backups, corrupt non-bool preserved under `am_pm_corrupt_minimal_mode_<ts>` |
 | `am_pm_currency_label` | `String` | `CurrencyLabelNotifier` | Free-form currency label for Shelf prices (default `"RM"`, max 10 chars); UI-only, excluded from backups, corrupt payload preserved under `am_pm_corrupt_currency_label_<ts>` |
+| `am_pm_ingredient_notes` | `String` (JSON object) | `IngredientNotesNotifier` | `{"retinol": "Start slow"}` (deleted when empty; max 200 chars per entry; local-only, corrupt payload preserved under `am_pm_corrupt_ingredient_notes_<ts>`) |
 | `am_pm_hint_today_dismissed` | `bool` | `DailyLogView` | `true` once the Today first-run tip card has been dismissed |
 | `am_pm_hint_shelf_dismissed` | `bool` | `TrackProductView` | `true` once the Shelf first-run tip card has been dismissed |
 | `am_pm_last_backup_at` | `String` | `LastBackupNotifier` | ISO-8601 timestamp saved after a successful backup export share (excluded from exported JSON) |
@@ -105,6 +107,7 @@ Storage writes in `SessionManager` (backed by the minimal `KeyValueStore` interf
 - `testing` (`bool`): optional display-only flag (`false` default, omitted in JSON; non-bool reads as `false` locally, rejected on backup decode), toggled via `"Trying this product"` in `AddProductBottomSheet` and shown as a `"Testing"` chip on the Shelf card without changing routine order, widget text, or reminder text.
 - `status` (`ProductStatus`): optional display-only lifecycle status (`active`, `finished`, `paused`; default `active`, omitted in JSON; unknown reads as `active` locally, rejected on backup decode), used for Shelf filter chips and non-Active status tags without changing routine order, widget text, or reminder text.
 - `priceCents` (`int?`), `purchasedOn` (`DateTime?`): optional purchase price in whole cents (`>= 0`) and local date-only purchase date (`yyyy-MM-dd`), omitted when null and displayed secondary on Shelf cards using `currencyLabelProvider`.
+- `concentration` (`String?`): optional display-only active concentration label (`<= 20` chars, trimmed, omitted when empty), shown secondary on Shelf cards without changing routine order, warnings, widget text, or reminders.
 
 ### `DailyLogRecord` (`lib/features/daily_log/domain/daily_log_record.dart`)
 - `amCheckedIds` (`Set<int>`): product IDs checked off in the morning.

@@ -2,6 +2,13 @@
 
 All notable changes to AM/PM are documented below, derived from the repository git history.
 
+## 1.16.0 (`1.16.0+25`) — 2026-12-07
+
+- **Active concentration field (`AMPM-061`):** Added optional display-only `concentration` (`String?`, max 20 chars, trimmed, omitted when empty; invalid/over-length local read = `null`) on `SkinCareProduct`, editable via `"Active concentration (optional)"` in `AddProductBottomSheet` and shown secondary on Shelf cards without changing routine order, warnings, widget text, or reminders. Added optional `"concentration"` to `schemaVersion: 1` backups (old backups import `null`; invalid values reject the import) (`48487b6`).
+- **Monthly adherence report (`AMPM-064`):** Added pure-Dart `MonthlyReportBuilder` (`lib/features/daily_log/domain/monthly_report.dart`) and a collapsible **Monthly report** card on `HistoryView` showing Morning vs. Night logged days, Mon–Sun `done/tracked` breakdown, most and least used shelf products, and upcoming expiries in the next 30 days (`48487b6`).
+- **Offline ingredient guide (`AMPM-041`):** Added Settings > **Ingredient guide** (`IngredientGuideView`, `IngredientGuideRules`, `kIngredientGuideEntries` grounded in `docs/ROUTINE_RULES.md` for Retinol, AHA, Niacinamide, Alpha arbutin, Centella, Sunscreen, and Masks) with case-insensitive search across rules and user notes plus local personal notes per entry (`IngredientNotesNotifier`, Hive key `am_pm_ingredient_notes`, max 200 chars, corrupt preservation, rollback) (`48487b6`).
+- **Tests & version bump:** Added `product_concentration_test.dart` (9), `monthly_report_test.dart` (3), `ingredient_guide_test.dart` (6), and 3 light/dark `textScaler: 2.0` widget tests (`362` passing tests across `36` files, `flutter analyze` has 0 warnings and only the 1 known `material_ui` `info`), bumped to `1.16.0+25` (`pubspec.yaml`, `kAppVersion`, `whats_new.dart`); signed APK build and visual/emulator/phone testing deferred until feature batch is complete.
+
 ## 1.15.0 (`1.15.0+24`) — 2026-12-07
 
 - **Product lifecycle status (`AMPM-053`):** Added optional display-only `ProductStatus` (`Active`, `Finished`, `Paused`; default `Active`, omitted in JSON; missing/unknown local read = `Active`) on `SkinCareProduct`, editable via status chips in `AddProductBottomSheet`, with Shelf filter chips (`All`, `Active`, `Finished`, `Paused`) and status tags on non-Active Shelf cards without changing routine generation, ordering, widget text, or reminders. Added optional `"status"` to `schemaVersion: 1` backups (old backups import `Active`; unknown values reject the import) (`3e5b193`).

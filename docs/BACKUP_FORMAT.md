@@ -11,7 +11,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
   "app": "am_pm",
   "schemaVersion": 1,
   "exportedAt": "2026-12-07T00:25:00.000",
-  "appVersion": "1.15.0+24",
+  "appVersion": "1.16.0+25",
   "data": {
     "products": [
       {
@@ -29,7 +29,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
         "testing": true,
         "status": "Paused",
         "priceCents": 4990,
-        "purchasedOn": "2026-12-01"
+        "purchasedOn": "2026-12-01",
+        "concentration": "0.5%"
       }
     ],
     "dailyLogs": {
@@ -84,7 +85,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 | `app` | `String` | Yes | Must be `"am_pm"`. |
 | `schemaVersion` | `int` | Yes | Format version. Supported value: `1`. |
 | `exportedAt` | `String` | Yes | ISO-8601 timestamp when the backup was generated. |
-| `appVersion` | `String` | Yes | Shared constant `kAppVersion` (`lib/cores/constants/app_version.dart`, aliased as `backupAppVersion` in `backup_codec.dart`), verified against `pubspec.yaml` by tests and `tool/release.ps1` (e.g. `"1.15.0+24"`). |
+| `appVersion` | `String` | Yes | Shared constant `kAppVersion` (`lib/cores/constants/app_version.dart`, aliased as `backupAppVersion` in `backup_codec.dart`), verified against `pubspec.yaml` by tests and `tool/release.ps1` (e.g. `"1.16.0+25"`). |
 | `data` | `Object` | Yes | Container for persisted data sections (`products`, `dailyLogs`, `reminderSettings`, `pausedDates`, `themeMode`, and optional `routineConfig`, `dayOverrides`, `irritationMode`, and `avoidList`). |
 
 ### `data` Sections
@@ -105,6 +106,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
    - `status` (`String`, optional — added in `1.15.0`, still `schemaVersion: 1`): Optional display-only lifecycle status (`"Active"`, `"Finished"`, `"Paused"`; default `"Active"`, omitted when `"Active"`). Backwards compatibility: older `schemaVersion: 1` backups without `"status"` import as `"Active"`. If present, `"status"` must be one of the 3 valid strings; any other value rejects the entire import with `invalidProduct`.
    - `priceCents` (`int`, optional — added in `1.15.0`, still `schemaVersion: 1`): Optional non-negative integer price in whole cents (omitted when null). Backwards compatibility: older `schemaVersion: 1` backups without `"priceCents"` import as `null`. If present, `"priceCents"` must be a JSON integer `>= 0`; any non-integer or negative value rejects the entire import with `invalidProduct`.
    - `purchasedOn` (`String`, optional — added in `1.15.0`, still `schemaVersion: 1`): Optional local purchase date as strict ISO `"yyyy-MM-dd"` (omitted when null). Backwards compatibility: older `schemaVersion: 1` backups without `"purchasedOn"` import as `null`. If present, `"purchasedOn"` must be a valid calendar `"yyyy-MM-dd"` string; any invalid string or non-string rejects the entire import with `invalidProduct`.
+   - `concentration` (`String`, optional — added in `1.16.0`, still `schemaVersion: 1`): Optional display-only active concentration label (`<= 20` characters after trimming; omitted when null/empty). Backwards compatibility: older `schemaVersion: 1` backups without `"concentration"` import as `null`. If present, `"concentration"` must be a JSON string of at most `20` characters; any non-string or over-length string rejects the entire import with `invalidProduct`.
 2. **`dailyLogs`** (`Object<String, Object>`): Map keyed by valid calendar date `"yyyy-MM-dd"`. Each value comes from `DailyLogRecord.toJson()`:
    - `am` (`Array<int>`, required): Checked morning product IDs.
    - `pm` (`Array<int>`, required): Checked night product IDs.
@@ -145,6 +147,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 UI-only flags, local metadata, and widget cache preferences are intentionally excluded (`schemaVersion: 1` has no generic `settings` object):
 - `am_pm_minimal_mode` (Today minimal-layout toggle; defaults to `false` on fresh install)
 - `am_pm_currency_label` (Shelf price currency label; defaults to `"RM"` on fresh install)
+- `am_pm_ingredient_notes` (Personal notes on the offline Ingredient guide; local-only)
 - `am_pm_hint_today_dismissed`
 - `am_pm_hint_shelf_dismissed`
 - `am_pm_last_backup_at`
@@ -161,7 +164,7 @@ UI-only flags, local metadata, and widget cache preferences are intentionally ex
 | `unsupportedSchemaVersion` | `"schemaVersion"` is missing, not an integer, or `< 1`. | `The file is damaged` |
 | `newerSchemaVersion` | `"schemaVersion"` is an integer `> 1` (e.g. `2`). | `This backup was made by a newer version` |
 | `invalidSection` | Invalid `exportedAt`/`appVersion`, missing `data`, missing or wrongly typed `products`/`dailyLogs`/`reminderSettings`/`pausedDates`/`themeMode`, invalid calendar date keys (e.g. `2026-02-30`), invalid `dailyLogs[].skipReason` (present value not a string in `kSkipReasons`), invalid `dailyLogs[].skinCheckIn` (present value not an array of strings in `kSkinCheckInTags`), out-of-range reminder times, invalid `routineConfig` (`retinolNights`/`ahaNights` outside `0..3`, `maskNights` outside `0..(7 - retinolNights - ahaNights)`, or present non-boolean `bufferRetinol`), invalid `dayOverrides` (bad date key, unknown wire value, empty entry, or swap on `morning`), invalid `irritationMode` (unknown key, bad date range, length outside `1..30`, or unknown severity), or invalid `avoidList` (non-list, non-string/empty/`> 40`-char entry, case-insensitive duplicate, or `> 20` entries). | `The file is damaged` |
-| `invalidProduct` | Any product entry is not an object, has a missing/non-int `id`, `id <= 0`, `id > 2147482999`, duplicate `id`, empty `name`, unknown enum value (`type`, `useTime`, `actives`, `expiryReminder`, `status`), non-int date timestamp, a present `note` that is not a string or exceeds `80` characters, a present `rating` that is not an integer in `1..5`, a present `waitMinutes` that is not an integer in `0..10`, a present `testing` that is not a boolean, a present `priceCents` that is not an integer `>= 0`, or a present `purchasedOn` that is not a valid `"yyyy-MM-dd"` calendar date string. | `The file is damaged` |
+| `invalidProduct` | Any product entry is not an object, has a missing/non-int `id`, `id <= 0`, `id > 2147482999`, duplicate `id`, empty `name`, unknown enum value (`type`, `useTime`, `actives`, `expiryReminder`, `status`), non-int date timestamp, a present `note` that is not a string or exceeds `80` characters, a present `rating` that is not an integer in `1..5`, a present `waitMinutes` that is not an integer in `0..10`, a present `testing` that is not a boolean, a present `priceCents` that is not an integer `>= 0`, or a present `purchasedOn` that is not a valid `"yyyy-MM-dd"` calendar date string, or a present `concentration` that is not a string or exceeds `20` characters. | `The file is damaged` |
 
 ## 3. Restore Ordering
 

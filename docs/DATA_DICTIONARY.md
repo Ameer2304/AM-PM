@@ -1,6 +1,6 @@
 # AM/PM Data Dictionary
 
-- **Version:** `1.15.0` (`1.15.0+24`)
+- **Version:** `1.16.0` (`1.16.0+25`)
 - **Last updated:** 2026-12-07
 - **Backup schema companion:** [BACKUP_FORMAT.md](BACKUP_FORMAT.md) (`schemaVersion: 1`)
 
@@ -20,6 +20,7 @@ All app persistence is local to the Android device. Flutter state lives in one H
 | `am_pm_theme_mode` | `String` (legacy `bool` tolerated on read) | Yes (`data.themeMode`) | `ThemeModeNotifier`, `BackupService`, `homeWidgetBackgroundEntryPoint`, `onDidReceiveBackgroundNotificationResponse` | `ThemeModeNotifier`, `BackupService` |
 | `am_pm_minimal_mode` | `bool` | No (UI-only preference) | `MinimalModeNotifier`, `DailyLogView`, `RemindersView` | `MinimalModeNotifier` |
 | `am_pm_currency_label` | `String` | No (UI-only preference) | `CurrencyLabelNotifier`, `TrackProductView`, `AddProductBottomSheet`, `RemindersView` | `CurrencyLabelNotifier` |
+| `am_pm_ingredient_notes` | `String` (JSON object) | No (local-only notes) | `IngredientNotesNotifier`, `IngredientGuideView` | `IngredientNotesNotifier` |
 | `am_pm_hint_today_dismissed` | `bool` | No | `DailyLogView` | `DailyLogView` |
 | `am_pm_hint_shelf_dismissed` | `bool` | No | `TrackProductView` | `TrackProductView` |
 | `am_pm_last_backup_at` | `String` (ISO-8601) | No | `LastBackupNotifier` | `LastBackupNotifier` |
@@ -48,6 +49,7 @@ JSON array of product objects (`lib/features/track_product/domain/models/skincar
 | `status` | `String` | No (omitted if `"Active"`) | `"Active"` | Optional display-only lifecycle status (`1.15.0+`): `"Active"`, `"Finished"`, or `"Paused"`. Missing or unknown values read as `"Active"` locally; in `BackupCodec.decode`, a present unknown/non-string value fails decode (`invalidProduct`). |
 | `priceCents` | `int` | No (omitted if null) | `null` | Optional purchase price in whole cents (`1.15.0+`, `>= 0`). Missing, negative, or non-int reads as `null` locally; in `BackupCodec.decode`, a present negative or non-int value fails decode (`invalidProduct`). |
 | `purchasedOn` | `String` | No (omitted if null) | `null` | Optional purchase date as strict calendar `"yyyy-MM-dd"` (`1.15.0+`). Invalid/non-string reads as `null` locally; in `BackupCodec.decode`, a present invalid string or non-string fails decode (`invalidProduct`). |
+| `concentration` | `String` | No (omitted if null/empty) | `null` | Optional display-only active concentration label (`1.16.0+`, max `20` chars after trim). Missing, empty, non-string, or `> 20` chars reads as `null` locally; in `BackupCodec.decode`, a present non-string or `> 20`-char string fails decode (`invalidProduct`). |
 
 ### `am_pm_daily_logs` (`Map<String, DailyLogRecord>`)
 
@@ -158,6 +160,7 @@ When startup decoding fails for a persisted key, `SessionManager.preserveCorrupt
 | `minimal_mode` | `am_pm_minimal_mode` | `MinimalModeNotifier._loadInitial` |
 | `currency_label` | `am_pm_currency_label` | `CurrencyLabelNotifier._loadInitial` |
 | `avoid_list` | `am_pm_avoid_list` | `AvoidListNotifier._loadInitial` |
+| `ingredient_notes` | `am_pm_ingredient_notes` | `IngredientNotesNotifier._loadInitial` |
 
 ## 4. Notification IDs & Channels
 

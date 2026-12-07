@@ -1,6 +1,6 @@
 # AM/PM Requirements
 
-- **Version:** `1.15.0` (`1.15.0+24`)
+- **Version:** `1.16.0` (`1.16.0+25`)
 - **Last updated:** 2026-12-07
 
 ## 1. Purpose & Problem Statement
@@ -286,6 +286,18 @@
   - Acceptance: Optional `"avoidList"` round-trips in `schemaVersion: 1` backups with atomic 8-key restore (old backups import empty; invalid payloads reject the import) and wraps cleanly at `2.0×` text scale in light and dark mode.
   - Status: `Implemented`
 
+### Active Concentration, Monthly Report & Ingredient Guide
+
+- **FR-046** — The app shall support an optional display-only active concentration field on products (`AMPM-061`).
+  - Acceptance: `SkinCareProduct` stores optional `concentration` (`<= 20` chars after trim, omitted when empty; invalid/over-length local read = `null`), editable in `AddProductBottomSheet` and shown secondary on Shelf cards without altering routine order, warnings, widget text, or reminders. Optional `"concentration"` round-trips in `schemaVersion: 1` backups (old backups import `null`; invalid values reject the import) and wraps cleanly at `2.0×` text scale in light and dark mode.
+  - Status: `Implemented`
+- **FR-047** — The app shall provide a collapsible Monthly adherence report on History (`AMPM-064`).
+  - Acceptance: Pure-Dart `MonthlyReportBuilder` computes Morning vs. Night logged days, Mon–Sun `done/tracked` breakdown, most/least used shelf products, and upcoming expiries within `0..30` days from existing daily logs and shelf products, rendered in a collapsible card on `HistoryView` wrapping cleanly at `2.0×` text scale in light and dark mode.
+  - Status: `Implemented`
+- **FR-048** — The app shall provide a searchable offline Ingredient guide screen with personal notes (`AMPM-041`).
+  - Acceptance: Settings > **Ingredient guide** (`IngredientGuideView`) displays verified rules grounded in `docs/ROUTINE_RULES.md` for Retinol, AHA, Niacinamide, Alpha arbutin, Centella, Sunscreen, and Masks with a non-medical notice, case-insensitive search across rules and user notes, and per-entry personal notes (`IngredientNotesNotifier`, `am_pm_ingredient_notes`, max `200` chars, corrupt preservation, rollback), wrapping cleanly at `2.0×` text scale in light and dark mode.
+  - Status: `Implemented`
+
 ## 4. Non-Functional Requirements
 
 - **NFR-001 (Offline-only):** The release app shall operate with zero network calls and no remote dependencies. — `Implemented` (no network client code in `lib/`; no `INTERNET` permission in release APK).
@@ -370,6 +382,9 @@ Note: Automated coverage consists of domain/data unit tests plus `text_scaling_o
 | `FR-043` | `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `lib/features/track_product/presentation/ui/views/track_product_view.dart`, `lib/features/backup/domain/backup_codec.dart` | `test/features/track_product/domain/product_status_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-044` | `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/track_product/presentation/notifiers/currency_label_notifier.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `lib/features/track_product/presentation/ui/views/track_product_view.dart`, `lib/features/reminders/presentation/views/reminders_view.dart` | `test/features/track_product/domain/product_purchase_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-045` | `lib/features/track_product/domain/avoid_list.dart`, `lib/features/track_product/presentation/notifiers/avoid_list_notifier.dart`, `lib/features/track_product/presentation/ui/views/avoid_list_view.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `lib/features/backup/data/backup_service.dart` | `test/features/track_product/domain/avoid_list_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-046` | `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `lib/features/track_product/presentation/ui/views/track_product_view.dart`, `lib/features/backup/domain/backup_codec.dart` | `test/features/track_product/domain/product_concentration_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-047` | `lib/features/daily_log/domain/monthly_report.dart`, `lib/features/daily_log/presentation/history_view.dart` | `test/features/daily_log/domain/monthly_report_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-048` | `lib/features/track_product/domain/ingredient_guide.dart`, `lib/features/track_product/presentation/notifiers/ingredient_notes_notifier.dart`, `lib/features/track_product/presentation/ui/views/ingredient_guide_view.dart` | `test/features/track_product/domain/ingredient_guide_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `NFR-001` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-002` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-003` | `lib/cores/utils/session_manager.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |

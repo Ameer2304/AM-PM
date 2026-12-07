@@ -1,6 +1,11 @@
 /// Short What's New bullets per semantic version (`x.y.z`), shown on the About screen.
 /// Checked by `tool/release.ps1` and `test/features/about/about_test.dart`.
 const Map<String, List<String>> kWhatsNewByVersion = {
+  '1.16.0': [
+    'Optional active concentration field (up to 20 chars, e.g. "0.5%", "10%") in Add/Edit product and Shelf cards (display-only; routine, widget, and reminders unchanged), saved and validated in offline JSON backups.',
+    'Collapsible Monthly report card on History showing Morning vs. Night logged days, Mon–Sun completion breakdown, most and least used shelf products, and upcoming expiries in the next 30 days.',
+    'New offline Settings > Ingredient guide screen with searchable routine rules (Retinol, AHA, Niacinamide, Alpha arbutin, Centella, Sunscreen, Masks) and your own personal notes per entry.',
+  ],
   '1.15.0': [
     'Optional product lifecycle status (Active, Finished, Paused) in Add/Edit product with Shelf filter chips and status tags for non-Active items (display and filtering only; routine unchanged).',
     'Optional purchase price (with a customizable Currency label in Settings, default RM) and purchase date on products, shown small and secondary on Shelf cards.',
