@@ -2,32 +2,205 @@
 
 AM/PM is a single-module, offline-only Flutter application structured by feature under `lib/features/` with shared infrastructure under `lib/cores/` and root app wiring under `lib/app/`.
 
-## 1. `lib/` Folder Map
+## 1. Project Structure
 
 ```text
 lib/
-├── main.dart                          # Entry point: awaits Setup.run(), launches ProviderScope(AmPmApp)
+├── main.dart                                                       # Entry point: awaits Setup.run(), launches ProviderScope(AmPmApp)
 ├── app/
-│   ├── app.dart                       # Barrel export
-│   └── am_pm_app.dart                 # Root ConsumerStatefulWidget (MaterialApp, theme, reminder sync, tap listener)
+│   ├── app.dart                                                    # App module barrel export
+│   └── am_pm_app.dart                                              # Root ConsumerStatefulWidget (MaterialApp, themes, reminder/widget sync, action & tap listeners)
 ├── cores/
-│   ├── cores.dart                     # Central barrel exporting Flutter Material + constants/navigator/shared/utils/app
-│   ├── constants/                     # App version constant (kAppVersion), palette, typography, asset paths, ThemeModeNotifier & AmPmTheme
-│   ├── navigator/                     # Global navigatorKey, helper functions, RouteGenerator ('/', '/nav_bar', '/track_product')
-│   ├── shared/                        # Reusable UI widgets (BaseScaffold, TextWidget, Button, HintTipCard, dropdowns, etc.)
-│   └── utils/                         # Setup, SessionManager (Hive), LocalNotificationService, AppLogger, Sizer, Toast
+│   ├── cores.dart                                                  # Central barrel exporting Flutter Material and core constants/navigator/shared/utils/app
+│   ├── constants/
+│   │   ├── app_version.dart                                        # Single kAppVersion constant shared with BackupCodec and AboutView
+│   │   ├── assets.dart                                             # Bundled asset path constants (Poppins font family)
+│   │   ├── constants.dart                                          # Constants barrel export
+│   │   ├── font_size.dart                                          # Responsive typography size constants (kfsTiny..kfsExtraLarge)
+│   │   ├── palette.dart                                            # Shared color constants and legacy surface/text tokens
+│   │   ├── theme.dart                                              # AmPmTheme (M3 Expressive light/dark/AMOLED palettes), AmPmShapes, AmPmMotion, AccentPalette, ThemeModeNotifier, ThemeOptionsNotifier
+│   │   └── weights.dart                                            # FontWeight shorthand constants (w400..w700)
+│   ├── navigator/
+│   │   ├── app_router.dart                                         # Global navigatorKey for notification and widget routing
+│   │   ├── error_route.dart                                        # Fallback screen for unknown named routes
+│   │   ├── navigator.dart                                          # Navigator barrel export
+│   │   └── route_generator.dart                                    # RouteGenerator mapping '/', '/nav_bar', and '/track_product'
+│   ├── shared/
+│   │   ├── buttons.dart                                            # Reusable primary and bordered Button widget
+│   │   ├── calendar_dropdown.dart                                  # Date picker field wrapper for opened/expiry/purchase dates
+│   │   ├── dropdown_widget.dart                                    # Reusable DropdownWidget selector
+│   │   ├── hint_tip_card.dart                                      # Dismissible first-run hint banner widget
+│   │   ├── scaffold_widget.dart                                    # BaseScaffold wrapper handling SafeArea, scroll, and padding
+│   │   ├── shared.dart                                             # Shared widgets barrel export
+│   │   ├── text_field_widget.dart                                  # Styled OutlineInputBorder TextFieldWidget
+│   │   └── text_widget.dart                                        # Typography TextWidget wrapper respecting system text scaling
+│   └── utils/
+│       ├── extensions.dart                                         # DateTime, BuildContext, and String formatting helpers
+│       ├── logger.dart                                             # AppLogger bounded 200-entry diagnostic ring buffer and log export
+│       ├── notification_service.dart                               # LocalNotificationService (tz setup, routine/expiry channels, exact alarms, tap payloads)
+│       ├── session_manager.dart                                    # Hive 'am_pm_local_cache' wrapper (KeyValueStore) with rollback and corrupt preservation
+│       ├── setup.dart                                              # App startup bootstrap (Hive init, notification initialization, portrait lock)
+│       ├── sizer.dart                                              # Screen spacing and scaling helpers (Sizers)
+│       ├── toast.dart                                              # App toast / snackbar helper overlay
+│       └── utils.dart                                              # Utilities barrel export
 └── features/
-    ├── features.dart                  # Feature barrel
-    ├── about/                         # Static AboutView & versioned whats_new.dart bullets
-    ├── nav_bar/                       # 3-tab bottom navigation shell: Today (0), Routine (1), Shelf (2)
-    ├── daily_log/                     # Today checklist (with in-app StepTimerController & optional skin check-in) & History calendar UI (with collapsible Monthly report), DailyLogNotifier, DailyLogRecord, StreakCalculator (with milestoneFor), HistoryCalendarBuilder, MonthlyReportBuilder, HistoryCsvFormatter
-    ├── routine/                       # Pure-Dart RoutineEngine, RoutinePlanner (single buffer wrapper), routine models & experience presets, routine_date_preview.dart, weekly_plan_formatter.dart, day_override.dart, irritation_mode.dart, notifiers, routinePlanProvider, Routine tab UI & irritation sheet
-    ├── track_product/                 # Shelf UI (with collapsible Actives overview, status filters, Testing/status chips, price/date), Add/Edit bottom sheet (with wait time, rating, testing toggle, status, price/date, avoid match note, UI-only PAO helper), AvoidListView, actives_overview.dart, avoid_list.dart, pao_date.dart, ProductNotifier, CurrencyLabelNotifier, AvoidListNotifier, SkinCareProduct & ExpiryReminder
-    ├── reminders/                     # Settings UI (notification channel shortcut, About row), ReminderSettingsNotifier, RoutineReminderService, message builder, NotificationActionCoordinator, notification action handler
-    ├── backup/                        # Pure-Dart BackupCodec (JSON v1, sharing kAppVersion), BackupService (JSON backup export/restore + CSV history export)
-    └── widget/                        # Pure-Dart WidgetSummaryBuilder, MethodChannel bridge (widget sync + Android notification channel settings shortcut + one-shot timer vibration), background Done callback
-packages/
-└── am_pm_widget_bridge/               # Local Android path plugin (AmPmWidgetBridgePlugin) registering com.example.am_pm/widget on every FlutterEngine (widget bridge + system notification channel settings intent + vibrateOnce)
+    ├── features.dart                                               # Feature module barrel export
+    ├── about/
+    │   ├── about_view.dart                                         # Static AboutView (version, What's new, privacy summary, non-medical notice)
+    │   ├── diagnostic_logs_view.dart                               # Local-only DiagnosticLogsView (level filter, copy, clear)
+    │   └── whats_new.dart                                          # Version-keyed release notes bullets displayed in AboutView
+    ├── backup/
+    │   ├── backup.dart                                             # Backup module barrel export
+    │   ├── data/
+    │   │   └── backup_service.dart                                 # BackupService: JSON backup export/restore with atomic rollback and CSV history export
+    │   └── domain/
+    │       └── backup_codec.dart                                   # Pure-Dart BackupCodec (schemaVersion: 1 encode, strict decode, validation)
+    ├── daily_log/
+    │   ├── domain/
+    │   │   ├── daily_log_record.dart                               # DailyLogRecord model, completion check, skip reasons, and skin check-in tags
+    │   │   ├── history_calendar.dart                               # Pure-Dart HistoryCalendarBuilder (Monday-first grid, status precedence, stats)
+    │   │   ├── history_csv_formatter.dart                          # Pure-Dart RFC 4180 CSV formatter (date,morning,night,status)
+    │   │   ├── monthly_report.dart                                 # Pure-Dart MonthlyReportBuilder (AM/PM logs, Mon-Sun breakdown, usage, expiries)
+    │   │   ├── skin_correlation.dart                               # Pure-Dart SkinCorrelationAnalyzer (1d/2d/3d observational check-in patterns)
+    │   │   ├── skin_diary_entry.dart                               # SkinDiaryEntry model and fixed body-zone tags
+    │   │   ├── step_timer.dart                                     # StepTimerController in-app wait countdown timer with finish callback
+    │   │   ├── streak_calculator.dart                              # Pure-Dart StreakCalculator (current, longest, 7/30/100-day milestones)
+    │   │   └── tonight_decision.dart                               # Pure-Dart TonightDecisionBuilder explaining tonight's routine and reasons
+    │   └── presentation/
+    │       ├── daily_log_view.dart                                 # Today tab UI (AM/PM checklists, step timers, check-in, Minimal mode, overrides)
+    │       ├── history_view.dart                                   # History calendar screen, day detail sheet, Monthly report, and Check-in patterns
+    │       ├── skin_diary_view.dart                                # Local-only SkinDiaryView with photo picker, zone tags, and before/after slider
+    │       └── notifiers/
+    │           ├── daily_log_notifier.dart                         # DailyLogNotifier persisting daily logs and cancelling completed slot alarms
+    │           └── skin_diary_notifier.dart                        # SkinDiaryNotifier persisting am_pm_skin_diary entries with rollback
+    ├── nav_bar/
+    │   ├── nav_bar.dart                                            # Navigation bar module barrel export
+    │   ├── nav_bar_notifier.dart                                   # NavBarNotifier managing active tab index (0 Today, 1 Routine, 2 Shelf)
+    │   └── nav_bar_view.dart                                       # Root M3 NavigationBar shell hosting Today, Routine, and Shelf tabs
+    ├── onboarding/
+    │   ├── domain/
+    │   │   └── demo_data.dart                                      # buildDemoShelf() returning a 6-product sample shelf for onboarding
+    │   └── presentation/
+    │       └── onboarding_wizard_view.dart                         # OnboardingWizardView (experience preset, reminder times, optional demo shelf)
+    ├── reminders/
+    │   ├── reminders.dart                                          # Reminders module barrel export
+    │   ├── data/
+    │   │   ├── routine_notification_action_handler.dart            # Headless ActionBroadcastReceiver entrypoint for notification Done and Snooze
+    │   │   └── routine_reminder_service.dart                       # RoutineReminderService scheduling/cancelling 14 weekly alarms, nudges, and overrides
+    │   ├── domain/
+    │   │   ├── notification_action_coordinator.dart                # Live UI ack-first handoff vs headless fallback coordinator with FIFO queue
+    │   │   ├── reminder_message_builder.dart                       # Weekly AM/PM ID mapping (2147483002..2147483015) and notification text formatting
+    │   │   ├── reminder_settings.dart                              # ReminderSettings & ReminderTime models (pause, weekend times, quiet hours, nudges)
+    │   │   └── routine_notification_actions.dart                   # Pure-Dart action parsing, snooze/override/nudge ID allocation, and slot scheduling
+    │   └── presentation/
+    │       ├── notifiers/
+    │       │   └── reminder_settings_notifier.dart                 # ReminderSettingsNotifier persisting am_pm_reminder_settings and requesting permission
+    │       └── views/
+    │           └── reminders_view.dart                             # Settings screen (reminders, nudges, quiet hours, Routine, Appearance, Backup, guides)
+    ├── routine/
+    │   ├── routine.dart                                            # Routine module barrel export
+    │   ├── domain/
+    │   │   ├── active_rules.dart                                   # Pure-Dart ActiveRuleEvaluator and kActiveCompatibilityRules matrix
+    │   │   ├── day_override.dart                                   # Single-day SlotOverride models and DayOverrideResolver
+    │   │   ├── irritation_mode.dart                                # IrritationMode model and IrritationModeResolver (Recovery & gentle restart)
+    │   │   ├── product_alternatives.dart                           # ProductAlternativesFinder suggesting compatible shelf replacements
+    │   │   ├── retinol_ramp_up.dart                                # Confirm-only RetinolRampUp model and readiness logic
+    │   │   ├── routine_date_preview.dart                           # Read-only future date preview helper (today..today+60)
+    │   │   ├── routine_engine.dart                                 # Core pure-Dart RoutineEngine (layering order, Retinol/AHA separation, warnings)
+    │   │   ├── routine_models.dart                                 # RoutineConfig, RoutinePlan, RoutineStep, and experience presets
+    │   │   ├── routine_planner.dart                                # Single production RoutinePlanner wrapper applying buffer, pinning, and locks
+    │   │   ├── routine_template.dart                               # Built-in and custom RoutineTemplate presets
+    │   │   ├── travel_mode.dart                                    # TravelMode model, essentials filter, and carry-on liquid packing check
+    │   │   ├── weekly_plan_formatter.dart                          # Plain-text Monday-Sunday weekly plan formatter for sharing
+    │   │   └── zone_routine.dart                                   # ZoneRoutineAnalyzer tracking cross-zone actives across BodyZone values
+    │   └── presentation/
+    │       ├── notifiers/
+    │       │   ├── day_overrides_notifier.dart                     # DayOverridesNotifier persisting single-day overrides with 60-day pruning
+    │       │   ├── irritation_mode_notifier.dart                   # IrritationModeNotifier persisting active irritation windows with rollback
+    │       │   ├── minimal_mode_notifier.dart                      # MinimalModeNotifier persisting Today Minimal mode switch
+    │       │   ├── retinol_ramp_up_notifier.dart                   # RetinolRampUpNotifier persisting ramp-up confirmation state
+    │       │   ├── routine_config_notifier.dart                    # RoutineConfigNotifier persisting retinol/AHA/mask/buffer settings
+    │       │   ├── routine_templates_notifier.dart                 # RoutineTemplatesNotifier persisting custom routine presets
+    │       │   └── travel_mode_notifier.dart                       # TravelModeNotifier persisting trip date range and mode toggle
+    │       ├── providers/
+    │       │   └── routine_plan_provider.dart                      # Riverpod provider recomputing RoutinePlan via RoutinePlanner
+    │       ├── views/
+    │       │   ├── routine_templates_view.dart                     # RoutineTemplatesView for browsing, applying, saving, and deleting presets
+    │       │   ├── routine_view.dart                               # Routine tab UI (weekly AM/PM plan, date preview, active guidelines, zones, share)
+    │       │   └── travel_mode_view.dart                           # TravelModeView configuring trip dates and checking 100ml/1000ml carry-on limits
+    │       └── widgets/
+    │           └── irritation_mode_sheet.dart                      # Bottom sheet for starting, adjusting, or ending Irritation Mode
+    ├── track_product/
+    │   ├── track_product.dart                                      # Track product module barrel export
+    │   ├── domain/
+    │   │   ├── actives_overview.dart                               # Pure-Dart shelf actives count, duplicates, and weekly exposure summary
+    │   │   ├── avoid_list.dart                                     # AvoidListRules validation and substring matching
+    │   │   ├── ingredient_dictionary.dart                          # Offline INCI/alias IngredientDictionary with confidence scoring
+    │   │   ├── ingredient_guide.dart                               # Bundled IngredientGuide entries and search helper
+    │   │   ├── pao_date.dart                                       # Pure PAO month choices and addMonthsClamped leap/month-end math
+    │   │   ├── product_catalog.dart                                # Bundled 46-item offline ProductCatalog for form autocomplete
+    │   │   ├── purchase_checker.dart                               # Pure-Dart PurchaseChecker (overlap, avoid list, active interaction analysis)
+    │   │   ├── shelf_gap_analyzer.dart                             # Pure-Dart ShelfGapAnalyzer detecting missing SPF/cleanser/moisturizer
+    │   │   ├── entities/
+    │   │   │   └── expiry_reminder.dart                            # ExpiryReminder enum (1 week, 2 weeks, 1 month before)
+    │   │   └── models/
+    │   │       └── skincare_product.dart                           # SkinCareProduct model (enums, BodyZone, pinning, PAO, price, JSON, ID generation)
+    │   └── presentation/
+    │       ├── notifiers/
+    │       │   ├── avoid_list_notifier.dart                        # AvoidListNotifier persisting user avoid list entries
+    │       │   ├── currency_label_notifier.dart                    # CurrencyLabelNotifier persisting user price currency label
+    │       │   ├── ingredient_notes_notifier.dart                  # IngredientNotesNotifier persisting per-ingredient guide notes
+    │       │   ├── skin_product_notifier.dart                      # ProductNotifier managing shelf CRUD and expiry alarm scheduling
+    │       │   └── wishlist_notifier.dart                          # WishlistNotifier persisting wishlist items
+    │       └── ui/
+    │           ├── components/
+    │           │   └── add_product_bm.dart                           # Add/Edit Product bottom sheet (catalog autocomplete, INCI paste, PAO, pinning)
+    │           └── views/
+    │               ├── avoid_list_view.dart                        # AvoidListView managing Settings > Ingredients to avoid
+    │               ├── ingredient_guide_view.dart                  # IngredientGuideView searchable offline guide with personal notes
+    │               ├── track_product_view.dart                     # Shelf tab UI (search, sort, status filters, gaps, actives overview, Empty... sheet)
+    │               └── wishlist_checker_view.dart                  # WishlistCheckerView ('What if I buy this?' checker & wishlist management)
+    └── widget/
+        ├── widget.dart                                             # Widget module barrel export
+        ├── data/
+        │   └── home_widget_service.dart                            # HomeWidgetService MethodChannel bridge, background Done entrypoint, Android settings/calendar intents
+        └── domain/
+            └── widget_summary.dart                                 # Pure-Dart WidgetSummaryBuilder (15:00 cutoff, top 3 steps, streak, expiring soon, markSlotDone)
+
+test/                                                               # Mirrored Dart unit and 2.0× widget overflow test suites (51 test files)
+├── cores/                                                          # Shared core utility tests (logger, notifications, safe storage)
+└── features/                                                       # Feature unit & widget tests (about, backup, daily_log, onboarding, reminders, routine, track_product, widget)
+
+packages/                                                           # Local path plugins bundled in-repo (zero network/extra permissions)
+└── am_pm_widget_bridge/                                            # Android plugin exposing MethodChannel('com.example.am_pm/widget') across all FlutterEngines
+
+tool/                                                               # Local developer & release automation scripts
+└── release.ps1                                                     # Signed split-ABI release, version sync, analyzer/test gate, apksigner & permission verifier
+
+docs/                                                               # Architecture, requirements, rules, schemas, reports, and emulator screenshots
+├── ARCHITECTURE.md                                                 # Project structure, Riverpod graph, Hive keys, models, and notification/widget design
+├── BACKUP_FORMAT.md                                                # Offline JSON backup schemaVersion: 1 specification
+├── CHANGELOG.md                                                    # Release history generated from git log
+├── DATA_DICTIONARY.md                                              # Hive storage keys, notification ID ranges, and widget snapshot schema
+├── DEVELOPMENT.md                                                  # Local environment setup, build/test commands, and commit conventions
+├── PRIVACY.md                                                      # Offline storage guarantees, Android permissions audit, and data deletion
+├── RELEASE.md                                                      # Keystore signing, split-ABI release builds, and adb upgrade guide
+├── REQUIREMENTS.md                                                 # Scope, functional/non-functional requirements, and traceability
+├── ROUTINE_RULES.md                                                # Plain-language RoutineEngine specification and warning rules
+├── RISKS.md                                                        # Technical, platform, and operational risks with mitigations
+├── TEST_REPORT.md                                                  # Automated test results by file and repeatable emulator/device checklist
+├── reports/                                                        # Historical audit and cleanup reports
+└── screenshots/                                                    # Light and dark emulator screenshots for README/docs
+
+android/                                                            # Android host project (Gradle, AGP 9 built-in Kotlin, manifest, native widget/tile receivers)
+├── app/                                                            # Main Android app module (build.gradle, ProGuard rules, Kotlin widgets/tile, manifests, resources)
+├── gradle/                                                         # Gradle wrapper distribution metadata
+├── build.gradle                                                    # Top-level Android Gradle configuration
+├── settings.gradle                                                 # Gradle project & Flutter plugin loader settings
+├── gradle.properties                                               # JVM & AndroidX build flags
+├── key.properties.example                                          # Template for local release signing configuration (real key.properties is git-ignored)
+├── gradlew                                                         # Gradle wrapper script (Unix)
+└── gradlew.bat                                                     # Gradle wrapper script (Windows)
 ```
 
 ## 2. State Management (Riverpod)

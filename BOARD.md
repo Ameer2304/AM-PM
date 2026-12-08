@@ -4,19 +4,19 @@ Offline, Android-only personal skincare routine app that turns your product shel
 
 - **Last updated:** 2026-12-08
 - **Current version:** `1.17.0` (`1.17.0+26`)
-- **Current focus:** Rolled all 28 completed features into `1.17.0` (`1.17.0+26`) across `pubspec.yaml`, `kAppVersion`, `whats_new.dart`, `docs/CHANGELOG.md`, and `BOARD.md`; 0 new permissions/dependencies; ready to commit, run analyze/tests, or pick the next Backlog item.
+- **Current focus:** Audited and verified `1.17.0+26` + Unreleased M3 Expressive (`AMPM-024`, `AMPM-025`): `423` passing tests, signed arm64/x86_64 APKs (`0` new permissions), and `emulator-5554` smoke test passed; ready for Samsung S26 Ultra real-phone check or next Backlog item.
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 108 |
+| Done | 109 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 10 |
+| Backlog | 9 |
 | Future / scope change | 5 |
-| Not planned | 10 |
+| Not planned | 11 |
 
 ## In progress
 
@@ -323,15 +323,15 @@ All current design and polish items are done.
 
 ## Release status
 
-- **Current version:** `1.14.0` (`1.14.0+23`)
+- **Current version:** `1.17.0` (`1.17.0+26`)
 - **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.14.0-arm64.apk` — **install this on your arm64 phone** (`19,935,234` bytes; `1.13.0` APK deleted)
-  - `dist/AM-PM-1.14.0-x86_64.apk` — signed `x86_64` APK copied via `-Emulator` (`21,318,108` bytes; for emulator verification)
+  - `dist/AM-PM-1.17.0-arm64.apk` — **install this on your arm64 phone** (`20,204,597` bytes)
+  - `dist/AM-PM-1.17.0-x86_64.apk` — signed `x86_64` APK copied via `-Emulator` (`21,587,475` bytes; for emulator verification)
 - **Signing certificate SHA-256** (from [Release Guide](docs/RELEASE.md)):
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.14.0-arm64.apk
+  adb install -r dist\AM-PM-1.17.0-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 
