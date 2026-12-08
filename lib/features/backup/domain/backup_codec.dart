@@ -2,13 +2,16 @@ import 'dart:convert';
 
 import 'package:am_pm/cores/constants/app_version.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
+import 'package:am_pm/features/daily_log/domain/skin_diary_entry.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/domain/routine_template.dart';
 import 'package:am_pm/features/track_product/domain/avoid_list.dart';
 import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
+import 'package:am_pm/features/track_product/domain/purchase_checker.dart';
 
 const String backupAppId = 'am_pm';
 const int backupSchemaVersion = 1;
@@ -28,6 +31,10 @@ class BackupData {
   final Map<String, DaySlotOverrides> dayOverrides;
   final IrritationMode? irritationMode;
   final List<String> avoidList;
+  final List<SkinDiaryEntry> skinDiary;
+  final List<WishlistItem> wishlist;
+  final List<RoutineTemplate> routineTemplates;
+  final Map<String, String> ingredientNotes;
 
   BackupData({
     this.schemaVersion = backupSchemaVersion,
@@ -41,10 +48,18 @@ class BackupData {
     Map<String, DaySlotOverrides> dayOverrides = const {},
     this.irritationMode,
     List<String> avoidList = const [],
+    List<SkinDiaryEntry> skinDiary = const [],
+    List<WishlistItem> wishlist = const [],
+    List<RoutineTemplate> routineTemplates = const [],
+    Map<String, String> ingredientNotes = const {},
   })  : products = List<SkinCareProduct>.unmodifiable(products),
         dailyLogs = Map<String, DailyLogRecord>.unmodifiable(dailyLogs),
         dayOverrides = Map<String, DaySlotOverrides>.unmodifiable(dayOverrides),
-        avoidList = List<String>.unmodifiable(avoidList);
+        avoidList = List<String>.unmodifiable(avoidList),
+        skinDiary = List<SkinDiaryEntry>.unmodifiable(skinDiary),
+        wishlist = List<WishlistItem>.unmodifiable(wishlist),
+        routineTemplates = List<RoutineTemplate>.unmodifiable(routineTemplates),
+        ingredientNotes = Map<String, String>.unmodifiable(ingredientNotes);
 
   Set<String> get pausedDates => reminderSettings.pausedDates;
 
@@ -247,6 +262,15 @@ class BackupCodec {
         if (data.irritationMode != null)
           'irritationMode': data.irritationMode!.toJson(),
         if (data.avoidList.isNotEmpty) 'avoidList': data.avoidList,
+        if (data.skinDiary.isNotEmpty)
+          'skinDiary': data.skinDiary.map((e) => e.toJson()).toList(),
+        if (data.wishlist.isNotEmpty)
+          'wishlist': data.wishlist.map((e) => e.toJson()).toList(),
+        if (data.routineTemplates.isNotEmpty)
+          'routineTemplates':
+              data.routineTemplates.map((e) => e.toJson()).toList(),
+        if (data.ingredientNotes.isNotEmpty)
+          'ingredientNotes': data.ingredientNotes,
       },
     };
 
@@ -590,6 +614,113 @@ class BackupCodec {
         avoidList = parsedAvoid;
       }
 
+      var skinDiary = const <SkinDiaryEntry>[];
+      if (data.containsKey('skinDiary')) {
+        final rawDiary = data['skinDiary'];
+        if (rawDiary is! List) {
+          return const BackupDecodeError(
+            BackupDecodeFailure(
+              BackupDecodeFailureType.invalidSection,
+              'Invalid skinDiary section',
+            ),
+          );
+        }
+        final parsed = <SkinDiaryEntry>[];
+        for (final item in rawDiary) {
+          final entry = SkinDiaryEntry.tryFromJson(item);
+          if (entry == null) {
+            return const BackupDecodeError(
+              BackupDecodeFailure(
+                BackupDecodeFailureType.invalidSection,
+                'Invalid entry in skinDiary section',
+              ),
+            );
+          }
+          parsed.add(entry);
+        }
+        skinDiary = parsed;
+      }
+
+      var wishlist = const <WishlistItem>[];
+      if (data.containsKey('wishlist')) {
+        final rawWishlist = data['wishlist'];
+        if (rawWishlist is! List) {
+          return const BackupDecodeError(
+            BackupDecodeFailure(
+              BackupDecodeFailureType.invalidSection,
+              'Invalid wishlist section',
+            ),
+          );
+        }
+        final parsed = <WishlistItem>[];
+        for (final item in rawWishlist) {
+          final entry = WishlistItem.tryFromJson(item);
+          if (entry == null) {
+            return const BackupDecodeError(
+              BackupDecodeFailure(
+                BackupDecodeFailureType.invalidSection,
+                'Invalid entry in wishlist section',
+              ),
+            );
+          }
+          parsed.add(entry);
+        }
+        wishlist = parsed;
+      }
+
+      var routineTemplates = const <RoutineTemplate>[];
+      if (data.containsKey('routineTemplates')) {
+        final rawTemplates = data['routineTemplates'];
+        if (rawTemplates is! List) {
+          return const BackupDecodeError(
+            BackupDecodeFailure(
+              BackupDecodeFailureType.invalidSection,
+              'Invalid routineTemplates section',
+            ),
+          );
+        }
+        final parsed = <RoutineTemplate>[];
+        for (final item in rawTemplates) {
+          final entry = RoutineTemplate.tryFromJson(item);
+          if (entry == null) {
+            return const BackupDecodeError(
+              BackupDecodeFailure(
+                BackupDecodeFailureType.invalidSection,
+                'Invalid entry in routineTemplates section',
+              ),
+            );
+          }
+          parsed.add(entry);
+        }
+        routineTemplates = parsed;
+      }
+
+      var ingredientNotes = const <String, String>{};
+      if (data.containsKey('ingredientNotes')) {
+        final rawNotes = data['ingredientNotes'];
+        if (rawNotes is! Map) {
+          return const BackupDecodeError(
+            BackupDecodeFailure(
+              BackupDecodeFailureType.invalidSection,
+              'Invalid ingredientNotes section',
+            ),
+          );
+        }
+        final parsed = <String, String>{};
+        for (final entry in rawNotes.entries) {
+          if (entry.key is! String || entry.value is! String) {
+            return const BackupDecodeError(
+              BackupDecodeFailure(
+                BackupDecodeFailureType.invalidSection,
+                'Invalid entry in ingredientNotes section',
+              ),
+            );
+          }
+          parsed[entry.key as String] = entry.value as String;
+        }
+        ingredientNotes = parsed;
+      }
+
       return BackupDecodeSuccess(
         BackupData(
           schemaVersion: rawVersion,
@@ -603,6 +734,10 @@ class BackupCodec {
           dayOverrides: dayOverrides,
           irritationMode: irritationMode,
           avoidList: avoidList,
+          skinDiary: skinDiary,
+          wishlist: wishlist,
+          routineTemplates: routineTemplates,
+          ingredientNotes: ingredientNotes,
         ),
       );
     } catch (e) {

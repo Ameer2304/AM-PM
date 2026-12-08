@@ -34,7 +34,6 @@ class _IngredientGuideViewState extends ConsumerState<IngredientGuideView> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: isDark ? Palette.text2 : Palette.white,
           title: TextWidget(
             'Note for ${entry.title}',
             fontSize: kfsMedium,
@@ -94,10 +93,11 @@ class _IngredientGuideViewState extends ConsumerState<IngredientGuideView> {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final notes = ref.watch(ingredientNotesProvider);
     final entries = IngredientGuideRules.search(_query, userNotes: notes);
-    final textColor = isDark ? Colors.white : Palette.text2;
-    final subColor = isDark ? Colors.white70 : Palette.text1;
-    final borderColor = isDark ? Palette.darkGrey : Palette.borderColor;
-    final cardColor = isDark ? Palette.text2 : Palette.white;
+    final cs = Theme.of(context).colorScheme;
+    final textColor = cs.onSurface;
+    final subColor = cs.onSurfaceVariant;
+    final borderColor = cs.outlineVariant.withValues(alpha: 0.5);
+    final cardColor = cs.surfaceContainerLow;
 
     return Scaffold(
       appBar: AppBar(

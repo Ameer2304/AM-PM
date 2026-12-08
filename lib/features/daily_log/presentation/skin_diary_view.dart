@@ -85,10 +85,13 @@ class SkinDiaryView extends ConsumerWidget {
                 return Container(
                   padding: EdgeInsets.all(14.h),
                   decoration: BoxDecoration(
-                    color: isDark ? Palette.text2 : Palette.white,
-                    borderRadius: BorderRadius.circular(12),
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
                     border: Border.all(
-                      color: isDark ? Palette.darkGrey : Palette.borderColor,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .outlineVariant
+                          .withValues(alpha: 0.5),
                     ),
                   ),
                   child: Column(
@@ -194,10 +197,6 @@ class SkinDiaryView extends ConsumerWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: isDark ? Palette.text2 : Palette.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
           return SafeArea(
@@ -439,28 +438,30 @@ class SkinDiaryView extends ConsumerWidget {
                     child: SizedBox(
                       height: 260,
                       width: double.infinity,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Image.file(
-                            File(after.photoPath!),
-                            fit: BoxFit.cover,
-                          ),
-                          ClipRect(
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              widthFactor: split,
-                              child: SizedBox(
-                                width: 320,
-                                height: 260,
-                                child: Image.file(
-                                  File(before.photoPath!),
-                                  fit: BoxFit.cover,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Image.file(
+                              File(after.photoPath!),
+                              fit: BoxFit.cover,
+                            ),
+                            ClipRect(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: split,
+                                child: SizedBox(
+                                  width: constraints.maxWidth,
+                                  height: 260,
+                                  child: Image.file(
+                                    File(before.photoPath!),
+                                    fit: BoxFit.cover,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

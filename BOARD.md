@@ -11,10 +11,10 @@ Offline, Android-only personal skincare routine app that turns your product shel
 
 | Status | Count |
 |---|---:|
-| Done | 106 |
+| Done | 108 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 12 |
+| Backlog | 10 |
 | Future / scope change | 5 |
 | Not planned | 10 |
 
@@ -59,10 +59,7 @@ Nothing queued yet — pick the next item from **Backlog**.
 
 ### Design and polish
 
-| ID | Item | Notes |
-|---|---|---|
-| `AMPM-024` | Decide the visual design direction | Not decided yet; settle palette, typography, and component style before heavy polish. |
-| `AMPM-025` | Motion and animation polish after the features settle | Respect Android's remove-animations setting and test on a real phone. |
+All current design and polish items are done.
 
 ## Future / scope change (needs network, accounts or location)
 
@@ -91,6 +88,11 @@ Nothing queued yet — pick the next item from **Backlog**.
 | Malay language support (`AMPM-011`) | Declined by the owner. |
 
 ## Done
+
+### Unreleased (next)
+
+- `AMPM-024`: Adopted **Material Design 3 Expressive** as AM/PM's visual design system — upgraded `AmPmTheme` (`lib/cores/constants/theme.dart`) to `ColorScheme.fromSeed` tonal palettes (light, dark, and AMOLED pure-black surface ladder), `AmPmShapes` tokens (`20dp` cards, `28dp` sheets/dialogs, `18dp` FAB, pill buttons), native M3 `NavigationBar` (`NavBarView`), semantic `Button`, and tonal `surfaceContainerLow` / `primaryContainer` cards across Today, Routine, Shelf, History, and Settings (2026-12-08)
+- `AMPM-025`: Added `AmPmMotion` (`AmPmMotion.duration(context)` respecting `MediaQuery.disableAnimationsOf(context)`) driving `NavigationBar`, completed routine `AnimatedContainer` state transitions on Today, and `AnimatedSize` expand/collapse transitions on Shelf and History cards (2026-12-08)
 
 ### 1.17.0 (`1.17.0+26`)
 

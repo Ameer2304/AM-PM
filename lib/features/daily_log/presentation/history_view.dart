@@ -1403,130 +1403,136 @@ class _SkinCorrelationsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textColor = isDark ? Colors.white : Palette.text2;
-    final subColor = isDark ? Colors.white70 : Palette.text1;
-    final borderColor = isDark ? Palette.darkGrey : Palette.borderColor;
+    final cs = Theme.of(context).colorScheme;
+    final textColor = cs.onSurface;
+    final subColor = cs.onSurfaceVariant;
+    final borderColor = cs.outlineVariant.withValues(alpha: 0.5);
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: isDark ? Palette.text2 : Palette.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InkWell(
-            onTap: onToggle,
-            borderRadius: BorderRadius.circular(14),
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextWidget(
-                      'Check-in patterns',
-                      fontSize: kfsTiny,
-                      fontWeight: w600,
-                      textColor: textColor,
-                    ),
-                  ),
-                  Icon(
-                    expanded
-                        ? Icons.keyboard_arrow_up
-                        : Icons.keyboard_arrow_down,
-                    size: 20,
-                    color: subColor,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (expanded) ...[
-            Divider(height: 1, color: borderColor),
-            Padding(
-              padding: EdgeInsets.all(14.h),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextWidget(
-                    SkinCorrelationAnalyzer.disclaimer,
-                    fontSize: 11,
-                    fontWeight: w400,
-                    textColor: subColor,
-                  ),
-                  10.h.verticalSpace,
-                  Wrap(
-                    spacing: 6.w,
-                    runSpacing: 6.h,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      TextWidget(
-                        'Preceding window:',
-                        fontSize: kfsVeryTiny,
-                        fontWeight: w500,
-                        textColor: subColor,
-                      ),
-                      for (final days in const [1, 2, 3])
-                        ChoiceChip(
-                          label: TextWidget(
-                            '${days}d',
-                            fontSize: 11,
-                            fontWeight: lookbackDays == days ? w600 : w400,
-                            textColor: lookbackDays == days
-                                ? Palette.primaryColor
-                                : textColor,
-                          ),
-                          selected: lookbackDays == days,
-                          showCheckmark: false,
-                          onSelected: (_) => onLookbackChanged(days),
-                        ),
-                    ],
-                  ),
-                  12.h.verticalSpace,
-                  if (summaries.isEmpty)
-                    TextWidget(
-                      'No skin check-in tags logged yet. Log tags on Today to see patterns here.',
-                      fontSize: kfsVeryTiny,
-                      fontWeight: w400,
-                      textColor: subColor,
-                    )
-                  else
-                    for (var i = 0; i < summaries.length; i++) ...[
-                      if (i > 0) 10.h.verticalSpace,
-                      TextWidget(
-                        '${summaries[i].tag} (${summaries[i].taggedDays} '
-                        '${summaries[i].taggedDays == 1 ? 'day' : 'days'})',
-                        fontSize: kfsVeryTiny,
+    return AnimatedSize(
+      duration: AmPmMotion.duration(context),
+      curve: AmPmMotion.emphasized,
+      alignment: Alignment.topCenter,
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
+          border: Border.all(color: borderColor),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: onToggle,
+              borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextWidget(
+                        'Check-in patterns',
+                        fontSize: kfsTiny,
                         fontWeight: w600,
                         textColor: textColor,
                       ),
-                      4.h.verticalSpace,
-                      if (summaries[i].topProducts.isEmpty)
-                        TextWidget(
-                          'No shelf products logged in the preceding ${lookbackDays}d.',
-                          fontSize: kfsVeryTiny,
-                          fontWeight: w400,
-                          textColor: subColor,
-                        )
-                      else
-                        for (final obs in summaries[i].topProducts)
-                          Padding(
-                            padding: EdgeInsets.only(bottom: 2.h),
-                            child: TextWidget(
-                              '${obs.productName} — ${obs.precedingCount}/${obs.totalTagDays} days',
-                              fontSize: kfsVeryTiny,
-                              fontWeight: w400,
-                              textColor: subColor,
-                            ),
-                          ),
-                    ],
-                ],
+                    ),
+                    Icon(
+                      expanded
+                          ? Icons.keyboard_arrow_up
+                          : Icons.keyboard_arrow_down,
+                      size: 20,
+                      color: subColor,
+                    ),
+                  ],
+                ),
               ),
             ),
+            if (expanded) ...[
+              Divider(height: 1, color: borderColor),
+              Padding(
+                padding: EdgeInsets.all(14.h),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextWidget(
+                      SkinCorrelationAnalyzer.disclaimer,
+                      fontSize: 11,
+                      fontWeight: w400,
+                      textColor: subColor,
+                    ),
+                    10.h.verticalSpace,
+                    Wrap(
+                      spacing: 6.w,
+                      runSpacing: 6.h,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        TextWidget(
+                          'Preceding window:',
+                          fontSize: kfsVeryTiny,
+                          fontWeight: w500,
+                          textColor: subColor,
+                        ),
+                        for (final days in const [1, 2, 3])
+                          ChoiceChip(
+                            label: TextWidget(
+                              '${days}d',
+                              fontSize: 11,
+                              fontWeight: lookbackDays == days ? w600 : w400,
+                              textColor: lookbackDays == days
+                                  ? cs.onSecondaryContainer
+                                  : textColor,
+                            ),
+                            selected: lookbackDays == days,
+                            showCheckmark: false,
+                            onSelected: (_) => onLookbackChanged(days),
+                          ),
+                      ],
+                    ),
+                    12.h.verticalSpace,
+                    if (summaries.isEmpty)
+                      TextWidget(
+                        'No skin check-in tags logged yet. Log tags on Today to see patterns here.',
+                        fontSize: kfsVeryTiny,
+                        fontWeight: w400,
+                        textColor: subColor,
+                      )
+                    else
+                      for (var i = 0; i < summaries.length; i++) ...[
+                        if (i > 0) 10.h.verticalSpace,
+                        TextWidget(
+                          '${summaries[i].tag} (${summaries[i].taggedDays} '
+                          '${summaries[i].taggedDays == 1 ? 'day' : 'days'})',
+                          fontSize: kfsVeryTiny,
+                          fontWeight: w600,
+                          textColor: textColor,
+                        ),
+                        4.h.verticalSpace,
+                        if (summaries[i].topProducts.isEmpty)
+                          TextWidget(
+                            'No shelf products logged in the preceding ${lookbackDays}d.',
+                            fontSize: kfsVeryTiny,
+                            fontWeight: w400,
+                            textColor: subColor,
+                          )
+                        else
+                          for (final obs in summaries[i].topProducts)
+                            Padding(
+                              padding: EdgeInsets.only(bottom: 2.h),
+                              child: TextWidget(
+                                '${obs.productName} — ${obs.precedingCount}/${obs.totalTagDays} days',
+                                fontSize: kfsVeryTiny,
+                                fontWeight: w400,
+                                textColor: subColor,
+                              ),
+                            ),
+                      ],
+                  ],
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

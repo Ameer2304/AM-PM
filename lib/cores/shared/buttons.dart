@@ -11,7 +11,7 @@ class Button extends StatefulWidget {
     this.height,
     this.width,
     this.useHeightOrWidth = true,
-    this.textFontWeight = w500,
+    this.textFontWeight = w600,
     this.circular = true,
     this.active = true,
     this.child,
@@ -22,13 +22,13 @@ class Button extends StatefulWidget {
     this.text,
     this.onTap,
     this.color = Palette.transparent,
-    this.borderColor = Palette.primaryColor,
-    this.textColor = Palette.primaryColor,
+    this.borderColor,
+    this.textColor,
     this.textSize = kfsTiny,
     this.height,
     this.width,
     this.useHeightOrWidth = true,
-    this.textFontWeight = w500,
+    this.textFontWeight = w600,
     this.circular = true,
     this.active = true,
     this.child,
@@ -55,7 +55,16 @@ class Button extends StatefulWidget {
 class _ButtonState extends State<Button> {
   @override
   Widget build(BuildContext context) {
-    const double defaultHeight = kfs56;
+    const double defaultHeight = 52.0;
+    final cs = Theme.of(context).colorScheme;
+    final isOutlined = widget.color == Palette.transparent;
+    final bg = isOutlined
+        ? Colors.transparent
+        : (widget.color ?? cs.primary);
+    final fg = widget.textColor ??
+        (isOutlined ? cs.primary : cs.onPrimary);
+    final border = widget.borderColor ??
+        (isOutlined ? cs.outline : Colors.transparent);
 
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -67,40 +76,25 @@ class _ButtonState extends State<Button> {
       ),
       child: TextButton(
         onPressed: widget.onTap,
-        style: getButtonStyle(),
-        child: widget.child ?? getButtonChild(),
-      ),
-    );
-  }
-
-  ButtonStyle getButtonStyle() {
-    final shape = WidgetStateProperty.all<RoundedRectangleBorder>(
-      RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(kfsMedium.w),
-        side: BorderSide(color: widget.borderColor ?? Palette.transparent),
-      ),
-    );
-
-    final backgroundColor = widget.active == false
-        ? WidgetStateProperty.all(Palette.primaryColor)
-        : WidgetStateProperty.all(widget.color ?? Palette.primaryColor);
-
-    return ButtonStyle(
-      shape: shape,
-      overlayColor:
-          WidgetStateColor.resolveWith((states) => Palette.transparent),
-      backgroundColor: backgroundColor,
-    );
-  }
-
-  Widget getButtonChild() {
-    return Center(
-      child: TextWidget(
-        widget.text ?? 'no text',
-        onTap: widget.onTap,
-        textColor: widget.textColor ?? Palette.white,
-        fontSize: widget.textSize,
-        fontWeight: widget.textFontWeight,
+        style: ButtonStyle(
+          shape: WidgetStateProperty.all<OutlinedBorder>(
+            StadiumBorder(side: BorderSide(color: border)),
+          ),
+          backgroundColor: WidgetStateProperty.all(bg),
+          foregroundColor: WidgetStateProperty.all(fg),
+          padding: WidgetStateProperty.all(
+            const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          ),
+        ),
+        child: widget.child ??
+            Center(
+              child: TextWidget(
+                widget.text ?? 'no text',
+                textColor: fg,
+                fontSize: widget.textSize,
+                fontWeight: widget.textFontWeight,
+              ),
+            ),
       ),
     );
   }

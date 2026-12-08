@@ -231,14 +231,15 @@ class _AboutCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(14.h),
+      padding: EdgeInsets.all(16.h),
       decoration: BoxDecoration(
-        color: isDark ? Palette.text2 : Palette.white,
-        borderRadius: BorderRadius.circular(12),
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
         border: Border.all(
-          color: isDark ? Palette.darkGrey : Palette.borderColor,
+          color: cs.outlineVariant.withValues(alpha: 0.5),
         ),
       ),
       child: child,

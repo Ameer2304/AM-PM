@@ -679,21 +679,22 @@ class _ProductCard extends StatelessWidget {
         : null;
     final expiryBadge = _buildExpiryBadge();
 
+    final cs = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: kGlobalPadding)
           .copyWith(top: 12.h),
       decoration: BoxDecoration(
-        color: isDark ? Palette.text2 : Palette.white,
-        borderRadius: BorderRadius.circular(12),
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
         border: Border.all(
-          color: isDark ? Palette.darkGrey : Palette.borderColor,
+          color: cs.outlineVariant.withValues(alpha: 0.5),
         ),
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
           onTap: onTap,
           child: Padding(
             padding: EdgeInsets.all(12.h),
@@ -1041,35 +1042,40 @@ class _ActivesOverviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: kGlobalPadding)
-          .copyWith(top: 8.h),
-      decoration: BoxDecoration(
-        color: isDark ? Palette.text2 : Palette.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isDark ? Palette.darkGrey : Palette.borderColor,
+    final cs = Theme.of(context).colorScheme;
+    return AnimatedSize(
+      duration: AmPmMotion.duration(context),
+      curve: AmPmMotion.emphasized,
+      alignment: Alignment.topCenter,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: kGlobalPadding)
+            .copyWith(top: 8.h),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
+          border: Border.all(
+            color: cs.outlineVariant.withValues(alpha: 0.5),
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            button: true,
-            expanded: expanded,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: onToggle,
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 48),
-                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.science_outlined,
-                      size: 20,
-                      color: Palette.primaryColor,
-                    ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              button: true,
+              expanded: expanded,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
+                onTap: onToggle,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.science_outlined,
+                        size: 20,
+                        color: cs.primary,
+                      ),
                     8.w.horizontalSpace,
                     Expanded(
                       child: TextWidget(
@@ -1160,7 +1166,8 @@ class _ActivesOverviewCard extends StatelessWidget {
                 ],
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1181,29 +1188,34 @@ class _RoutineGapsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final accent = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: kGlobalPadding)
-          .copyWith(top: 8.h),
-      decoration: BoxDecoration(
-        color: isDark ? Palette.text2 : Palette.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isDark ? Palette.darkGrey : Palette.borderColor,
+    return AnimatedSize(
+      duration: AmPmMotion.duration(context),
+      curve: AmPmMotion.emphasized,
+      alignment: Alignment.topCenter,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: kGlobalPadding)
+            .copyWith(top: 8.h),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
+          border: Border.all(
+            color: cs.outlineVariant.withValues(alpha: 0.5),
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            button: true,
-            expanded: expanded,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: onToggle,
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 48),
-                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              button: true,
+              expanded: expanded,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
+                onTap: onToggle,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
                 child: Row(
                   children: [
                     Icon(
@@ -1277,7 +1289,8 @@ class _RoutineGapsCard extends StatelessWidget {
                 ],
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }

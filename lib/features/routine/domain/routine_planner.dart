@@ -293,12 +293,17 @@ class RoutinePlanner {
     DateTime? today,
     RoutineConfig config = const RoutineConfig(),
   }) {
+    final faceProducts = [
+      for (final p in products)
+        if (p.zone == BodyZone.face) p,
+    ];
     final plan = RoutineEngine.generate(
-      products,
+      faceProducts,
       today: today,
       config: config,
     );
-    final customized = applyPinningAndOrderLocks(plan, products, today: today);
+    final customized =
+        applyPinningAndOrderLocks(plan, faceProducts, today: today);
     return applyRetinolBuffer(customized, config);
   }
 
@@ -308,10 +313,21 @@ class RoutinePlanner {
     required SkinCareProduct? strongActiveProduct,
     RoutineConfig config = const RoutineConfig(),
   }) {
+    final faceBase = [
+      for (final p in pmBaseProducts)
+        if (p.zone == BodyZone.face) p,
+    ];
+    final faceMasks = [
+      for (final p in masks)
+        if (p.zone == BodyZone.face) p,
+    ];
+    final faceStrong = strongActiveProduct?.zone == BodyZone.face
+        ? strongActiveProduct
+        : null;
     final steps = RoutineEngine.buildPmSteps(
-      pmBaseProducts: pmBaseProducts,
-      masks: masks,
-      strongActiveProduct: strongActiveProduct,
+      pmBaseProducts: faceBase,
+      masks: faceMasks,
+      strongActiveProduct: faceStrong,
     );
     final ordered = applyStepOrderLocks(steps, isMorning: false);
     return applyRetinolBufferToSteps(ordered, config);

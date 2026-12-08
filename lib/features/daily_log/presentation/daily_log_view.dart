@@ -1290,20 +1290,27 @@ class _ChecklistSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final isSkipped = activeOverride == SlotOverride.skipSlot;
     final checkedCount = steps
         .where((step) => checkedIds.contains(step.product.id))
         .length;
     final allChecked = steps.isNotEmpty && checkedCount == steps.length;
 
-    return Container(
+    return AnimatedContainer(
+      duration: AmPmMotion.duration(context),
+      curve: AmPmMotion.emphasized,
       width: double.infinity,
-      padding: EdgeInsets.all(14.h),
+      padding: EdgeInsets.all(16.h),
       decoration: BoxDecoration(
-        color: isDark ? Palette.text2 : Palette.white,
-        borderRadius: BorderRadius.circular(12),
+        color: allChecked
+            ? cs.secondaryContainer.withValues(alpha: 0.42)
+            : cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
         border: Border.all(
-          color: isDark ? Palette.darkGrey : Palette.borderColor,
+          color: allChecked
+              ? cs.primary.withValues(alpha: 0.35)
+              : cs.outlineVariant.withValues(alpha: 0.5),
         ),
       ),
       child: Column(
@@ -1734,19 +1741,18 @@ class _SkinCheckInCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chipBg = isDark
-        ? Palette.darkGrey.withValues(alpha: 0.25)
-        : Palette.backgroundColor;
-    final selectedBg = Palette.primaryColor.withValues(alpha: 0.18);
+    final cs = Theme.of(context).colorScheme;
+    final chipBg = cs.surfaceContainerHigh;
+    final selectedBg = cs.secondaryContainer;
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(14.h),
+      padding: EdgeInsets.all(16.h),
       decoration: BoxDecoration(
-        color: isDark ? Palette.text2 : Palette.white,
-        borderRadius: BorderRadius.circular(12),
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
         border: Border.all(
-          color: isDark ? Palette.darkGrey : Palette.borderColor,
+          color: cs.outlineVariant.withValues(alpha: 0.5),
         ),
       ),
       child: Column(
@@ -1759,7 +1765,7 @@ class _SkinCheckInCard extends StatelessWidget {
                   'How is your skin today?',
                   fontSize: kfsTiny,
                   fontWeight: w600,
-                  textColor: isDark ? Colors.white : Palette.text2,
+                  textColor: cs.onSurface,
                 ),
               ),
               if (selectedTags.isNotEmpty)
@@ -1786,17 +1792,17 @@ class _SkinCheckInCard extends StatelessWidget {
                     fontSize: kfsVeryTiny,
                     fontWeight: selectedTags.contains(tag) ? w600 : w400,
                     textColor: selectedTags.contains(tag)
-                        ? Palette.primaryColor
-                        : (isDark ? Colors.white : Palette.text2),
+                        ? cs.onSecondaryContainer
+                        : cs.onSurface,
                   ),
                   selected: selectedTags.contains(tag),
-                  checkmarkColor: Palette.primaryColor,
+                  checkmarkColor: cs.onSecondaryContainer,
                   backgroundColor: chipBg,
                   selectedColor: selectedBg,
                   side: BorderSide(
                     color: selectedTags.contains(tag)
-                        ? Palette.primaryColor
-                        : (isDark ? Palette.darkGrey : Palette.borderColor),
+                        ? cs.primary.withValues(alpha: 0.4)
+                        : cs.outlineVariant,
                   ),
                   onSelected: (_) => onToggleTag(tag),
                 ),
@@ -1819,14 +1825,15 @@ class _TonightDecisionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(14.h),
+      padding: EdgeInsets.all(16.h),
       decoration: BoxDecoration(
-        color: isDark ? Palette.text2 : Palette.white,
-        borderRadius: BorderRadius.circular(12),
+        color: cs.primaryContainer.withValues(alpha: isDark ? 0.45 : 0.55),
+        borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
         border: Border.all(
-          color: isDark ? Palette.darkGrey : Palette.borderColor,
+          color: cs.primary.withValues(alpha: 0.25),
         ),
       ),
       child: Column(
@@ -1834,10 +1841,10 @@ class _TonightDecisionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.auto_awesome_outlined,
+              Icon(
+                Icons.auto_awesome_rounded,
                 size: 20,
-                color: Palette.primaryColor,
+                color: cs.onPrimaryContainer,
               ),
               8.w.horizontalSpace,
               Expanded(
@@ -1845,7 +1852,7 @@ class _TonightDecisionCard extends StatelessWidget {
                   decision.headline,
                   fontSize: kfsTiny,
                   fontWeight: w600,
-                  textColor: isDark ? Colors.white : Palette.text2,
+                  textColor: cs.onPrimaryContainer,
                 ),
               ),
             ],

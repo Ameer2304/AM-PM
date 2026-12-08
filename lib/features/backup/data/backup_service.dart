@@ -11,6 +11,7 @@ import 'package:am_pm/features/daily_log/domain/history_calendar.dart';
 import 'package:am_pm/features/daily_log/domain/history_csv_formatter.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
+import 'package:am_pm/features/daily_log/presentation/notifiers/skin_diary_notifier.dart';
 import 'package:am_pm/features/reminders/data/routine_reminder_service.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/domain/routine_notification_actions.dart';
@@ -21,10 +22,13 @@ import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/routine_templates_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/avoid_list_notifier.dart';
+import 'package:am_pm/features/track_product/presentation/notifiers/ingredient_notes_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
+import 'package:am_pm/features/track_product/presentation/notifiers/wishlist_notifier.dart';
 import 'package:am_pm/features/widget/data/home_widget_service.dart';
 import 'package:am_pm/features/widget/domain/widget_summary.dart';
 
@@ -89,6 +93,10 @@ class BackupService {
     dayOverridesStorageKey,
     irritationModeStorageKey,
     avoidListStorageKey,
+    skinDiaryStorageKey,
+    wishlistStorageKey,
+    routineTemplatesStorageKey,
+    ingredientNotesStorageKey,
     productsStorageKey,
   ];
 
@@ -116,6 +124,13 @@ class BackupService {
       dayOverrides: _ref.read(dayOverridesProvider),
       irritationMode: _ref.read(irritationModeProvider),
       avoidList: _ref.read(avoidListProvider),
+      skinDiary: _ref.read(skinDiaryProvider),
+      wishlist: _ref.read(wishlistProvider),
+      routineTemplates: _ref
+          .read(routineTemplatesProvider)
+          .where((t) => !t.isBuiltIn)
+          .toList(),
+      ingredientNotes: _ref.read(ingredientNotesProvider),
     );
 
     final jsonString = BackupCodec.encode(backup);
@@ -205,6 +220,10 @@ class BackupService {
     _ref.invalidate(dayOverridesProvider);
     _ref.invalidate(irritationModeProvider);
     _ref.invalidate(avoidListProvider);
+    _ref.invalidate(skinDiaryProvider);
+    _ref.invalidate(wishlistProvider);
+    _ref.invalidate(routineTemplatesProvider);
+    _ref.invalidate(ingredientNotesProvider);
     _ref.invalidate(skinCareProductProvider);
     _ref.invalidate(routinePlanProvider);
   }
@@ -272,6 +291,38 @@ class BackupService {
         );
       } else {
         await sessionManager.deleteStoredBuiltInType(avoidListStorageKey);
+      }
+      if (backup.skinDiary.isNotEmpty) {
+        await sessionManager.storeBuiltInType(
+          skinDiaryStorageKey,
+          jsonEncode(backup.skinDiary.map((e) => e.toJson()).toList()),
+        );
+      } else {
+        await sessionManager.deleteStoredBuiltInType(skinDiaryStorageKey);
+      }
+      if (backup.wishlist.isNotEmpty) {
+        await sessionManager.storeBuiltInType(
+          wishlistStorageKey,
+          jsonEncode(backup.wishlist.map((e) => e.toJson()).toList()),
+        );
+      } else {
+        await sessionManager.deleteStoredBuiltInType(wishlistStorageKey);
+      }
+      if (backup.routineTemplates.isNotEmpty) {
+        await sessionManager.storeBuiltInType(
+          routineTemplatesStorageKey,
+          jsonEncode(backup.routineTemplates.map((e) => e.toJson()).toList()),
+        );
+      } else {
+        await sessionManager.deleteStoredBuiltInType(routineTemplatesStorageKey);
+      }
+      if (backup.ingredientNotes.isNotEmpty) {
+        await sessionManager.storeBuiltInType(
+          ingredientNotesStorageKey,
+          jsonEncode(backup.ingredientNotes),
+        );
+      } else {
+        await sessionManager.deleteStoredBuiltInType(ingredientNotesStorageKey);
       }
       await sessionManager.storeObjectList<SkinCareProduct>(
         productsStorageKey,

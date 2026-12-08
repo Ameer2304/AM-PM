@@ -278,10 +278,13 @@ class _WishlistCheckerViewState extends ConsumerState<WishlistCheckerView> {
                   margin: EdgeInsets.only(bottom: 10.h),
                   padding: EdgeInsets.all(12.h),
                   decoration: BoxDecoration(
-                    color: isDark ? Palette.text2 : Palette.white,
-                    borderRadius: BorderRadius.circular(12),
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
                     border: Border.all(
-                      color: isDark ? Palette.darkGrey : Palette.borderColor,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .outlineVariant
+                          .withValues(alpha: 0.5),
                     ),
                   ),
                   child: Column(

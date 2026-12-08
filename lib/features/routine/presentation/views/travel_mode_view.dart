@@ -189,10 +189,13 @@ class _TravelModeViewState extends ConsumerState<TravelModeView> {
                   margin: EdgeInsets.only(bottom: 8.h),
                   padding: EdgeInsets.all(12.h),
                   decoration: BoxDecoration(
-                    color: isDark ? Palette.text2 : Palette.white,
-                    borderRadius: BorderRadius.circular(10),
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
                     border: Border.all(
-                      color: isDark ? Palette.darkGrey : Palette.borderColor,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .outlineVariant
+                          .withValues(alpha: 0.5),
                     ),
                   ),
                   child: Row(

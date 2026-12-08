@@ -187,15 +187,16 @@ class _TemplateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
       margin: EdgeInsets.only(bottom: 10.h),
-      padding: EdgeInsets.all(12.h),
+      padding: EdgeInsets.all(14.h),
       decoration: BoxDecoration(
-        color: isDark ? Palette.text2 : Palette.white,
-        borderRadius: BorderRadius.circular(12),
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
         border: Border.all(
-          color: isDark ? Palette.darkGrey : Palette.borderColor,
+          color: cs.outlineVariant.withValues(alpha: 0.5),
         ),
       ),
       child: Column(
