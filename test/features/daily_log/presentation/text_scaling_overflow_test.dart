@@ -2,17 +2,22 @@ import 'dart:convert';
 
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/about/about_view.dart';
+import 'package:am_pm/features/about/diagnostic_logs_view.dart';
 import 'package:am_pm/features/about/whats_new.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/daily_log/presentation/daily_log_view.dart';
 import 'package:am_pm/features/daily_log/presentation/history_view.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
+import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
+import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
 import 'package:am_pm/features/reminders/presentation/views/reminders_view.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/minimal_mode_notifier.dart';
+import 'package:am_pm/features/routine/presentation/views/routine_templates_view.dart';
 import 'package:am_pm/features/routine/presentation/views/routine_view.dart';
+import 'package:am_pm/features/routine/presentation/views/travel_mode_view.dart';
 import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/avoid_list_notifier.dart';
@@ -22,6 +27,7 @@ import 'package:am_pm/features/track_product/presentation/ui/components/add_prod
 import 'package:am_pm/features/track_product/presentation/ui/views/avoid_list_view.dart';
 import 'package:am_pm/features/track_product/presentation/ui/views/ingredient_guide_view.dart';
 import 'package:am_pm/features/track_product/presentation/ui/views/track_product_view.dart';
+import 'package:am_pm/features/track_product/presentation/ui/views/wishlist_checker_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -1662,6 +1668,277 @@ void main() {
       expect(find.text('Retinol'), findsNothing);
       expect(tester.takeException(), isNull);
 
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets(
+      'Shelf Routine gaps card expands and wraps cleanly at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final dark in [false, true]) {
+      final retinol = SkinCareProduct(
+        id: 901,
+        name: 'Retinol Night Treatment',
+        type: ProductType.treatment,
+        useTime: UseTime.pm,
+        actives: {ActiveIngredient.retinol},
+      );
+      final store = _FakeKeyValueStore({
+        productsStorageKey: jsonEncode([retinol.toJson()]),
+      });
+
+      await tester.pumpWidget(
+        _wrapAtScale2(const TrackProductView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Routine gaps (3)'), findsOneWidget);
+
+      await tester.tap(find.text('Routine gaps (3)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add a daily sunscreen'), findsOneWidget);
+      expect(find.text('No cleanser on your shelf'), findsOneWidget);
+      expect(find.text('No moisturizer on your shelf'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets(
+      'Today Tonight decision card and alternatives wrap cleanly at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final monday = DateTime(2026, 12, 7, 19, 0);
+
+    for (final dark in [false, true]) {
+      final pausedCleanser = SkinCareProduct(
+        id: 911,
+        name: 'Paused Cleanser',
+        type: ProductType.cleanser,
+        status: ProductStatus.paused,
+      );
+      final backupCleanser = SkinCareProduct(
+        id: 912,
+        name: 'Backup Cleanser',
+        type: ProductType.cleanser,
+      );
+      final retinol = SkinCareProduct(
+        id: 913,
+        name: 'Retinol Night',
+        type: ProductType.treatment,
+        useTime: UseTime.pm,
+        actives: {ActiveIngredient.retinol},
+      );
+      final store = _FakeKeyValueStore({
+        productsStorageKey: jsonEncode([
+          pausedCleanser.toJson(),
+          backupCleanser.toJson(),
+          retinol.toJson(),
+        ]),
+      });
+
+      await tester.pumpWidget(
+        _wrapAtScale2(
+          DailyLogView(now: () => monday),
+          store,
+          dark: dark,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tonight: Retinol night'), findsOneWidget);
+      expect(
+        find.textContaining('Paused Cleanser is paused — try Backup Cleanser'),
+        findsWidgets,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets(
+      'Settings follow-up nudge, sunscreen reapply, and evening streak check-in wrap cleanly at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final dark in [false, true]) {
+      final store = _FakeKeyValueStore();
+
+      await tester.pumpWidget(
+        _wrapAtScale2(const RemindersView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Follow-up nudge'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Follow-up nudge'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Sunscreen reapply'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Sunscreen reapply'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Evening streak check-in'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Evening streak check-in'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets(
+      'Settings Weekend times and Quiet hours cards wrap cleanly when enabled at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final dark in [false, true]) {
+      const settings = ReminderSettings(
+        weekendTimesEnabled: true,
+        quietHoursEnabled: true,
+      );
+      final store = _FakeKeyValueStore({
+        reminderSettingsStorageKey: jsonEncode(settings.toJson()),
+      });
+
+      await tester.pumpWidget(
+        _wrapAtScale2(const RemindersView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Weekend times'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Weekend times'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Quiet hours'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Quiet hours'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets(
+      'Shelf PAO label and DiagnosticLogsView wrap cleanly at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    addTearDown(AppLogger.clearEntries);
+
+    AppLogger.clearEntries();
+    AppLogger.logWarning('Sample warning entry', tag: 'Test');
+
+    for (final dark in [false, true]) {
+      final product = SkinCareProduct(
+        id: 951,
+        name: 'PAO Serum',
+        type: ProductType.serum,
+        paoMonths: 12,
+      );
+      final store = _FakeKeyValueStore({
+        productsStorageKey: jsonEncode([product.toJson()]),
+      });
+
+      await tester.pumpWidget(
+        _wrapAtScale2(const TrackProductView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('PAO Serum'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('12M', findRichText: true),
+        findsWidgets,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      await tester.pumpWidget(
+        _wrapAtScale2(const DiagnosticLogsView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Diagnostic logs'), findsOneWidget);
+      expect(find.text('Sample warning entry'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets(
+      'WishlistCheckerView, TravelModeView, and RoutineTemplatesView wrap cleanly at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final dark in [false, true]) {
+      final cleanser = SkinCareProduct(
+        id: 950,
+        name: 'Travel Cleanser',
+        type: ProductType.cleanser,
+        useTime: UseTime.both,
+        volumeMl: 120,
+      );
+      final store = _FakeKeyValueStore({
+        productsStorageKey: jsonEncode([cleanser.toJson()]),
+      });
+
+      await tester.pumpWidget(
+        _wrapAtScale2(const WishlistCheckerView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Buy checker & wishlist'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      await tester.pumpWidget(
+        _wrapAtScale2(const TravelModeView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Travel mode'), findsOneWidget);
+      expect(find.text('>100 ml'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      await tester.pumpWidget(
+        _wrapAtScale2(const RoutineTemplatesView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Routine templates'), findsOneWidget);
+      expect(find.text('Minimal 3-step'), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });

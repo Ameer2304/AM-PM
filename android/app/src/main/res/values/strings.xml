@@ -5,4 +5,13 @@
     <string name="widget_done_label">Done</string>
     <string name="widget_done_description">Mark current routine done</string>
     <string name="widget_empty_message">Add products in the app</string>
+    <string name="qs_tile_label">AM/PM Today</string>
+    <string name="shortcut_today_short">Today</string>
+    <string name="shortcut_today_long">Open Today checklist</string>
+    <string name="shortcut_shelf_short">Shelf</string>
+    <string name="shortcut_shelf_long">Add or view products</string>
+    <string name="streak_widget_label">AM/PM Streak</string>
+    <string name="streak_widget_description">Shows your current AM/PM routine streak.</string>
+    <string name="expiring_widget_label">AM/PM Expiring Soon</string>
+    <string name="expiring_widget_description">Shows products expiring in the next 30 days.</string>
 </resources>

@@ -1,8 +1,13 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/track_product/domain/avoid_list.dart';
+import 'package:am_pm/features/track_product/domain/ingredient_dictionary.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
+import 'package:am_pm/features/track_product/domain/product_catalog.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/avoid_list_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/currency_label_notifier.dart';
 import 'package:am_pm/features/track_product/track_product.dart';
@@ -60,6 +65,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   late final TextEditingController _noteController;
   late final TextEditingController _priceController;
   late final TextEditingController _concentrationController;
+  late final TextEditingController _volumeController;
   late ProductType _selectedType;
   late UseTime _selectedUseTime;
   late Set<ActiveIngredient> _selectedActives;
@@ -72,10 +78,15 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   bool _testing = false;
   late ProductStatus _status;
   DateTime? _purchasedOn;
+  late Set<int> _pinnedWeekdays;
+  int? _stepOrderLock;
+  late BodyZone _selectedZone;
+  String? _photoPath;
 
   String? _productNameError;
   String? _priceError;
   bool _isSaving = false;
+  bool _showCatalogSuggestions = false;
 
   bool get _isEditing => widget.product != null;
 
@@ -93,11 +104,15 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
     _concentrationController = TextEditingController(
       text: existing?.concentration ?? '',
     );
+    _volumeController = TextEditingController(
+      text: existing?.volumeMl != null ? '${existing!.volumeMl}' : '',
+    );
     _selectedType = existing?.type ?? ProductType.serum;
     _selectedUseTime = existing?.useTime ?? UseTime.both;
     _selectedActives = Set<ActiveIngredient>.from(existing?.actives ?? const {});
     _openedDate = existing?.openedDate;
     _expiryDate = existing?.expiryDate;
+    _selectedPaoMonths = existing?.paoMonths;
     _expiryReminder =
         existing?.expiryDate != null ? existing?.expiryReminder : null;
     _rating = existing?.rating;
@@ -105,6 +120,10 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
     _testing = existing?.testing ?? false;
     _status = existing?.status ?? ProductStatus.active;
     _purchasedOn = existing?.purchasedOn;
+    _pinnedWeekdays = Set<int>.from(existing?.pinnedWeekdays ?? const {});
+    _stepOrderLock = existing?.stepOrderLock;
+    _selectedZone = existing?.zone ?? BodyZone.face;
+    _photoPath = existing?.photoPath;
   }
 
   @override
@@ -113,6 +132,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
     _noteController.dispose();
     _priceController.dispose();
     _concentrationController.dispose();
+    _volumeController.dispose();
     super.dispose();
   }
 
@@ -132,6 +152,87 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
       _priceError = isValid ? null : 'Enter a valid price (e.g. 49.90)';
     });
     return isValid;
+  }
+
+  Future<void> _openPasteIngredientsDialog() async {
+    final controller = TextEditingController();
+    IngredientParseResult? preview;
+    final detected = await showDialog<Set<ActiveIngredient>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final matched = preview?.matches
+                  .where((m) => m.entry != null)
+                  .toList() ??
+              const <IngredientParseMatch>[];
+          final unknowns = preview?.unknownTokens ?? const <String>[];
+          return AlertDialog(
+            scrollable: true,
+            title: const TextWidget(
+              'Paste ingredient list',
+              fontWeight: w600,
+              fontSize: kfsMedium,
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: controller,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    hintText: 'e.g. Aqua, Niacinamide, Salicylic Acid, Retinol',
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (value) {
+                    setDialogState(() {
+                      preview = value.trim().isEmpty
+                          ? null
+                          : IngredientDictionary.parseIngredientList(value);
+                    });
+                  },
+                ),
+                if (preview != null) ...[
+                  10.h.verticalSpace,
+                  TextWidget(
+                    matched.isEmpty
+                        ? 'No tracked actives matched.'
+                        : 'Matched: ${matched.map((m) => '${m.entry!.active.label} (${m.confidence.label})').toSet().join(', ')}',
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w500,
+                  ),
+                  if (unknowns.isNotEmpty) ...[
+                    4.h.verticalSpace,
+                    TextWidget(
+                      '${unknowns.length} unrecognized ingredient${unknowns.length == 1 ? '' : 's'} (review manually after applying).',
+                      fontSize: kfsVeryTiny,
+                      textColor: Palette.text1,
+                    ),
+                  ],
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: preview == null || preview!.detectedActives.isEmpty
+                    ? null
+                    : () => Navigator.of(dialogContext)
+                        .pop(preview!.detectedActives),
+                child: const Text('Apply'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    controller.dispose();
+    if (detected != null && detected.isNotEmpty && mounted) {
+      setState(() => _selectedActives.addAll(detected));
+    }
   }
 
   Future<void> _onSave() async {
@@ -162,6 +263,11 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
       final bool saved;
       final noteText = _noteController.text;
       final concentrationText = _concentrationController.text;
+      final parsedVolume = int.tryParse(_volumeController.text.trim());
+      final volumeMl = parsedVolume != null &&
+              SkinCareProduct.isValidVolumeMl(parsedVolume)
+          ? parsedVolume
+          : null;
       if (_isEditing) {
         final updated = SkinCareProduct(
           id: widget.product!.id,
@@ -180,6 +286,13 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           priceCents: priceCents,
           purchasedOn: _purchasedOn,
           concentration: concentrationText,
+          paoMonths: _selectedPaoMonths,
+          pinnedWeekdays: _pinnedWeekdays,
+          stepOrderLock: _stepOrderLock,
+          volumeMl: volumeMl,
+          photoPath: _photoPath,
+          emptyCount: widget.product!.emptyCount,
+          zone: _selectedZone,
         );
         saved = await notifier.updateProduct(updated);
       } else {
@@ -201,6 +314,12 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
           priceCents: priceCents,
           purchasedOn: _purchasedOn,
           concentration: concentrationText,
+          paoMonths: _selectedPaoMonths,
+          pinnedWeekdays: _pinnedWeekdays,
+          stepOrderLock: _stepOrderLock,
+          volumeMl: volumeMl,
+          photoPath: _photoPath,
+          zone: _selectedZone,
         );
         saved = await notifier.addProduct(created);
       }
@@ -266,12 +385,111 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                     onChanged: (value) {
                       if (_productNameError != null) {
                         _validateProductName(value);
-                      } else if (avoidList.isNotEmpty) {
-                        setState(() {});
                       }
+                      setState(() {
+                        _showCatalogSuggestions = value.trim().length >= 2;
+                      });
                     },
                     errorText: _productNameError,
-                  ).padding(bottom: 14.h),
+                  ).padding(bottom: _showCatalogSuggestions ? 6.h : 14.h),
+                  if (_showCatalogSuggestions)
+                    Builder(
+                      builder: (_) {
+                        final suggestions = ProductCatalog.search(
+                          _controller.text,
+                          limit: 4,
+                        );
+                        if (suggestions.isEmpty) {
+                          return 8.h.verticalSpace;
+                        }
+                        return Container(
+                          margin: EdgeInsets.only(bottom: 14.h),
+                          decoration: BoxDecoration(
+                            color: isDark ? Palette.grey : Palette.white,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isDark
+                                  ? Palette.darkGrey
+                                  : Palette.borderColor,
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (var i = 0; i < suggestions.length; i++) ...[
+                                if (i > 0)
+                                  Divider(
+                                    height: 1,
+                                    color: isDark
+                                        ? Palette.darkGrey
+                                        : Palette.borderColor,
+                                  ),
+                                InkWell(
+                                  onTap: () {
+                                    final pick = suggestions[i];
+                                    setState(() {
+                                      _controller.text = pick.displayName;
+                                      _selectedType = pick.type;
+                                      _selectedUseTime = pick.useTime;
+                                      _selectedActives =
+                                          Set<ActiveIngredient>.from(
+                                        pick.actives,
+                                      );
+                                      if (pick.volumeMl != null) {
+                                        _volumeController.text =
+                                            '${pick.volumeMl}';
+                                      }
+                                      _productNameError = null;
+                                      _showCatalogSuggestions = false;
+                                    });
+                                    FocusScope.of(context).unfocus();
+                                  },
+                                  child: Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 12.w,
+                                      vertical: 8.h,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              TextWidget(
+                                                suggestions[i].displayName,
+                                                fontSize: kfsVeryTiny,
+                                                fontWeight: w600,
+                                                textColor: isDark
+                                                    ? Colors.white
+                                                    : Palette.text2,
+                                              ),
+                                              TextWidget(
+                                                suggestions[i].subtitle,
+                                                fontSize: 11,
+                                                fontWeight: w400,
+                                                textColor: isDark
+                                                    ? Colors.white70
+                                                    : Palette.text1,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Icon(
+                                          Icons.north_west,
+                                          size: 16,
+                                          color: Palette.primaryColor,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   TextWidget(
                     "Type",
                     fontWeight: w500,
@@ -307,6 +525,82 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                         },
                       );
                     }).toList(),
+                  ).padding(bottom: 14.h),
+                  TextWidget(
+                    "Zone",
+                    fontWeight: w500,
+                    fontSize: kfsTiny,
+                  ).padding(bottom: 6.h),
+                  Wrap(
+                    spacing: 8.w,
+                    runSpacing: 6.h,
+                    children: BodyZone.values.map((zone) {
+                      final isSelected = _selectedZone == zone;
+                      return ChoiceChip(
+                        label: TextWidget(
+                          zone.label,
+                          fontSize: kfsVeryTiny,
+                          fontWeight: isSelected ? w600 : w400,
+                          textColor: isSelected
+                              ? Palette.primaryColor
+                              : (isDark ? Colors.white : Palette.text2),
+                        ),
+                        selected: isSelected,
+                        showCheckmark: false,
+                        backgroundColor: chipBg,
+                        selectedColor: selectedBg,
+                        side: BorderSide(
+                          color: isSelected
+                              ? Palette.primaryColor
+                              : Colors.transparent,
+                        ),
+                        onSelected: (_) {
+                          setState(() => _selectedZone = zone);
+                        },
+                      );
+                    }).toList(),
+                  ).padding(bottom: 14.h),
+                  TextWidget(
+                    "Product photo (optional)",
+                    fontWeight: w500,
+                    fontSize: kfsTiny,
+                  ).padding(bottom: 6.h),
+                  Wrap(
+                    spacing: 8.w,
+                    runSpacing: 8.h,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (_photoPath != null && File(_photoPath!).existsSync())
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.file(
+                            File(_photoPath!),
+                            width: 48,
+                            height: 48,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await FilePicker.pickFile(
+                            type: FileType.image,
+                          );
+                          final path = picked?.path;
+                          if (path != null && mounted) {
+                            setState(() => _photoPath = path);
+                          }
+                        },
+                        icon: const Icon(Icons.photo_outlined, size: 18),
+                        label: Text(
+                          _photoPath == null ? 'Choose photo' : 'Change photo',
+                        ),
+                      ),
+                      if (_photoPath != null)
+                        TextButton(
+                          onPressed: () => setState(() => _photoPath = null),
+                          child: const Text('Remove'),
+                        ),
+                    ],
                   ).padding(bottom: 14.h),
                   TextWidget(
                     "Use time",
@@ -371,10 +665,29 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                       ),
                     ),
                   ).padding(bottom: 14.h),
-                  TextWidget(
-                    "Active ingredients",
-                    fontWeight: w500,
-                    fontSize: kfsTiny,
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8.w,
+                    runSpacing: 4.h,
+                    children: [
+                      TextWidget(
+                        "Active ingredients",
+                        fontWeight: w500,
+                        fontSize: kfsTiny,
+                      ),
+                      TextButton.icon(
+                        onPressed: _openPasteIngredientsDialog,
+                        icon: const Icon(Icons.content_paste, size: 16),
+                        label: const Text('Paste ingredients'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Palette.primaryColor,
+                          padding: EdgeInsets.symmetric(horizontal: 6.w),
+                          minimumSize: const Size(0, 36),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      ),
+                    ],
                   ).padding(bottom: 6.h),
                   Wrap(
                     spacing: 8.w,
@@ -431,6 +744,23 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                     textInputAction: TextInputAction.next,
                     inputFormatters: [
                       FilteringTextInputFormatter.deny(RegExp(r'[\r\n]')),
+                    ],
+                  ).padding(bottom: 14.h),
+                  TextWidget(
+                    "Volume in ml/g (optional)",
+                    fontWeight: w500,
+                    fontSize: kfsTiny,
+                  ).padding(bottom: 6.h),
+                  TextFieldWidget(
+                    textController: _volumeController,
+                    hintText: "e.g. 50 (for carry-on travel check)",
+                    minLines: 1,
+                    maxLines: 1,
+                    maxLength: 4,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.next,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
                     ],
                   ).padding(bottom: 14.h),
                   TextWidget(
@@ -703,6 +1033,99 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                     textColor: Palette.text1,
                   ).padding(bottom: 14.h),
                   TextWidget(
+                    "Pin to weekdays (optional)",
+                    fontWeight: w500,
+                    fontSize: kfsTiny,
+                  ).padding(bottom: 6.h),
+                  Wrap(
+                    spacing: 6.w,
+                    runSpacing: 6.h,
+                    children: [
+                      for (final entry in const [
+                        (1, 'Mon'),
+                        (2, 'Tue'),
+                        (3, 'Wed'),
+                        (4, 'Thu'),
+                        (5, 'Fri'),
+                        (6, 'Sat'),
+                        (7, 'Sun'),
+                      ])
+                        FilterChip(
+                          label: TextWidget(
+                            entry.$2,
+                            fontSize: kfsVeryTiny,
+                            fontWeight: _pinnedWeekdays.contains(entry.$1)
+                                ? w600
+                                : w400,
+                            textColor: _pinnedWeekdays.contains(entry.$1)
+                                ? Palette.primaryColor
+                                : (isDark ? Colors.white : Palette.text2),
+                          ),
+                          selected: _pinnedWeekdays.contains(entry.$1),
+                          showCheckmark: false,
+                          backgroundColor: chipBg,
+                          selectedColor: selectedBg,
+                          side: BorderSide(
+                            color: _pinnedWeekdays.contains(entry.$1)
+                                ? Palette.primaryColor
+                                : Colors.transparent,
+                          ),
+                          onSelected: (selected) {
+                            setState(() {
+                              if (selected) {
+                                _pinnedWeekdays.add(entry.$1);
+                              } else {
+                                _pinnedWeekdays.remove(entry.$1);
+                              }
+                            });
+                          },
+                        ),
+                    ],
+                  ).padding(bottom: 14.h),
+                  TextWidget(
+                    "Step order lock (optional)",
+                    fontWeight: w500,
+                    fontSize: kfsTiny,
+                  ).padding(bottom: 6.h),
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Decrease step order',
+                        onPressed: _stepOrderLock == null
+                            ? null
+                            : () {
+                                setState(() {
+                                  _stepOrderLock = _stepOrderLock! <= 1
+                                      ? null
+                                      : _stepOrderLock! - 1;
+                                });
+                              },
+                        icon: const Icon(Icons.remove_circle_outline),
+                      ),
+                      TextWidget(
+                        _stepOrderLock == null
+                            ? 'Auto'
+                            : 'Step #$_stepOrderLock',
+                        fontSize: kfsTiny,
+                        fontWeight: w600,
+                        textColor: isDark ? Colors.white : Palette.text2,
+                      ),
+                      IconButton(
+                        tooltip: 'Increase step order',
+                        onPressed: _stepOrderLock != null &&
+                                _stepOrderLock! >=
+                                    SkinCareProduct.maxStepOrderLock
+                            ? null
+                            : () {
+                                setState(() {
+                                  _stepOrderLock = (_stepOrderLock ?? 0) + 1;
+                                });
+                              },
+                        icon: const Icon(Icons.add_circle_outline),
+                      ),
+                    ],
+                  ).padding(bottom: 14.h),
+                  TextWidget(
                     "Price (optional)",
                     fontWeight: w500,
                     fontSize: kfsTiny,
@@ -753,7 +1176,13 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                     onDateSelected: (date) {
                       setState(() {
                         _openedDate = date;
-                        _selectedPaoMonths = null;
+                        if (_selectedPaoMonths != null) {
+                          _expiryDate =
+                              addMonthsClamped(date, _selectedPaoMonths!);
+                          if (!isReminderValid(_expiryReminder, _expiryDate)) {
+                            _expiryReminder = null;
+                          }
+                        }
                       });
                     },
                     onClear: () {

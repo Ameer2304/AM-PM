@@ -90,7 +90,14 @@ BackupData _sampleBackup() {
         name: 'Soothing Mask',
         type: ProductType.mask,
         useTime: UseTime.pm,
-        actives: const {ActiveIngredient.centella},
+        actives: const {
+          ActiveIngredient.centella,
+          ActiveIngredient.azelaicAcid,
+          ActiveIngredient.vitaminC,
+          ActiveIngredient.bha,
+          ActiveIngredient.benzoylPeroxide,
+          ActiveIngredient.tranexamicAcid,
+        },
       ),
     ],
     dailyLogs: const {
@@ -466,7 +473,7 @@ void main() {
       // Unknown ActiveIngredient
       final badActive = _sampleJsonMap();
       ((badActive['data'] as Map<String, dynamic>)['products'] as List)
-          .first['actives'] = ['vitaminC'];
+          .first['actives'] = ['unknownActive'];
       expectFailure(
         jsonEncode(badActive),
         BackupDecodeFailureType.invalidProduct,

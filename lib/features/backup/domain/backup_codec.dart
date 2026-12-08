@@ -473,7 +473,29 @@ class BackupCodec {
       if (reminderMap['morningEnabled'] is! bool ||
           reminderMap['nightEnabled'] is! bool ||
           !_isValidReminderTime(reminderMap['morningTime']) ||
-          !_isValidReminderTime(reminderMap['nightTime'])) {
+          !_isValidReminderTime(reminderMap['nightTime']) ||
+          (reminderMap.containsKey('followUpEnabled') &&
+              reminderMap['followUpEnabled'] is! bool) ||
+          (reminderMap.containsKey('weekendTimesEnabled') &&
+              reminderMap['weekendTimesEnabled'] is! bool) ||
+          (reminderMap.containsKey('weekendMorningTime') &&
+              !_isValidReminderTime(reminderMap['weekendMorningTime'])) ||
+          (reminderMap.containsKey('weekendNightTime') &&
+              !_isValidReminderTime(reminderMap['weekendNightTime'])) ||
+          (reminderMap.containsKey('quietHoursEnabled') &&
+              reminderMap['quietHoursEnabled'] is! bool) ||
+          (reminderMap.containsKey('quietHoursStart') &&
+              !_isValidReminderTime(reminderMap['quietHoursStart'])) ||
+          (reminderMap.containsKey('quietHoursEnd') &&
+              !_isValidReminderTime(reminderMap['quietHoursEnd'])) ||
+          (reminderMap.containsKey('sunscreenReapplyEnabled') &&
+              reminderMap['sunscreenReapplyEnabled'] is! bool) ||
+          (reminderMap.containsKey('sunscreenReapplyTime') &&
+              !_isValidReminderTime(reminderMap['sunscreenReapplyTime'])) ||
+          (reminderMap.containsKey('streakReminderEnabled') &&
+              reminderMap['streakReminderEnabled'] is! bool) ||
+          (reminderMap.containsKey('streakReminderTime') &&
+              !_isValidReminderTime(reminderMap['streakReminderTime']))) {
         return const BackupDecodeError(
           BackupDecodeFailure(
             BackupDecodeFailureType.invalidSection,
@@ -758,6 +780,72 @@ class BackupCodec {
         return BackupDecodeFailure(
           BackupDecodeFailureType.invalidProduct,
           'Product at index $index has invalid concentration',
+        );
+      }
+    }
+    if (map.containsKey('paoMonths')) {
+      final rawPao = map['paoMonths'];
+      if (rawPao is! int || !SkinCareProduct.isValidPaoMonths(rawPao)) {
+        return BackupDecodeFailure(
+          BackupDecodeFailureType.invalidProduct,
+          'Product at index $index has invalid paoMonths: $rawPao',
+        );
+      }
+    }
+    if (map.containsKey('pinnedWeekdays')) {
+      final rawPinned = map['pinnedWeekdays'];
+      if (rawPinned is! List ||
+          rawPinned.any(
+            (d) => d is! int || d < DateTime.monday || d > DateTime.sunday,
+          )) {
+        return BackupDecodeFailure(
+          BackupDecodeFailureType.invalidProduct,
+          'Product at index $index has invalid pinnedWeekdays',
+        );
+      }
+    }
+    if (map.containsKey('stepOrderLock')) {
+      final rawLock = map['stepOrderLock'];
+      if (rawLock is! int || !SkinCareProduct.isValidStepOrderLock(rawLock)) {
+        return BackupDecodeFailure(
+          BackupDecodeFailureType.invalidProduct,
+          'Product at index $index has invalid stepOrderLock: $rawLock',
+        );
+      }
+    }
+    if (map.containsKey('volumeMl')) {
+      final rawVol = map['volumeMl'];
+      if (rawVol is! int || !SkinCareProduct.isValidVolumeMl(rawVol)) {
+        return BackupDecodeFailure(
+          BackupDecodeFailureType.invalidProduct,
+          'Product at index $index has invalid volumeMl: $rawVol',
+        );
+      }
+    }
+    if (map.containsKey('emptyCount')) {
+      final rawEmpty = map['emptyCount'];
+      if (rawEmpty is! int || !SkinCareProduct.isValidEmptyCount(rawEmpty)) {
+        return BackupDecodeFailure(
+          BackupDecodeFailureType.invalidProduct,
+          'Product at index $index has invalid emptyCount: $rawEmpty',
+        );
+      }
+    }
+    if (map.containsKey('photoPath')) {
+      final rawPhoto = map['photoPath'];
+      if (rawPhoto is! String || rawPhoto.trim().isEmpty) {
+        return BackupDecodeFailure(
+          BackupDecodeFailureType.invalidProduct,
+          'Product at index $index has invalid photoPath',
+        );
+      }
+    }
+    if (map.containsKey('zone')) {
+      final rawZone = map['zone'];
+      if (BodyZone.tryFromJson(rawZone) == null) {
+        return BackupDecodeFailure(
+          BackupDecodeFailureType.invalidProduct,
+          'Product at index $index has invalid zone: $rawZone',
         );
       }
     }

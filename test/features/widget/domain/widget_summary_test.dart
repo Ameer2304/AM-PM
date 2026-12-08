@@ -441,6 +441,47 @@ void main() {
       expect(decoded.summaryForTime(mondayAtCutoff).slot, WidgetSlot.night);
       expect(decoded.am.stepNames, hasLength(3));
       expect(decoded.pm.stepNames, hasLength(3));
+      expect(decoded.expiringSoonText, WidgetSummaryBuilder.noExpiringSoonMessage);
+    });
+
+    test('formats expiringSoonText for upcoming non-finished products (AMPM-066)', () {
+      final now = DateTime(2026, 12, 7);
+      final products = [
+        SkinCareProduct(
+          id: 1,
+          name: 'Retinol',
+          type: ProductType.treatment,
+          useTime: UseTime.pm,
+          expiryDate: DateTime(2026, 12, 12),
+        ),
+        SkinCareProduct(
+          id: 2,
+          name: 'Cleanser',
+          type: ProductType.cleanser,
+          useTime: UseTime.both,
+          expiryDate: DateTime(2026, 12, 7),
+        ),
+        SkinCareProduct(
+          id: 3,
+          name: 'Serum',
+          type: ProductType.serum,
+          useTime: UseTime.am,
+          expiryDate: DateTime(2026, 12, 20),
+        ),
+        SkinCareProduct(
+          id: 4,
+          name: 'Finished Toner',
+          type: ProductType.toner,
+          useTime: UseTime.pm,
+          status: ProductStatus.finished,
+          expiryDate: DateTime(2026, 12, 8),
+        ),
+      ];
+
+      expect(
+        WidgetSummaryBuilder.formatExpiringSoonText(products, now),
+        'Cleanser (today), Retinol (in 5d) +1 more',
+      );
     });
   });
 }

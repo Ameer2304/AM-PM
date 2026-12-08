@@ -2,6 +2,14 @@
 
 All notable changes to AM/PM are documented below, derived from the repository git history.
 
+## 1.17.0 (`1.17.0+26`) — 2026-12-08
+
+- **Routine & actives (`AMPM-007`, `AMPM-009`, `AMPM-015`, `AMPM-016`, `AMPM-052`, `AMPM-067`, `AMPM-077`, `AMPM-082`):** Added confirm-only retinol ramp-up, extended actives (`azelaicAcid`, `vitaminC`, `bha`, `benzoylPeroxide`, `tranexamicAcid`) with a data-driven pair-by-pair compatibility matrix (`Verified` / `Precaution` / `Limited evidence` + sources), routine templates (`Minimal 3-step`, `Barrier repair`, `Scar & tone focused` + custom), weekday pinning & step-order locks, travel mode with `volumeMl` carry-on checks, owned shelf alternatives finder, and body/targeted zone routines (`Neck & chest`, `Back`, `Lips`) with cross-zone active tracking.
+- **Shelf & products (`AMPM-008`, `AMPM-010`, `AMPM-017`, `AMPM-038`, `AMPM-043`, `AMPM-057`, `AMPM-060`, `AMPM-075`):** Added stored PAO months (`1..60`), collapsible routine gaps card, local product photos + `emptyCount` & **Empty...** quick actions, offline INCI/alias ingredient dictionary & paste-ingredients dialog, bundled 46-product offline autocomplete catalog, "What if I buy this?" checker & wishlist, and Android calendar expiry intent (`CalendarContract`, zero permissions).
+- **Today & History (`AMPM-013`, `AMPM-078`, `AMPM-083`):** Added the **Tonight** decision card on Today, descriptive **Check-in patterns** card on History (`1d`/`2d`/`3d` lookback + "Observation, not proof" disclaimer), and local-only **Skin diary** with zone tags, notes, local photos, and a before/after comparison slider.
+- **Reminders, widgets & platform (`AMPM-045`, `AMPM-046`, `AMPM-047`, `AMPM-048`, `AMPM-065`, `AMPM-066`, `AMPM-071`, `AMPM-072`, `AMPM-084`, `AMPM-085`):** Added 30-min follow-up nudges, weekend times & quiet hours, sunscreen reapply & evening streak prompts, Quick Settings tile & static launcher shortcuts, Streak & Expiring soon home widgets, onboarding wizard with demo mode, pure-black AMOLED dark mode & 5 accent colors, in-memory diagnostic log viewer, and GitHub Actions CI.
+- **Version bump:** Bumped to `1.17.0+26` (`pubspec.yaml`, `kAppVersion`, `whats_new.dart`); full test/analyze pass and signed APK build deferred until requested.
+
 ## 1.16.0 (`1.16.0+25`) — 2026-12-07
 
 - **Active concentration field (`AMPM-061`):** Added optional display-only `concentration` (`String?`, max 20 chars, trimmed, omitted when empty; invalid/over-length local read = `null`) on `SkinCareProduct`, editable via `"Active concentration (optional)"` in `AddProductBottomSheet` and shown secondary on Shelf cards without changing routine order, warnings, widget text, or reminders. Added optional `"concentration"` to `schemaVersion: 1` backups (old backups import `null`; invalid values reject the import) (`48487b6`).

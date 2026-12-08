@@ -3,15 +3,21 @@ import 'package:intl/intl.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/about/about_view.dart';
+import 'package:am_pm/features/onboarding/domain/demo_data.dart';
+import 'package:am_pm/features/onboarding/presentation/onboarding_wizard_view.dart';
 import 'package:am_pm/features/backup/backup.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
 import 'package:am_pm/features/routine/domain/irritation_mode.dart';
+import 'package:am_pm/features/routine/domain/retinol_ramp_up.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/minimal_mode_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/retinol_ramp_up_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
+import 'package:am_pm/features/routine/presentation/views/routine_templates_view.dart';
+import 'package:am_pm/features/routine/presentation/views/travel_mode_view.dart';
 import 'package:am_pm/features/routine/presentation/widgets/irritation_mode_sheet.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/avoid_list_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/currency_label_notifier.dart';
@@ -68,6 +74,38 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
 
   Future<void> _onExportBackup() async {
     if (_backupBusy) return;
+    final isDemo = ref
+            .read(sessionManagerProvider)
+            .getBool(demoModeActiveStorageKey) ??
+        false;
+    if (isDemo) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          scrollable: true,
+          title: const TextWidget(
+            'Demo data is active',
+            fontWeight: w600,
+            fontSize: kfsMedium,
+          ),
+          content: const TextWidget(
+            'Your shelf currently includes sample demo products. Export them into this backup anyway?',
+            fontSize: kfsTiny,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Export anyway'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
     setState(() => _backupBusy = true);
     try {
       await ref.read(backupServiceProvider).exportBackup();
@@ -218,8 +256,12 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
     final minimalModeNotifier = ref.read(minimalModeProvider.notifier);
     final routinePlan = ref.watch(routinePlanProvider);
     final irritationMode = ref.watch(irritationModeProvider);
+    final retinolRampUp = ref.watch(retinolRampUpProvider);
+    final retinolRampUpNotifier = ref.read(retinolRampUpProvider.notifier);
     final themeMode = ref.watch(themeModeProvider);
     final themeNotifier = ref.read(themeModeProvider.notifier);
+    final themeOptions = ref.watch(themeOptionsProvider);
+    final themeOptionsNotifier = ref.read(themeOptionsProvider.notifier);
     final currencyLabel = ref.watch(currencyLabelProvider);
     final avoidList = ref.watch(avoidListProvider);
     final lastBackup = ref.watch(lastBackupProvider);
@@ -233,6 +275,30 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
     final nightFormatted = TimeOfDay(
       hour: settings.nightTime.hour,
       minute: settings.nightTime.minute,
+    ).format(context);
+    final spfReapplyFormatted = TimeOfDay(
+      hour: settings.sunscreenReapplyTime.hour,
+      minute: settings.sunscreenReapplyTime.minute,
+    ).format(context);
+    final streakReminderFormatted = TimeOfDay(
+      hour: settings.streakReminderTime.hour,
+      minute: settings.streakReminderTime.minute,
+    ).format(context);
+    final weekendMorningFormatted = TimeOfDay(
+      hour: settings.weekendMorningTime.hour,
+      minute: settings.weekendMorningTime.minute,
+    ).format(context);
+    final weekendNightFormatted = TimeOfDay(
+      hour: settings.weekendNightTime.hour,
+      minute: settings.weekendNightTime.minute,
+    ).format(context);
+    final quietStartFormatted = TimeOfDay(
+      hour: settings.quietHoursStart.hour,
+      minute: settings.quietHoursStart.minute,
+    ).format(context);
+    final quietEndFormatted = TimeOfDay(
+      hour: settings.quietHoursEnd.hour,
+      minute: settings.quietHoursEnd.minute,
     ).format(context);
 
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
@@ -321,6 +387,154 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
                 context: context,
                 initial: settings.nightTime,
                 onPicked: notifier.setNightTime,
+              ),
+            ),
+            14.h.verticalSpace,
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(14.h),
+              decoration: BoxDecoration(
+                color: isDark ? Palette.text2 : Palette.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isDark ? Palette.darkGrey : Palette.borderColor,
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.notifications_paused_outlined,
+                    size: 20,
+                    color: Palette.primaryColor,
+                  ),
+                  8.w.horizontalSpace,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TextWidget(
+                          'Follow-up nudge',
+                          fontSize: kfsTiny,
+                          fontWeight: w600,
+                          textColor: isDark ? Colors.white : Palette.text2,
+                        ),
+                        2.h.verticalSpace,
+                        TextWidget(
+                          'Remind again 30 minutes later if a slot is still unchecked.',
+                          fontSize: kfsVeryTiny,
+                          fontWeight: w400,
+                          textColor: isDark ? Colors.white70 : Palette.text1,
+                        ),
+                      ],
+                    ),
+                  ),
+                  8.w.horizontalSpace,
+                  Switch(
+                    value: settings.followUpEnabled,
+                    activeTrackColor: Palette.primaryColor,
+                    onChanged: (value) =>
+                        _runSave(() => notifier.setFollowUpEnabled(value)),
+                  ),
+                ],
+              ),
+            ),
+            14.h.verticalSpace,
+            _ReminderSlotCard(
+              title: 'Sunscreen reapply',
+              icon: Icons.wb_twilight_outlined,
+              timeLabel: spfReapplyFormatted,
+              enabled: settings.sunscreenReapplyEnabled,
+              isDark: isDark,
+              onToggle: (value) async {
+                final result =
+                    await notifier.setSunscreenReapplyEnabled(value);
+                if (!context.mounted) return;
+                switch (result) {
+                  case ReminderToggleResult.saved:
+                    break;
+                  case ReminderToggleResult.permissionDenied:
+                    _showPermissionDeniedMessage(context);
+                  case ReminderToggleResult.saveFailed:
+                    Toast.showSaveErrorToast();
+                }
+              },
+              onTapTime: () => _pickTime(
+                context: context,
+                initial: settings.sunscreenReapplyTime,
+                onPicked: notifier.setSunscreenReapplyTime,
+              ),
+            ),
+            14.h.verticalSpace,
+            _ReminderSlotCard(
+              title: 'Evening streak check-in',
+              icon: Icons.local_fire_department_outlined,
+              timeLabel: streakReminderFormatted,
+              enabled: settings.streakReminderEnabled,
+              isDark: isDark,
+              onToggle: (value) async {
+                final result = await notifier.setStreakReminderEnabled(value);
+                if (!context.mounted) return;
+                switch (result) {
+                  case ReminderToggleResult.saved:
+                    break;
+                  case ReminderToggleResult.permissionDenied:
+                    _showPermissionDeniedMessage(context);
+                  case ReminderToggleResult.saveFailed:
+                    Toast.showSaveErrorToast();
+                }
+              },
+              onTapTime: () => _pickTime(
+                context: context,
+                initial: settings.streakReminderTime,
+                onPicked: notifier.setStreakReminderTime,
+              ),
+            ),
+            14.h.verticalSpace,
+            _DualTimeSwitchCard(
+              icon: Icons.weekend_outlined,
+              title: 'Weekend times',
+              subtitle: 'Use separate Morning and Night times on Sat & Sun.',
+              enabled: settings.weekendTimesEnabled,
+              firstLabel: 'Morning',
+              firstTimeLabel: weekendMorningFormatted,
+              secondLabel: 'Night',
+              secondTimeLabel: weekendNightFormatted,
+              isDark: isDark,
+              onToggle: (value) =>
+                  _runSave(() => notifier.setWeekendTimesEnabled(value)),
+              onTapFirstTime: () => _pickTime(
+                context: context,
+                initial: settings.weekendMorningTime,
+                onPicked: notifier.setWeekendMorningTime,
+              ),
+              onTapSecondTime: () => _pickTime(
+                context: context,
+                initial: settings.weekendNightTime,
+                onPicked: notifier.setWeekendNightTime,
+              ),
+            ),
+            14.h.verticalSpace,
+            _DualTimeSwitchCard(
+              icon: Icons.bedtime_outlined,
+              title: 'Quiet hours',
+              subtitle: 'Defer reminders until quiet hours end.',
+              enabled: settings.quietHoursEnabled,
+              firstLabel: 'Start',
+              firstTimeLabel: quietStartFormatted,
+              secondLabel: 'End',
+              secondTimeLabel: quietEndFormatted,
+              isDark: isDark,
+              onToggle: (value) =>
+                  _runSave(() => notifier.setQuietHoursEnabled(value)),
+              onTapFirstTime: () => _pickTime(
+                context: context,
+                initial: settings.quietHoursStart,
+                onPicked: notifier.setQuietHoursStart,
+              ),
+              onTapSecondTime: () => _pickTime(
+                context: context,
+                initial: settings.quietHoursEnd,
+                onPicked: notifier.setQuietHoursEnd,
               ),
             ),
             14.h.verticalSpace,
@@ -433,6 +647,35 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
                   _runSave(() => minimalModeNotifier.setMinimalMode(v)),
             ),
             14.h.verticalSpace,
+            _RetinolRampUpCard(
+              rampUp: retinolRampUp,
+              today: today,
+              isDark: isDark,
+              onStart: () async {
+                final ok = await retinolRampUpNotifier.start(today);
+                if (!ok) {
+                  Toast.showSaveErrorToast();
+                  return;
+                }
+                await _runSave(
+                  () => routineConfigNotifier.setRetinolNights(
+                    RetinolRampUp.minStepNights,
+                  ),
+                );
+              },
+              onConfirmStepUp: () async {
+                final next = await retinolRampUpNotifier.confirmStepUp(today);
+                if (next == null) {
+                  Toast.showSaveErrorToast();
+                  return;
+                }
+                await _runSave(
+                  () => routineConfigNotifier.setRetinolNights(next),
+                );
+              },
+              onStop: () => _runSave(retinolRampUpNotifier.stop),
+            ),
+            14.h.verticalSpace,
             _IrritationModeRowCard(
               mode: irritationMode,
               today: today,
@@ -512,6 +755,82 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
                     onSelected: (mode) =>
                         _runSave(() => themeNotifier.toggleTheme(mode)),
                   ),
+                  14.h.verticalSpace,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            TextWidget(
+                              'Pure-black AMOLED dark mode',
+                              fontSize: kfsTiny,
+                              fontWeight: w500,
+                              textColor: isDark ? Colors.white : Palette.text2,
+                            ),
+                            2.h.verticalSpace,
+                            TextWidget(
+                              'Uses true black backgrounds when dark mode is active.',
+                              fontSize: kfsVeryTiny,
+                              fontWeight: w400,
+                              textColor:
+                                  isDark ? Colors.white70 : Palette.text1,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch.adaptive(
+                        value: themeOptions.amoledDark,
+                        activeTrackColor: themeOptions.accent.color,
+                        onChanged: (enabled) => _runSave(
+                          () => themeOptionsNotifier.setAmoledDark(enabled),
+                        ),
+                      ),
+                    ],
+                  ),
+                  14.h.verticalSpace,
+                  TextWidget(
+                    'Accent color',
+                    fontSize: kfsTiny,
+                    fontWeight: w500,
+                    textColor: isDark ? Colors.white70 : Palette.text1,
+                  ),
+                  8.h.verticalSpace,
+                  Wrap(
+                    spacing: 8.w,
+                    runSpacing: 8.h,
+                    children: [
+                      for (final option in AccentPalette.values)
+                        ChoiceChip(
+                          avatar: CircleAvatar(
+                            radius: 7,
+                            backgroundColor: option.color,
+                          ),
+                          label: TextWidget(
+                            option.label,
+                            fontSize: kfsVeryTiny,
+                            fontWeight: themeOptions.accent == option
+                                ? w600
+                                : w400,
+                            textColor: themeOptions.accent == option
+                                ? option.color
+                                : (isDark ? Colors.white : Palette.text2),
+                          ),
+                          selected: themeOptions.accent == option,
+                          showCheckmark: false,
+                          selectedColor:
+                              option.color.withValues(alpha: 0.16),
+                          side: BorderSide(
+                            color: themeOptions.accent == option
+                                ? option.color
+                                : Colors.transparent,
+                          ),
+                          onSelected: (_) => _runSave(
+                            () => themeOptionsNotifier.setAccent(option),
+                          ),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -546,6 +865,48 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
               },
             ),
             12.h.verticalSpace,
+            _SettingsNavRowCard(
+              icon: Icons.layers_outlined,
+              title: 'Routine templates',
+              subtitle: 'Apply presets or save and duplicate your own schedules',
+              isDark: isDark,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RoutineTemplatesView(),
+                  ),
+                );
+              },
+            ),
+            12.h.verticalSpace,
+            _SettingsNavRowCard(
+              icon: Icons.luggage_outlined,
+              title: 'Travel mode',
+              subtitle: 'Lighter essential routine and carry-on volume check',
+              isDark: isDark,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const TravelModeView(),
+                  ),
+                );
+              },
+            ),
+            12.h.verticalSpace,
+            _SettingsNavRowCard(
+              icon: Icons.auto_fix_high_outlined,
+              title: 'Setup wizard & demo data',
+              subtitle: 'Pick experience level, reminder times, or sample shelf',
+              isDark: isDark,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const OnboardingWizardView(),
+                  ),
+                );
+              },
+            ),
+            14.h.verticalSpace,
             _SettingsNavRowCard(
               icon: Icons.info_outline,
               title: 'About',
@@ -1523,6 +1884,232 @@ class _CurrencyLabelDialogState extends State<_CurrencyLabelDialog> {
           child: const Text('Save'),
         ),
       ],
+    );
+  }
+}
+
+class _RetinolRampUpCard extends StatelessWidget {
+  final RetinolRampUp? rampUp;
+  final DateTime today;
+  final bool isDark;
+  final VoidCallback onStart;
+  final VoidCallback onConfirmStepUp;
+  final VoidCallback onStop;
+
+  const _RetinolRampUpCard({
+    required this.rampUp,
+    required this.today,
+    required this.isDark,
+    required this.onStart,
+    required this.onConfirmStepUp,
+    required this.onStop,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final current = rampUp;
+    final nextNights = current?.nextNights;
+    final days = current?.daysAtCurrentStep(today) ?? 0;
+    final ready = current?.isReadyToStepUp(today) == true;
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(14.h),
+      decoration: BoxDecoration(
+        color: isDark ? Palette.text2 : Palette.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? Palette.darkGrey : Palette.borderColor,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextWidget(
+            'Retinol ramp-up',
+            fontSize: kfsTiny,
+            fontWeight: w600,
+            textColor: isDark ? Colors.white : Palette.text2,
+          ),
+          4.h.verticalSpace,
+          if (current == null) ...[
+            TextWidget(
+              'Start at 1 retinol night/week and step up only when you confirm.',
+              fontSize: kfsVeryTiny,
+              fontWeight: w400,
+              textColor: isDark ? Colors.white70 : Palette.text1,
+            ),
+            10.h.verticalSpace,
+            OutlinedButton(
+              onPressed: onStart,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Palette.primaryColor,
+                side: const BorderSide(color: Palette.primaryColor),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              child: const Text('Start at 1 night / week'),
+            ),
+          ] else ...[
+            TextWidget(
+              'Current step: ${current.currentNights} ${current.currentNights == 1 ? 'night' : 'nights'}/week • Day ${days + 1}',
+              fontSize: kfsVeryTiny,
+              fontWeight: w500,
+              textColor: isDark ? Colors.white : Palette.text2,
+            ),
+            2.h.verticalSpace,
+            TextWidget(
+              nextNights == null
+                  ? 'Reached the 3 nights/week ceiling. Step up never happens automatically.'
+                  : ready
+                      ? '2 weeks completed at this step. Confirm if your skin feels comfortable stepping up.'
+                      : 'Suggested pace: at least ${RetinolRampUp.suggestedDaysPerStep} days before stepping up. You decide when to confirm.',
+              fontSize: kfsVeryTiny,
+              fontWeight: w400,
+              textColor: isDark ? Colors.white70 : Palette.text1,
+            ),
+            10.h.verticalSpace,
+            Wrap(
+              spacing: 8.w,
+              runSpacing: 8.h,
+              children: [
+                if (nextNights != null)
+                  OutlinedButton(
+                    onPressed: onConfirmStepUp,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Palette.primaryColor,
+                      side: const BorderSide(color: Palette.primaryColor),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: Text('Confirm step up to $nextNights/wk'),
+                  ),
+                TextButton(
+                  onPressed: onStop,
+                  child: const Text('Stop ramp-up'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DualTimeSwitchCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool enabled;
+  final String firstLabel;
+  final String firstTimeLabel;
+  final String secondLabel;
+  final String secondTimeLabel;
+  final bool isDark;
+  final ValueChanged<bool> onToggle;
+  final VoidCallback onTapFirstTime;
+  final VoidCallback onTapSecondTime;
+
+  const _DualTimeSwitchCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.enabled,
+    required this.firstLabel,
+    required this.firstTimeLabel,
+    required this.secondLabel,
+    required this.secondTimeLabel,
+    required this.isDark,
+    required this.onToggle,
+    required this.onTapFirstTime,
+    required this.onTapSecondTime,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(14.h),
+      decoration: BoxDecoration(
+        color: isDark ? Palette.text2 : Palette.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? Palette.darkGrey : Palette.borderColor,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 20, color: Palette.primaryColor),
+              8.w.horizontalSpace,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextWidget(
+                      title,
+                      fontSize: kfsTiny,
+                      fontWeight: w600,
+                      textColor: isDark ? Colors.white : Palette.text2,
+                    ),
+                    2.h.verticalSpace,
+                    TextWidget(
+                      subtitle,
+                      fontSize: kfsVeryTiny,
+                      fontWeight: w400,
+                      textColor: isDark ? Colors.white70 : Palette.text1,
+                    ),
+                  ],
+                ),
+              ),
+              8.w.horizontalSpace,
+              Switch(
+                value: enabled,
+                activeTrackColor: Palette.primaryColor,
+                onChanged: onToggle,
+              ),
+            ],
+          ),
+          if (enabled) ...[
+            10.h.verticalSpace,
+            Wrap(
+              spacing: 8.w,
+              runSpacing: 8.h,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: onTapFirstTime,
+                  icon: const Icon(Icons.access_time, size: 16),
+                  label: Text('$firstLabel: $firstTimeLabel'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Palette.primaryColor,
+                    side: const BorderSide(color: Palette.primaryColor),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: onTapSecondTime,
+                  icon: const Icon(Icons.access_time, size: 16),
+                  label: Text('$secondLabel: $secondTimeLabel'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Palette.primaryColor,
+                    side: const BorderSide(color: Palette.primaryColor),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

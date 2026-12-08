@@ -72,6 +72,7 @@ final widgetSyncProvider = Provider<void>((ref) {
     effectiveDayRoutine: effectiveRoutine,
     morningSkipped: todayOverride?.isMorningSkipped == true,
     nightSkipped: todayOverride?.isNightSkipped == true,
+    products: products,
   );
   service.pushSnapshot(snapshot);
 });
@@ -218,6 +219,40 @@ class HomeWidgetService {
     try {
       await HapticFeedback.vibrate();
     } catch (_) {}
+  }
+
+  /// Opens the Android system calendar via `ACTION_INSERT` (`CalendarContract`)
+  /// with an all-day product expiry event (`AMPM-075`). Requires no calendar
+  /// permission.
+  Future<bool> addExpiryToCalendar({
+    required String productName,
+    required DateTime expiryDate,
+  }) async {
+    if (!Platform.isAndroid) return false;
+    final startUtc = DateTime.utc(
+      expiryDate.year,
+      expiryDate.month,
+      expiryDate.day,
+    );
+    final endUtc = startUtc.add(const Duration(days: 1));
+    try {
+      final opened = await _channel.invokeMethod<bool>(
+        'addExpiryToCalendar',
+        <String, dynamic>{
+          'title': '$productName expires',
+          'description': 'Skincare product expiry date tracked in AM/PM.',
+          'beginMillis': startUtc.millisecondsSinceEpoch,
+          'endMillis': endUtc.millisecondsSinceEpoch,
+        },
+      );
+      return opened == true;
+    } catch (e) {
+      AppLogger.logWarning(
+        'Error opening calendar insert intent: $e',
+        tag: 'HomeWidgetService',
+      );
+      return false;
+    }
   }
 }
 
@@ -422,6 +457,7 @@ Future<String> _runBackgroundAction({
       effectiveDayRoutine: effectiveRoutine,
       morningSkipped: todayOverride?.isMorningSkipped == true,
       nightSkipped: todayOverride?.isNightSkipped == true,
+      products: products,
     );
     return snapshot.toJsonString();
   } finally {

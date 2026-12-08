@@ -6,6 +6,7 @@ import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/daily_log/domain/step_timer.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
+import 'package:am_pm/features/daily_log/domain/tonight_decision.dart';
 import 'package:am_pm/features/daily_log/presentation/history_view.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
 import 'package:am_pm/features/nav_bar/nav_bar_notifier.dart';
@@ -13,11 +14,14 @@ import 'package:am_pm/features/reminders/presentation/notifiers/reminder_setting
 import 'package:am_pm/features/reminders/presentation/views/reminders_view.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/domain/irritation_mode.dart';
+import 'package:am_pm/features/routine/domain/product_alternatives.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/domain/travel_mode.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/day_overrides_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/irritation_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/minimal_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/notifiers/routine_config_notifier.dart';
+import 'package:am_pm/features/routine/presentation/notifiers/travel_mode_notifier.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/routine/presentation/widgets/irritation_mode_sheet.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
@@ -519,6 +523,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
     final reminderSettings = ref.watch(reminderSettingsProvider);
     final overrides = ref.watch(dayOverridesProvider);
     final irritationMode = ref.watch(irritationModeProvider);
+    final travelMode = ref.watch(travelModeProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final formattedDate = DateFormat('EEEE, d MMM yyyy').format(_today);
@@ -531,7 +536,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
     );
     final todayKey = StreakCalculator.dateKey(_today);
     final todayOverride = overrides[todayKey];
-    final dayRoutine = IrritationModeResolver.resolveEffectiveDay(
+    final resolvedDayRoutine = IrritationModeResolver.resolveEffectiveDay(
       plan: plan,
       products: products,
       date: _today,
@@ -539,6 +544,10 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
       dayOverride: todayOverride,
       config: config,
     );
+    final isTravelActive = travelMode != null && travelMode.isActiveOn(_today);
+    final dayRoutine = isTravelActive
+        ? TravelMode.buildLighterRoutine(resolvedDayRoutine)
+        : resolvedDayRoutine;
     final record = logs[todayKey] ?? const DailyLogRecord();
 
     final isIrritationActive =
@@ -598,6 +607,24 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
             : 'No strong actives on shelf to pause. Keeping gentle steps.')
         : null;
 
+    final dayAlternatives = ProductAlternativesFinder.findForDay(
+      shelf: products,
+      effectiveDay: dayRoutine,
+      today: _today,
+      isIrritationActive: isIrritationActive,
+    );
+    final morningAlternativesNote =
+        TonightDecisionBuilder.morningAlternativesNote(dayAlternatives);
+    final tonightDecision = TonightDecisionBuilder.build(
+      plannedDay: plannedDayRoutine,
+      effectiveDay: dayRoutine,
+      shelf: products,
+      today: _today,
+      irritationMode: irritationMode,
+      todayOverride: todayOverride,
+      dayAlternatives: dayAlternatives,
+    );
+
     final currentSlot = WidgetSummaryBuilder.slotForTime(_now());
     final isCurrentMorning = currentSlot == WidgetSlot.morning;
     final currentSteps = isCurrentMorning ? dayRoutine.am : dayRoutine.pm;
@@ -610,6 +637,7 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
           slot: WidgetSlot.morning,
           title: 'Morning',
           icon: Icons.wb_sunny_outlined,
+          noteText: minimalMode ? null : morningAlternativesNote,
           steps: dayRoutine.am,
           checkedIds: checkedAmIds,
           activeOverride: todayOverride?.morning,
@@ -912,6 +940,11 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                         ],
                         14.h.verticalSpace,
                         buildMorningCard(),
+                        14.h.verticalSpace,
+                        _TonightDecisionCard(
+                          decision: tonightDecision,
+                          isDark: isDark,
+                        ),
                         14.h.verticalSpace,
                         buildNightCard(),
                         14.h.verticalSpace,
@@ -1769,6 +1802,86 @@ class _SkinCheckInCard extends StatelessWidget {
                 ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TonightDecisionCard extends StatelessWidget {
+  final TonightDecision decision;
+  final bool isDark;
+
+  const _TonightDecisionCard({
+    required this.decision,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(14.h),
+      decoration: BoxDecoration(
+        color: isDark ? Palette.text2 : Palette.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? Palette.darkGrey : Palette.borderColor,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.auto_awesome_outlined,
+                size: 20,
+                color: Palette.primaryColor,
+              ),
+              8.w.horizontalSpace,
+              Expanded(
+                child: TextWidget(
+                  decision.headline,
+                  fontSize: kfsTiny,
+                  fontWeight: w600,
+                  textColor: isDark ? Colors.white : Palette.text2,
+                ),
+              ),
+            ],
+          ),
+          6.h.verticalSpace,
+          TextWidget(
+            decision.summary,
+            fontSize: kfsVeryTiny,
+            fontWeight: w500,
+            textColor: isDark ? Colors.white : Palette.text2,
+          ),
+          for (final reason in decision.reasons) ...[
+            6.h.verticalSpace,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(
+                    Icons.info_outline,
+                    size: 14,
+                    color: Palette.primaryColor,
+                  ),
+                ),
+                6.w.horizontalSpace,
+                Expanded(
+                  child: TextWidget(
+                    reason,
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w400,
+                    textColor: isDark ? Colors.white70 : Palette.text1,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

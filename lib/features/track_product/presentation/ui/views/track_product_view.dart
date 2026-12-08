@@ -1,12 +1,20 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/routine/presentation/providers/routine_plan_provider.dart';
 import 'package:am_pm/features/track_product/domain/actives_overview.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
+import 'package:am_pm/features/track_product/domain/pao_date.dart';
+import 'package:am_pm/features/track_product/domain/purchase_checker.dart';
+import 'package:am_pm/features/track_product/domain/shelf_gap_analyzer.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/currency_label_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
+import 'package:am_pm/features/track_product/presentation/notifiers/wishlist_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/ui/components/add_product_bm.dart';
+import 'package:am_pm/features/track_product/presentation/ui/views/wishlist_checker_view.dart';
+import 'package:am_pm/features/widget/data/home_widget_service.dart';
 
 enum ShelfSortOption {
   newest('Newest'),
@@ -36,6 +44,7 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
   ProductStatus? _statusFilter;
   bool _showHint = false;
   bool _activesExpanded = false;
+  bool _gapsExpanded = false;
 
   @override
   void initState() {
@@ -163,6 +172,7 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
     final today = DateTime(now.year, now.month, now.day);
     final overview =
         products.isEmpty ? null : activesOverview(products, plan, today);
+    final shelfGaps = ShelfGapAnalyzer.analyze(products, today);
 
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
@@ -178,6 +188,22 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
         ),
         centerTitle: false,
         elevation: 0,
+        actions: [
+          IconButton(
+            tooltip: 'Buy checker & wishlist',
+            icon: Icon(
+              Icons.bookmark_border,
+              color: isDark ? Colors.white : Palette.text2,
+            ),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const WishlistCheckerView(),
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: products.isEmpty
           ? Column(
@@ -234,6 +260,17 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
                           onToggle: () {
                             setState(() {
                               _activesExpanded = !_activesExpanded;
+                            });
+                          },
+                        ),
+                      if (shelfGaps.isNotEmpty)
+                        _RoutineGapsCard(
+                          gaps: shelfGaps,
+                          expanded: _gapsExpanded,
+                          isDark: isDark,
+                          onToggle: () {
+                            setState(() {
+                              _gapsExpanded = !_gapsExpanded;
                             });
                           },
                         ),
@@ -441,6 +478,13 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
                             context,
                             product: product,
                           ),
+                          onEmptyAction: () => _showEmptyQuickActionSheet(
+                            context,
+                            productsNotifier,
+                            product,
+                            today,
+                            isDark,
+                          ),
                           onDelete: () => _confirmDelete(
                             context,
                             productsNotifier,
@@ -459,6 +503,117 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
       ),
     );
   }
+
+  void _showEmptyQuickActionSheet(
+    BuildContext context,
+    ProductNotifier productsNotifier,
+    SkinCareProduct product,
+    DateTime today,
+    bool isDark,
+  ) {
+    final nextEmpties =
+        (product.emptyCount + 1).clamp(0, SkinCareProduct.maxEmptyCount);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: isDark ? Palette.text2 : Palette.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.all(16.h),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextWidget(
+                'Finished "${product.name}"?',
+                fontSize: kfsMedium,
+                fontWeight: w600,
+                textColor: isDark ? Colors.white : Palette.text2,
+              ),
+              4.h.verticalSpace,
+              TextWidget(
+                'Empties recorded so far: ${product.emptyCount}',
+                fontSize: kfsVeryTiny,
+                textColor: isDark ? Colors.white70 : Palette.text1,
+              ),
+              12.h.verticalSpace,
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.archive_outlined),
+                title: const Text('Mark finished (+1 empty)'),
+                subtitle: const Text('Sets status to Finished'),
+                onTap: () async {
+                  Navigator.of(sheetContext).pop();
+                  final ok = await productsNotifier.updateProduct(
+                    product.copyWith(
+                      status: ProductStatus.finished,
+                      emptyCount: nextEmpties,
+                    ),
+                  );
+                  if (!ok) Toast.showSaveErrorToast();
+                },
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.bookmark_add_outlined),
+                title: const Text('Mark finished & add to wishlist'),
+                subtitle: const Text('Archive and save for repurchase'),
+                onTap: () async {
+                  Navigator.of(sheetContext).pop();
+                  final ok = await productsNotifier.updateProduct(
+                    product.copyWith(
+                      status: ProductStatus.finished,
+                      emptyCount: nextEmpties,
+                    ),
+                  );
+                  await ref.read(wishlistProvider.notifier).addItem(
+                        WishlistItem(
+                          id: 'wl_${DateTime.now().microsecondsSinceEpoch}',
+                          name: product.name,
+                          type: product.type,
+                          useTime: product.useTime,
+                          actives: product.actives,
+                        ),
+                      );
+                  if (!ok) {
+                    Toast.showSaveErrorToast();
+                  } else {
+                    Toast.showWarningToast(
+                      message: 'Marked finished and added to wishlist.',
+                    );
+                  }
+                },
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.autorenew),
+                title: const Text('Swap in unopened spare (+1 empty)'),
+                subtitle: const Text('Keep Active and reset opened date to today'),
+                onTap: () async {
+                  Navigator.of(sheetContext).pop();
+                  final nextExpiry = product.paoMonths != null
+                      ? addMonthsClamped(today, product.paoMonths!)
+                      : null;
+                  final ok = await productsNotifier.updateProduct(
+                    product.copyWith(
+                      status: ProductStatus.active,
+                      emptyCount: nextEmpties,
+                      openedDate: today,
+                      expiryDate: nextExpiry,
+                      clearExpiryDate: nextExpiry == null,
+                    ),
+                  );
+                  if (!ok) Toast.showSaveErrorToast();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _ProductCard extends StatelessWidget {
@@ -467,6 +622,7 @@ class _ProductCard extends StatelessWidget {
   final DateTime today;
   final bool isDark;
   final VoidCallback onTap;
+  final VoidCallback onEmptyAction;
   final VoidCallback onDelete;
 
   const _ProductCard({
@@ -475,6 +631,7 @@ class _ProductCard extends StatelessWidget {
     required this.today,
     required this.isDark,
     required this.onTap,
+    required this.onEmptyAction,
     required this.onDelete,
   });
 
@@ -546,6 +703,19 @@ class _ProductCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (product.photoPath != null &&
+                        File(product.photoPath!).existsSync()) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.file(
+                          File(product.photoPath!),
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      10.w.horizontalSpace,
+                    ],
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -610,6 +780,23 @@ class _ProductCard extends StatelessWidget {
                                       ? Colors.white70
                                       : Palette.text1,
                                 ),
+                              if (product.zone != BodyZone.face)
+                                _TagChip(
+                                  label: product.zone.label,
+                                  backgroundColor:
+                                      Palette.primaryColor.withValues(alpha: 0.12),
+                                  textColor: Palette.primaryColor,
+                                  fontWeight: w500,
+                                ),
+                              if (product.emptyCount > 0)
+                                TextWidget(
+                                  'Empties: ${product.emptyCount}',
+                                  fontSize: kfsVeryTiny,
+                                  fontWeight: w500,
+                                  textColor: isDark
+                                      ? Colors.white70
+                                      : Palette.text1,
+                                ),
                             ],
                           ),
                         ],
@@ -630,9 +817,23 @@ class _ProductCard extends StatelessWidget {
                         Icons.more_horiz,
                         color: isDark ? Colors.white70 : Palette.text2,
                       ),
-                      onSelected: (value) {
+                      onSelected: (value) async {
                         if (value == 'edit') {
                           onTap();
+                        } else if (value == 'empty') {
+                          onEmptyAction();
+                        } else if (value == 'calendar' &&
+                            product.expiryDate != null) {
+                          final opened = await HomeWidgetService.instance
+                              .addExpiryToCalendar(
+                            productName: product.name,
+                            expiryDate: product.expiryDate!,
+                          );
+                          if (!opened) {
+                            Toast.showWarningToast(
+                              message: 'Could not open calendar app.',
+                            );
+                          }
                         } else if (value == 'delete') {
                           onDelete();
                         }
@@ -657,6 +858,45 @@ class _ProductCard extends StatelessWidget {
                             ],
                           ),
                         ),
+                        PopupMenuItem<String>(
+                          value: 'empty',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.inventory_2_outlined,
+                                size: 18,
+                                color: isDark ? Colors.white : Palette.text2,
+                              ),
+                              8.w.horizontalSpace,
+                              TextWidget(
+                                'Empty...',
+                                fontWeight: w500,
+                                textColor:
+                                    isDark ? Colors.white : Palette.text2,
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (product.expiryDate != null)
+                          PopupMenuItem<String>(
+                            value: 'calendar',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.event_outlined,
+                                  size: 18,
+                                  color: isDark ? Colors.white : Palette.text2,
+                                ),
+                                8.w.horizontalSpace,
+                                TextWidget(
+                                  'Add expiry to calendar',
+                                  fontWeight: w500,
+                                  textColor:
+                                      isDark ? Colors.white : Palette.text2,
+                                ),
+                              ],
+                            ),
+                          ),
                         PopupMenuItem<String>(
                           value: 'delete',
                           child: Row(
@@ -731,7 +971,8 @@ class _ProductCard extends StatelessWidget {
                 ],
                 if (formattedPurchased != null ||
                     formattedOpened != null ||
-                    formattedExpiry != null) ...[
+                    formattedExpiry != null ||
+                    product.paoMonths != null) ...[
                   8.h.verticalSpace,
                   Wrap(
                     spacing: 14.w,
@@ -759,6 +1000,15 @@ class _ProductCard extends StatelessWidget {
                         RichTextWidget(
                           text: 'Expires: ',
                           text2: formattedExpiry,
+                          fontSize: kfsVeryTiny,
+                          fontSize2: kfsVeryTiny,
+                          textColor: Palette.text1,
+                          textColor2: isDark ? Colors.white70 : Palette.text2,
+                        ),
+                      if (product.paoMonths != null)
+                        RichTextWidget(
+                          text: 'PAO: ',
+                          text2: '${product.paoMonths}M',
                           fontSize: kfsVeryTiny,
                           fontSize2: kfsVeryTiny,
                           textColor: Palette.text1,
@@ -907,6 +1157,123 @@ class _ActivesOverviewCard extends StatelessWidget {
                     fontWeight: w500,
                     textColor: isDark ? Colors.white70 : Palette.text2,
                   ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RoutineGapsCard extends StatelessWidget {
+  final List<ShelfGap> gaps;
+  final bool expanded;
+  final bool isDark;
+  final VoidCallback onToggle;
+
+  const _RoutineGapsCard({
+    required this.gaps,
+    required this.expanded,
+    required this.isDark,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: kGlobalPadding)
+          .copyWith(top: 8.h),
+      decoration: BoxDecoration(
+        color: isDark ? Palette.text2 : Palette.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? Palette.darkGrey : Palette.borderColor,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            button: true,
+            expanded: expanded,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: onToggle,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.lightbulb_outline,
+                      size: 20,
+                      color: accent,
+                    ),
+                    8.w.horizontalSpace,
+                    Expanded(
+                      child: TextWidget(
+                        'Routine gaps (${gaps.length})',
+                        fontSize: kfsTiny,
+                        fontWeight: w600,
+                        textColor: isDark ? Colors.white : Palette.text2,
+                      ),
+                    ),
+                    Icon(
+                      expanded ? Icons.expand_less : Icons.expand_more,
+                      color: isDark ? Colors.white70 : Palette.text1,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (expanded)
+            Padding(
+              padding: EdgeInsets.fromLTRB(12.w, 0, 12.w, 12.h),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < gaps.length; i++) ...[
+                    if (i > 0) 8.h.verticalSpace,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Icon(
+                            Icons.info_outline,
+                            size: 16,
+                            color: accent,
+                          ),
+                        ),
+                        6.w.horizontalSpace,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              TextWidget(
+                                gaps[i].title,
+                                fontSize: kfsVeryTiny,
+                                fontWeight: w600,
+                                textColor:
+                                    isDark ? Colors.white : Palette.text2,
+                              ),
+                              2.h.verticalSpace,
+                              TextWidget(
+                                gaps[i].detail,
+                                fontSize: kfsVeryTiny,
+                                fontWeight: w400,
+                                textColor:
+                                    isDark ? Colors.white70 : Palette.text1,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -1,3 +1,3 @@
 /// Single source of truth for the app version shown in About and stored in
 /// offline backups. Kept in sync with `pubspec.yaml` (checked by `tool/release.ps1`).
-const String kAppVersion = '1.16.0+25';
+const String kAppVersion = '1.17.0+26';

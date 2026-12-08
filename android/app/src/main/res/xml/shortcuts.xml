@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_today"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_today_short"
+        android:shortcutLongLabel="@string/shortcut_today_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.example.am_pm"
+            android:targetClass="com.example.am_pm.MainActivity">
+            <extra
+                android:name="widget_payload"
+                android:value="routine:morning" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_add_product"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_shelf_short"
+        android:shortcutLongLabel="@string/shortcut_shelf_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.example.am_pm"
+            android:targetClass="com.example.am_pm.MainActivity">
+            <extra
+                android:name="widget_payload"
+                android:value="product:expiry" />
+        </intent>
+    </shortcut>
+</shortcuts>

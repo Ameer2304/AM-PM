@@ -1,4 +1,5 @@
 import '../entities/expiry_reminder.dart';
+import '../pao_date.dart';
 
 /// Product category that determines layering order in AM/PM routines.
 enum ProductType {
@@ -57,7 +58,12 @@ enum ActiveIngredient {
   niacinamide('Niacinamide'),
   alphaArbutin('Alpha arbutin'),
   centella('Centella'),
-  aha('AHA');
+  aha('AHA'),
+  azelaicAcid('Azelaic acid'),
+  vitaminC('Vitamin C'),
+  bha('BHA'),
+  benzoylPeroxide('Benzoyl peroxide'),
+  tranexamicAcid('Tranexamic acid');
 
   final String label;
   const ActiveIngredient(this.label);
@@ -104,6 +110,32 @@ enum ProductStatus {
       tryFromJson(jsonValue) ?? ProductStatus.active;
 }
 
+/// Target application zone for body and targeted-zone routines (`AMPM-082`).
+enum BodyZone {
+  face('Face'),
+  neckChest('Neck & chest'),
+  back('Back'),
+  lips('Lips');
+
+  final String label;
+  const BodyZone(this.label);
+
+  String toJson() => name;
+
+  static BodyZone? tryFromJson(dynamic jsonValue) {
+    if (jsonValue is String) {
+      for (final zone in BodyZone.values) {
+        if (zone.name == jsonValue) return zone;
+      }
+    }
+    return null;
+  }
+
+  /// Lenient local-storage parser: missing or unknown values read as [face].
+  static BodyZone parseLenient(dynamic jsonValue) =>
+      tryFromJson(jsonValue) ?? BodyZone.face;
+}
+
 /// A skincare product stored on the user's shelf.
 class SkinCareProduct {
   /// Inclusive lower bound for valid product IDs.
@@ -128,6 +160,137 @@ class SkinCareProduct {
   /// (`0` means no wait timer).
   static const int minWaitMinutes = 0;
   static const int maxWaitMinutes = 10;
+
+  /// Inclusive bounds for an optional stored Period After Opening (PAO) in
+  /// whole months (`AMPM-008`).
+  static const int minPaoMonths = 1;
+  static const int maxPaoMonths = 60;
+
+  /// Inclusive bounds for optional step order lock (`AMPM-052`).
+  static const int minStepOrderLock = 1;
+  static const int maxStepOrderLock = 20;
+
+  /// Inclusive bounds for optional product volume in ml/g (`AMPM-067`).
+  static const int minVolumeMl = 1;
+  static const int maxVolumeMl = 2000;
+
+  /// Inclusive bounds for the "empty product" repurchase counter (`AMPM-017`).
+  static const int minEmptyCount = 0;
+  static const int maxEmptyCount = 999;
+
+  static bool isValidEmptyCount(int value) =>
+      value >= minEmptyCount && value <= maxEmptyCount;
+
+  static int normalizeEmptyCount(int raw) {
+    if (!isValidEmptyCount(raw)) {
+      throw ArgumentError.value(
+        raw,
+        'emptyCount',
+        'Empty count must be between $minEmptyCount and $maxEmptyCount.',
+      );
+    }
+    return raw;
+  }
+
+  static int parseEmptyCountLenient(dynamic raw) {
+    if (raw is int && isValidEmptyCount(raw)) return raw;
+    return 0;
+  }
+
+  static String? normalizePhotoPath(String? raw) {
+    if (raw == null) return null;
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  static String? parsePhotoPathLenient(dynamic raw) {
+    if (raw is String) return normalizePhotoPath(raw);
+    return null;
+  }
+
+  static bool isValidVolumeMl(int value) =>
+      value >= minVolumeMl && value <= maxVolumeMl;
+
+  static int? normalizeVolumeMl(int? raw) {
+    if (raw == null) return null;
+    if (!isValidVolumeMl(raw)) {
+      throw ArgumentError.value(
+        raw,
+        'volumeMl',
+        'Volume must be between $minVolumeMl and $maxVolumeMl ml.',
+      );
+    }
+    return raw;
+  }
+
+  static int? parseVolumeMlLenient(dynamic raw) {
+    if (raw is int && isValidVolumeMl(raw)) return raw;
+    return null;
+  }
+
+  static bool isValidStepOrderLock(int value) =>
+      value >= minStepOrderLock && value <= maxStepOrderLock;
+
+  static int? normalizeStepOrderLock(int? raw) {
+    if (raw == null) return null;
+    if (!isValidStepOrderLock(raw)) {
+      throw ArgumentError.value(
+        raw,
+        'stepOrderLock',
+        'Step order lock must be between $minStepOrderLock and $maxStepOrderLock.',
+      );
+    }
+    return raw;
+  }
+
+  static int? parseStepOrderLockLenient(dynamic raw) {
+    if (raw is int && isValidStepOrderLock(raw)) return raw;
+    return null;
+  }
+
+  static Set<int> normalizePinnedWeekdays(Iterable<int>? raw) {
+    if (raw == null) return const {};
+    final valid = <int>{};
+    for (final day in raw) {
+      if (day >= DateTime.monday && day <= DateTime.sunday) {
+        valid.add(day);
+      }
+    }
+    return Set<int>.unmodifiable(valid);
+  }
+
+  static Set<int> parsePinnedWeekdaysLenient(dynamic raw) {
+    if (raw is! List) return const {};
+    final valid = <int>{};
+    for (final item in raw) {
+      if (item is int && item >= DateTime.monday && item <= DateTime.sunday) {
+        valid.add(item);
+      }
+    }
+    return Set<int>.unmodifiable(valid);
+  }
+
+  static bool isValidPaoMonths(int value) =>
+      value >= minPaoMonths && value <= maxPaoMonths;
+
+  static int? normalizePaoMonths(int? raw) {
+    if (raw == null) return null;
+    if (!isValidPaoMonths(raw)) {
+      throw ArgumentError.value(
+        raw,
+        'paoMonths',
+        'PAO months must be between $minPaoMonths and $maxPaoMonths.',
+      );
+    }
+    return raw;
+  }
+
+  /// Lenient local-storage parser: missing, null, non-int, or out-of-range
+  /// values read as `null` without crashing.
+  static int? parsePaoMonthsLenient(dynamic raw) {
+    if (raw is int && isValidPaoMonths(raw)) return raw;
+    return null;
+  }
 
   /// Returns `true` when [value] is an integer rating in `1..5`.
   static bool isValidRating(int value) =>
@@ -344,6 +507,20 @@ class SkinCareProduct {
   final int? priceCents;
   final DateTime? purchasedOn;
   final String? concentration;
+  final int? paoMonths;
+  final Set<int> pinnedWeekdays;
+  final int? stepOrderLock;
+  final int? volumeMl;
+  final String? photoPath;
+  final int emptyCount;
+  final BodyZone zone;
+
+  /// Effective expiry date: explicit [expiryDate] when set, otherwise computed
+  /// from [openedDate] + [paoMonths] (`AMPM-008`).
+  DateTime? get effectiveExpiryDate => expiryDate ??
+      (openedDate != null && paoMonths != null
+          ? addMonthsClamped(openedDate!, paoMonths!)
+          : null);
 
   SkinCareProduct({
     int? id,
@@ -362,6 +539,13 @@ class SkinCareProduct {
     int? priceCents,
     DateTime? purchasedOn,
     String? concentration,
+    int? paoMonths,
+    Iterable<int>? pinnedWeekdays,
+    int? stepOrderLock,
+    int? volumeMl,
+    String? photoPath,
+    int emptyCount = 0,
+    this.zone = BodyZone.face,
   })  : id = id ?? generateId(),
         actives = Set<ActiveIngredient>.unmodifiable(actives ?? const {}),
         expiryReminder = expiryDate != null ? expiryReminder : null,
@@ -370,7 +554,13 @@ class SkinCareProduct {
         waitMinutes = normalizeWaitMinutes(waitMinutes),
         priceCents = normalizePriceCents(priceCents),
         purchasedOn = _normalizeDateOnly(purchasedOn),
-        concentration = normalizeConcentration(concentration);
+        concentration = normalizeConcentration(concentration),
+        paoMonths = normalizePaoMonths(paoMonths),
+        pinnedWeekdays = normalizePinnedWeekdays(pinnedWeekdays),
+        stepOrderLock = normalizeStepOrderLock(stepOrderLock),
+        volumeMl = normalizeVolumeMl(volumeMl),
+        photoPath = normalizePhotoPath(photoPath),
+        emptyCount = normalizeEmptyCount(emptyCount);
 
   /// Returns a copy of this product with the provided fields replaced.
   SkinCareProduct copyWith({
@@ -398,6 +588,17 @@ class SkinCareProduct {
     bool clearPurchasedOn = false,
     String? concentration,
     bool clearConcentration = false,
+    int? paoMonths,
+    bool clearPaoMonths = false,
+    Set<int>? pinnedWeekdays,
+    int? stepOrderLock,
+    bool clearStepOrderLock = false,
+    int? volumeMl,
+    bool clearVolumeMl = false,
+    String? photoPath,
+    bool clearPhotoPath = false,
+    int? emptyCount,
+    BodyZone? zone,
   }) {
     final nextExpiryDate =
         clearExpiryDate ? null : (expiryDate ?? this.expiryDate);
@@ -422,6 +623,14 @@ class SkinCareProduct {
       purchasedOn: clearPurchasedOn ? null : (purchasedOn ?? this.purchasedOn),
       concentration:
           clearConcentration ? null : (concentration ?? this.concentration),
+      paoMonths: clearPaoMonths ? null : (paoMonths ?? this.paoMonths),
+      pinnedWeekdays: pinnedWeekdays ?? this.pinnedWeekdays,
+      stepOrderLock:
+          clearStepOrderLock ? null : (stepOrderLock ?? this.stepOrderLock),
+      volumeMl: clearVolumeMl ? null : (volumeMl ?? this.volumeMl),
+      photoPath: clearPhotoPath ? null : (photoPath ?? this.photoPath),
+      emptyCount: emptyCount ?? this.emptyCount,
+      zone: zone ?? this.zone,
     );
   }
 
@@ -445,6 +654,14 @@ class SkinCareProduct {
       if (priceCents != null) 'priceCents': priceCents,
       if (purchasedOn != null) 'purchasedOn': formatDateOnly(purchasedOn!),
       if (concentration != null) 'concentration': concentration,
+      if (paoMonths != null) 'paoMonths': paoMonths,
+      if (pinnedWeekdays.isNotEmpty)
+        'pinnedWeekdays': (pinnedWeekdays.toList()..sort()),
+      if (stepOrderLock != null) 'stepOrderLock': stepOrderLock,
+      if (volumeMl != null) 'volumeMl': volumeMl,
+      if (photoPath != null) 'photoPath': photoPath,
+      if (emptyCount > 0) 'emptyCount': emptyCount,
+      if (zone != BodyZone.face) 'zone': zone.toJson(),
     };
   }
 
@@ -497,6 +714,13 @@ class SkinCareProduct {
       priceCents: parsePriceCentsLenient(json['priceCents']),
       purchasedOn: tryParseDateOnly(json['purchasedOn']),
       concentration: parseConcentrationLenient(json['concentration']),
+      paoMonths: parsePaoMonthsLenient(json['paoMonths']),
+      pinnedWeekdays: parsePinnedWeekdaysLenient(json['pinnedWeekdays']),
+      stepOrderLock: parseStepOrderLockLenient(json['stepOrderLock']),
+      volumeMl: parseVolumeMlLenient(json['volumeMl']),
+      photoPath: parsePhotoPathLenient(json['photoPath']),
+      emptyCount: parseEmptyCountLenient(json['emptyCount']),
+      zone: BodyZone.parseLenient(json['zone']),
     );
   }
 }

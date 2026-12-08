@@ -2,19 +2,19 @@
 
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
-- **Last updated:** 2026-12-07
-- **Current version:** `1.16.0` (`1.16.0+25`)
-- **Current focus:** Implemented `1.16.0+25` bundle (`AMPM-061` optional active concentration field on products, `AMPM-064` collapsible Monthly report on History, `AMPM-041` searchable offline Ingredient guide with personal notes in Settings; 362 passing tests across 36 files, `flutter analyze` has 0 warnings and only the 1 known `material_ui` `info`, `RoutineEngine`, `RoutinePlanner`, notification IDs, and alarm logic untouched, 0 new permissions/dependencies; signed APK build and visual/emulator/phone testing deferred until feature batch is complete); ready to pick the next item from Backlog.
+- **Last updated:** 2026-12-08
+- **Current version:** `1.17.0` (`1.17.0+26`)
+- **Current focus:** Rolled all 28 completed features into `1.17.0` (`1.17.0+26`) across `pubspec.yaml`, `kAppVersion`, `whats_new.dart`, `docs/CHANGELOG.md`, and `BOARD.md`; 0 new permissions/dependencies; ready to commit, run analyze/tests, or pick the next Backlog item.
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 77 |
+| Done | 106 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 41 |
+| Backlog | 12 |
 | Future / scope change | 5 |
 | Not planned | 10 |
 
@@ -38,47 +38,17 @@ Nothing queued yet — pick the next item from **Backlog**.
 
 | ID | Item | Notes |
 |---|---|---|
-| `AMPM-007` | Retinol ramp-up (start 1 night a week and raise gradually) | Schedule progression for users starting retinol. Also: raise frequency in steps, only when the user confirms. |
-| `AMPM-008` | Opened date plus period-after-opening (PAO) for automatic expiry | Minimal PAO helper shipped in 1.8.0; stored PAO and thresholds remain. |
-| `AMPM-009` | More actives with block/caution/tip levels per rule | Add azelaic acid, vitamin C, BHA, benzoyl peroxide, and tranexamic acid. |
-| `AMPM-010` | Suggestions for gaps in the shelf | Surface actionable tips when essentials (e.g. moisturizer) are missing. Also: only point out routine gaps (for example no SPF with retinoids or AHA); never recommend brands. |
-| `AMPM-011` | Malay language support and accessibility checks | Bahasa Melayu localization plus large-font scaling and TalkBack verification. |
 | `AMPM-012` | Dependency updates plus widget and integration tests | Keep packages current (including the `material_ui` analyzer notice) and expand test coverage beyond domain unit tests. |
-| `AMPM-038` | Paste an ingredient list to auto-tick actives | Offline rule-based matching; no AI. Also: show parsing confidence, flag unknown ingredients, allow manual correction. |
-| `AMPM-045` | Reminder follow-up nudge (30 minutes later if slot still unchecked) | Builds on `AMPM-006`; cancels automatically when the slot is checked; no new permissions or dependencies; offline. |
-| `AMPM-046` | Quiet hours, and separate weekday and weekend reminder times | Extends `RoutineReminderService`; no new permissions or dependencies; offline. |
-| `AMPM-047` | Optional midday sunscreen reapply reminder | Reuses local alarm scheduling; off by default; no new permissions or dependencies; offline. |
-| `AMPM-048` | Optional evening "streak at risk" prompt | Off by default, neutral wording (no guilt), one tap to open Today; no new permissions or dependencies; offline. |
-| `AMPM-052` | Pin a product to fixed weekdays and lock a step order | Extends `RoutineEngine` while keeping `docs/ROUTINE_RULES.md` safety rules; no new permissions or dependencies; offline. |
-| `AMPM-057` | "What if I buy this?" checker and wishlist | Paste an ingredient list to see where it fits and which shelf items overlap; needs `AMPM-038` and `AMPM-060`; no brand pushing; no new permissions or dependencies; offline. |
-| `AMPM-060` | Offline ingredient dictionary and alias table (INCI and common names, confidence level, "unknown ingredient" flag) | Prerequisite for `AMPM-038`, `AMPM-042`, and `AMPM-043`; every entry needs a verified source and license check; bundled local asset; no new permissions or dependencies; offline. |
-| `AMPM-065` | Android Quick Settings tile and launcher shortcuts (Today, Add product) | Native Android `TileService` and static/dynamic shortcuts; no new permissions or Dart dependencies; offline. |
-| `AMPM-066` | More home screen widgets: expiring-soon and streak | Builds on `AMPM-001`'s native `AppWidgetProvider` + `SharedPreferences` bridge; no new permissions or dependencies; offline. |
-| `AMPM-067` | Travel mode: lighter routine for a date range with optional carry-on volume check | Needs the product volume field from `AMPM-043`; no new permissions or dependencies; offline. |
-| `AMPM-071` | Onboarding wizard on first run (add products, experience level, reminder times) and demo-data mode | Builds on `AMPM-037`; demo data must never be written into a real backup unless the user confirms; no new permissions or dependencies; offline. |
-| `AMPM-072` | Theme options: Material You dynamic color, pure-black AMOLED, accent picker | After `AMPM-024` decides the visual design direction; optional `dynamic_color` package; no new permissions; offline. |
-| `AMPM-075` | Add expiry dates to system calendar via standard calendar intent | Uses Android `ACTION_INSERT` calendar intent (`CalendarContract`); no calendar permission or new dependencies; offline. |
-| `AMPM-077` | Alternatives: when a scheduled product is paused, empty, or expired, suggest an owned compatible product | Builds on `AMPM-053` and `AMPM-004`; uses only owned shelf items and `docs/ROUTINE_RULES.md`; no new permissions or dependencies; offline. |
-| `AMPM-078` | "Tonight" decision card on Today explaining what to use and why | Based on skips, irritation mode, paused, and expired products; builds on `AMPM-004`, `AMPM-005`, and `AMPM-053`; no new permissions or dependencies; offline. |
-| `AMPM-084` | GitHub Actions CI (`flutter analyze` and `flutter test` on push) | Split from `AMPM-074` after `tool/release.ps1` shipped; developer tooling only; needs a remote repository; no app permissions or dependencies. |
-| `AMPM-085` | In-app diagnostic log viewer | Split from `AMPM-073` after the About & What's New screen shipped; local logs only (no network upload); no new permissions or dependencies; offline. |
 
 ### High
 
 | ID | Item | Notes |
 |---|---|---|
-| `AMPM-013` | Skin diary with weekly photos and notes | Local-only photo timeline and notes stored on device. Also: zone tags (forehead, cheeks, chin), photo timeline, before and after comparison slider. |
 | `AMPM-014` | Replace Hive JSON strings with a typed database (Drift) | Schema-typed local SQLite with a safe one-time migration from `am_pm_local_cache`. |
-| `AMPM-015` | Pair-by-pair conflict engine from a verified rules file | Data-driven compatibility matrix replacing hardcoded active rules. Also: label each rule as verified, precaution or insufficient evidence, with a plain-English reason and a source reference. |
-| `AMPM-016` | Routine templates | Presets such as minimal 3-step, barrier repair, and scar-focused routines. Also: let users save, duplicate and customize templates. |
-| `AMPM-017` | Product photos and an "empty product" counter | Attach local product images and track empties / repurchase history. Also: "Empty" quick action: archive, add to wishlist, or swap in an unopened spare. |
 | `AMPM-042` | Camera ingredient label scan with on-device text recognition | Local on-device OCR for scanning ingredient labels offline. Also: image quality check and manual correction after the scan. |
-| `AMPM-043` | Bundled offline product list for name autocomplete | Use an open dataset for offline autocomplete; check the license first. Also: include categories, brands, variants and volume (ml or g). |
 | `AMPM-079` | Scheduled automatic backup to a user-picked folder (keep last 5 versions) and "last backup N days ago" warning | Uses Android folder picker (Storage Access Framework) and local scheduling (WorkManager or AlarmManager); backup restore keeps existing counts confirmation before replacing; may need SAF / WorkManager dependency; no internet permission; offline. |
 | `AMPM-080` | Optional encrypted backup with a passphrase | Use an audited Dart/Flutter crypto package with standard AES-GCM and a proper key derivation (no custom crypto); document the lost-passphrase consequence in `docs/BACKUP_FORMAT.md`; adds an audited crypto dependency; no new permissions; offline. |
 | `AMPM-081` | App lock (fingerprint or PIN) with optional hiding of photos and notes | Needs a biometric dependency (e.g. `local_auth`) and Android `USE_BIOMETRIC` permission; update `docs/PRIVACY.md` when built; offline. |
-| `AMPM-082` | Body and targeted zone routines (neck and chest, back, lips) with cross-zone active tracking | Needs a `RoutineEngine` extension — design first and verify rules in `docs/ROUTINE_RULES.md`; no new permissions or dependencies; offline. |
-| `AMPM-083` | Descriptive correlation view between check-ins and products used in the preceding days | Needs `AMPM-062` and `AMPM-013`; display a clear "observation, not proof" disclaimer (descriptive only, never medical); no new permissions or dependencies; offline. |
 
 ### XHigh
 
@@ -118,8 +88,47 @@ Nothing queued yet — pick the next item from **Backlog**.
 | Brand batch-code manufacture-date decoder | Formats differ per brand and change, so results cannot be verified. |
 | Sending skin photos or routine logs to external AI services | Against the privacy promise; any AI feature stays under Future / scope change and must not send photos. |
 | Medical diagnosis or prescriptions | Out of scope. |
+| Malay language support (`AMPM-011`) | Declined by the owner. |
 
 ## Done
+
+### 1.17.0 (`1.17.0+26`)
+
+#### Routine & actives
+- `AMPM-007`: Added confirm-only **Retinol ramp-up** (`RetinolRampUp`, `RetinolRampUpNotifier`, Hive key `am_pm_retinol_ramp_up` with corrupt preservation) starting at 1 night/week and only raising frequency when explicitly confirmed in Settings, plus `retinol_ramp_up_test.dart` (2026-12-08)
+- `AMPM-009`: Extended `ActiveIngredient` with `azelaicAcid`, `vitaminC`, `bha`, `benzoylPeroxide`, and `tranexamicAcid`, added pure-Dart `ActiveRuleEvaluator` (`Block` / `Caution` / `Tip` levels) surfaced in `RoutineView`'s **Active guidelines** card, updated `backup_codec_test.dart`, and added `active_rules_test.dart` (2026-12-08)
+- `AMPM-015`: Upgraded `ActiveRuleEvaluator` (`lib/features/routine/domain/active_rules.dart`) to a data-driven pair-by-pair `kActiveCompatibilityRules` matrix with `RuleEvidenceLevel` (`Verified`, `Precaution`, `Limited evidence`), `ruleForPair`, plain-English reasons, and source references surfaced in `RoutineView`'s **Active guidelines** card (2026-12-08)
+- `AMPM-016`: Added **Routine templates** (`RoutineTemplate`, `RoutineTemplatesNotifier`, Hive key `am_pm_routine_templates`, `RoutineTemplatesView` in Settings) with 3 built-in presets (`Minimal 3-step`, `Barrier repair`, `Scar & tone focused`), **Apply** via `RoutineConfigNotifier.applyConfig`, **Save current routine**, **Duplicate**, and **Delete**, plus `routine_template_test.dart` and `2.0×` light/dark widget tests (2026-12-08)
+- `AMPM-052`: Added optional `pinnedWeekdays` (`1..7`) and `stepOrderLock` (`1..20`) on `SkinCareProduct`, applied via `applyPinningAndOrderLocks` / `applyStepOrderLocks` in `RoutinePlanner` while preserving `docs/ROUTINE_RULES.md` safety rules (expired excluded, sunscreen AM-only & last, Retinol/AHA never paired), editable in `AddProductBottomSheet`, validated in `BackupCodec`, plus `routine_pinning_test.dart` (2026-12-08)
+- `AMPM-067`: Added **Travel mode** (`TravelMode`, `TravelModeNotifier`, Hive key `am_pm_travel_mode`, `TravelModeView` in Settings) filtering Today to lightweight essentials (cleanser, moisturizer, sunscreen) for a trip date range without altering the weekly plan, plus optional `volumeMl` (`1..2000`) on `SkinCareProduct`/`BackupCodec`/`AddProductBottomSheet` for 100 ml item / 1000 ml carry-on packing checks, plus `travel_mode_test.dart` and `2.0×` light/dark widget tests (2026-12-08)
+- `AMPM-077`: Added pure-Dart `ProductAlternativesFinder` (`lib/features/routine/domain/product_alternatives.dart`) suggesting up to 2 owned, active, non-expired, `ROUTINE_RULES`-compatible shelf alternatives (respecting slot, Irritation Mode, and Retinol/AHA separation) when a scheduled or shelf product is paused, finished, or expired, surfaced on Today's Morning note and Tonight decision card, plus `product_alternatives_test.dart` (2026-12-07)
+- `AMPM-082`: Added `BodyZone` (`Face`, `Neck & chest`, `Back`, `Lips`) on `SkinCareProduct`/`BackupCodec`/`AddProductBottomSheet`, pure-Dart `ZoneRoutineAnalyzer` (`lib/features/routine/domain/zone_routine.dart`), and a **Body & targeted zones** card on `RoutineView` with cross-zone strong-active tracking (2026-12-08)
+
+#### Shelf & products
+- `AMPM-008`: Completed stored Period After Opening (`paoMonths`, `1..60`, omitted in JSON when `null`, lenient local read, `effectiveExpiryDate` fallback via `addMonthsClamped`) on `SkinCareProduct`, persisted from `AddProductBottomSheet` (auto-recomputing expiry when opened date changes), shown as `PAO: <N>M` on Shelf cards, validated in `BackupCodec`, plus `product_pao_test.dart` and `2.0×` light/dark widget tests (2026-12-07)
+- `AMPM-010`: Added pure-Dart `ShelfGapAnalyzer` (`lib/features/track_product/domain/shelf_gap_analyzer.dart`) detecting missing routine essentials on non-empty shelves (highlighting daily SPF when retinol/AHA is present, plus missing sunscreen, cleanser, and moisturizer; ignoring paused, finished, and expired items; zero brand recommendations) and a collapsible **Routine gaps** card on `TrackProductView`, `shelf_gap_analyzer_test.dart`, and `2.0×` light/dark widget tests (2026-12-07)
+- `AMPM-017`: Added local `photoPath` and `emptyCount` (`0..999`) on `SkinCareProduct`/`BackupCodec`, photo picker in `AddProductBottomSheet`, thumbnail & `Empties: N` display on Shelf cards, and an **Empty...** quick action sheet (mark finished, mark finished & add to wishlist, or swap in unopened spare) in `TrackProductView` (2026-12-08)
+- `AMPM-043`: Added bundled offline `ProductCatalog` (`lib/features/track_product/domain/product_catalog.dart`, 46 staples with brand, variant, type, use time, volume ml/g, and actives) and wired live autocomplete suggestions into `AddProductBottomSheet` to prefill form fields on tap (2026-12-08)
+- `AMPM-057`: Added offline **"What if I buy this?" checker & wishlist** (`PurchaseChecker`, `WishlistItem`, `WishlistNotifier`, Hive key `am_pm_wishlist`, `WishlistCheckerView` opened from Shelf app bar) checking ingredient matches (`IngredientDictionary`), routine fit, same-type and same-active shelf overlaps, avoid-list matches, and `ActiveRuleEvaluator` interactions with **Save to wishlist** and **Move to shelf**, plus `purchase_checker_test.dart` and `2.0×` light/dark widget tests (2026-12-08)
+- `AMPM-060` + `AMPM-038`: Added offline INCI/alias `IngredientDictionary` (`Exact` / `Alias` / `Partial` / `Unknown` confidence, standard INCI nomenclature) and wired a **Paste ingredients** dialog in `AddProductBottomSheet` to preview confidence, flag unrecognized tokens, auto-tick matched actives, and allow manual edits, plus `ingredient_dictionary_test.dart` (2026-12-08)
+- `AMPM-075`: Added **Add expiry to calendar** action on Shelf cards using Android `ACTION_INSERT` (`CalendarContract`) via `AmPmWidgetBridgePlugin` and `HomeWidgetService.addExpiryToCalendar` with zero calendar permissions (2026-12-08)
+
+#### Today & History
+- `AMPM-013`: Added local-only **Skin diary** (`SkinDiaryEntry`, `SkinDiaryNotifier`, Hive key `am_pm_skin_diary`, `SkinDiaryView` opened from History app bar) with zone tags (`Full face`, `Forehead`, `Cheeks`, `Chin`, `Nose`, `Neck & chest`), local photo picker (`file_picker`), notes, and a before/after comparison slider (2026-12-08)
+- `AMPM-078`: Added pure-Dart `TonightDecisionBuilder` (`lib/features/daily_log/domain/tonight_decision.dart`) and a **Tonight** decision card on `DailyLogView` (hidden in Minimal mode) explaining tonight's routine label, step summary, and plain-English reasons across weekly schedule, single-day skips/swaps, Irritation Mode / gentle restart, and paused/finished/expired alternatives, plus `tonight_decision_test.dart` and `2.0×` light/dark widget tests (2026-12-07)
+- `AMPM-083`: Added pure-Dart `SkinCorrelationAnalyzer` (`lib/features/daily_log/domain/skin_correlation.dart`) and a collapsible **Check-in patterns** card on `HistoryView` with `1d`/`2d`/`3d` lookback window chips and an explicit "Observation, not proof" disclaimer showing shelf products logged prior to each skin check-in tag (2026-12-08)
+
+#### Reminders, widgets & platform
+- `AMPM-045`: Added optional 30-minute **Follow-up nudge** (`ReminderSettings.followUpEnabled`, default off, omitted in JSON at default; one-shot IDs `2147483104` Morning / `2147483105` Night via `RoutineNotificationActions.computeFollowUpFireTime` and `RoutineReminderService`, auto-cancelled on slot check-off, widget/notification **Done**, skip, pause, or disable), optional `schemaVersion: 1` backup validation, Settings switch, `reminder_nudges_test.dart`, and `2.0×` light/dark widget tests (2026-12-07)
+- `AMPM-046`: Added optional **Weekend times** (`weekendTimesEnabled`, `weekendMorningTime` default `09:00`, `weekendNightTime` default `22:00`) and **Quiet hours** (`quietHoursEnabled`, `quietHoursStart` default `23:00`, `quietHoursEnd` default `07:00`, handling overnight & daytime ranges; deferring reminders to quiet-hours end and suppressing follow-up nudges inside quiet hours) on `ReminderSettings`, wired into `RoutineReminderService`, `BackupCodec`, and Settings, plus `quiet_hours_weekend_test.dart` and `2.0×` light/dark widget tests (2026-12-07)
+- `AMPM-047`: Added optional **Sunscreen reapply** reminder (`ReminderSettings.sunscreenReapplyEnabled`, default off; `sunscreenReapplyTime`, default `13:00`; notification ID `2147483110` on `am_pm_reminders` via `LocalNotificationService.scheduleRoutinePrompt`, payload `routine:morning`, pause-aware), optional `schemaVersion: 1` backup validation, Settings toggle + time picker, and tests (2026-12-07)
+- `AMPM-048`: Added optional **Evening streak check-in** prompt (`ReminderSettings.streakReminderEnabled`, default off; `streakReminderTime`, default `22:00`; today-only one-shot ID `2147483111`, neutral non-guilt wording, payload `routine:night` opening Today, auto-cancelled when today is completed or skipped), optional `schemaVersion: 1` backup validation, Settings toggle + time picker, and tests (2026-12-07)
+- `AMPM-065`: Added Android Quick Settings tile (`RoutineTileService`) and static launcher shortcuts (`shortcuts.xml`: Today, Shelf/Add product) registered in `AndroidManifest.xml` with zero new permissions or dependencies (2026-12-08)
+- `AMPM-066`: Added **Streak** (`StreakWidgetProvider`) and **Expiring soon** (`ExpiringSoonWidgetProvider`) Android home screen widgets sharing `am_pm_widget_prefs`, wired `expiringSoonText` into `WidgetDaySnapshot` across all 5 snapshot push sites, and added unit tests in `widget_summary_test.dart` (2026-12-08)
+- `AMPM-071`: Added `OnboardingWizardView` (experience level preset, optional reminder times, optional 6-product `buildDemoShelf()` demo mode) accessible from Settings with an explicit backup confirmation guard when `am_pm_demo_mode_active` is set, plus `demo_data_test.dart` (2026-12-08)
+- `AMPM-072`: Added **Pure-black AMOLED dark mode** toggle and 5-option **Accent color** picker (`Rose`, `Sage`, `Slate`, `Amber`, `Plum`) via `ThemeOptions` / `ThemeOptionsNotifier` (Hive key `am_pm_theme_options`, corrupt preservation, UI-only preference) wired into `AmPmTheme.buildLightTheme`/`buildDarkTheme`, `AmPmApp`, and Settings Appearance card; Material You `dynamic_color` package skipped to stay zero-dependency (2026-12-08)
+- `AMPM-084`: Added GitHub Actions CI workflow (`.github/workflows/ci.yml`) running `flutter pub get`, `flutter analyze --no-fatal-infos`, and `flutter test` on push/PR (2026-12-08)
+- `AMPM-085`: Added bounded in-memory session ring buffer (`maxEntries = 200`, `DiagnosticLogEntry`, `exportPlainText`, `clearEntries`) in `AppLogger` and local-only **Diagnostic logs** viewer (`DiagnosticLogsView`, opened from `AboutView`, with level filter chips, Copy, and Clear; zero network upload), plus `diagnostic_logger_test.dart` and `2.0×` light/dark widget tests (2026-12-07)
 
 ### 1.16.0 (`1.16.0+25`)
 

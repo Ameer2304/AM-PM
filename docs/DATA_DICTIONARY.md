@@ -21,6 +21,12 @@ All app persistence is local to the Android device. Flutter state lives in one H
 | `am_pm_minimal_mode` | `bool` | No (UI-only preference) | `MinimalModeNotifier`, `DailyLogView`, `RemindersView` | `MinimalModeNotifier` |
 | `am_pm_currency_label` | `String` | No (UI-only preference) | `CurrencyLabelNotifier`, `TrackProductView`, `AddProductBottomSheet`, `RemindersView` | `CurrencyLabelNotifier` |
 | `am_pm_ingredient_notes` | `String` (JSON object) | No (local-only notes) | `IngredientNotesNotifier`, `IngredientGuideView` | `IngredientNotesNotifier` |
+| `am_pm_retinol_ramp_up` | `String` (JSON object) | No (local-only progress) | `RetinolRampUpNotifier`, `RemindersView` | `RetinolRampUpNotifier` |
+| `am_pm_onboarding_completed` | `bool` | No | `OnboardingWizardView` | `OnboardingWizardView` |
+| `am_pm_demo_mode_active` | `bool` | No | `RemindersView` | `OnboardingWizardView` |
+| `am_pm_wishlist` | `String` (JSON array) | No (local-only wishlist) | `WishlistNotifier`, `WishlistCheckerView` | `WishlistNotifier` |
+| `am_pm_travel_mode` | `String` (JSON object) | No (local-only trip range) | `TravelModeNotifier`, `DailyLogView`, `TravelModeView` | `TravelModeNotifier` |
+| `am_pm_routine_templates` | `String` (JSON array) | No (local-only templates) | `RoutineTemplatesNotifier`, `RoutineTemplatesView` | `RoutineTemplatesNotifier` |
 | `am_pm_hint_today_dismissed` | `bool` | No | `DailyLogView` | `DailyLogView` |
 | `am_pm_hint_shelf_dismissed` | `bool` | No | `TrackProductView` | `TrackProductView` |
 | `am_pm_last_backup_at` | `String` (ISO-8601) | No | `LastBackupNotifier` | `LastBackupNotifier` |
@@ -38,7 +44,7 @@ JSON array of product objects (`lib/features/track_product/domain/models/skincar
 | `name` | `String` | Yes | `""` | Non-empty after trim in UI and `BackupCodec.decode`. |
 | `type` | `String` | Yes | `"serum"` | Enum: `cleanser`, `toner`, `serum`, `treatment`, `moisturizer`, `sunscreen`, `mask`. |
 | `useTime` | `String` | Yes | `"both"` | Enum: `am`, `pm`, `both`. |
-| `actives` | `Array<String>` | Yes | `[]` | Subset of: `retinol`, `niacinamide`, `alphaArbutin`, `centella`, `aha`. |
+| `actives` | `Array<String>` | Yes | `[]` | Subset of: `retinol`, `niacinamide`, `alphaArbutin`, `centella`, `aha`, `azelaicAcid`, `vitaminC`, `bha`, `benzoylPeroxide`, `tranexamicAcid`. |
 | `openedDate` | `int` | No (omitted if null) | `null` | Unix epoch milliseconds. |
 | `expiryDate` | `int` | No (omitted if null) | `null` | Unix epoch milliseconds. |
 | `expiryReminder` | `String` | No (omitted if null) | `null` | `"1 week before"`, `"2 weeks before"`, or `"1 month before"` (enum names also accepted on read). Forced to `null` whenever `expiryDate == null`. |
@@ -50,6 +56,10 @@ JSON array of product objects (`lib/features/track_product/domain/models/skincar
 | `priceCents` | `int` | No (omitted if null) | `null` | Optional purchase price in whole cents (`1.15.0+`, `>= 0`). Missing, negative, or non-int reads as `null` locally; in `BackupCodec.decode`, a present negative or non-int value fails decode (`invalidProduct`). |
 | `purchasedOn` | `String` | No (omitted if null) | `null` | Optional purchase date as strict calendar `"yyyy-MM-dd"` (`1.15.0+`). Invalid/non-string reads as `null` locally; in `BackupCodec.decode`, a present invalid string or non-string fails decode (`invalidProduct`). |
 | `concentration` | `String` | No (omitted if null/empty) | `null` | Optional display-only active concentration label (`1.16.0+`, max `20` chars after trim). Missing, empty, non-string, or `> 20` chars reads as `null` locally; in `BackupCodec.decode`, a present non-string or `> 20`-char string fails decode (`invalidProduct`). |
+| `paoMonths` | `int` | No (omitted if null) | `null` | Optional Period After Opening in months (`1..60`, `AMPM-008`). Used by `effectiveExpiryDate` when `expiryDate` is unset. Lenient on local read; validated in `BackupCodec.decode`. |
+| `pinnedWeekdays` | `Array<int>` | No (omitted if empty) | `[]` | Optional ISO weekdays `1..7` pinning the product to specific days (`AMPM-052`). Safety rules in `RoutinePlanner` still apply. Validated in `BackupCodec.decode`. |
+| `stepOrderLock` | `int` | No (omitted if null) | `null` | Optional 1-based step position lock (`1..20`, `AMPM-052`). Sunscreens remain last in AM. Validated in `BackupCodec.decode`. |
+| `volumeMl` | `int` | No (omitted if null) | `null` | Optional product volume in ml/g (`1..2000`, `AMPM-067`) for carry-on liquid checks. Lenient on local read; validated in `BackupCodec.decode`. |
 
 ### `am_pm_daily_logs` (`Map<String, DailyLogRecord>`)
 
@@ -161,6 +171,10 @@ When startup decoding fails for a persisted key, `SessionManager.preserveCorrupt
 | `currency_label` | `am_pm_currency_label` | `CurrencyLabelNotifier._loadInitial` |
 | `avoid_list` | `am_pm_avoid_list` | `AvoidListNotifier._loadInitial` |
 | `ingredient_notes` | `am_pm_ingredient_notes` | `IngredientNotesNotifier._loadInitial` |
+| `retinol_ramp_up` | `am_pm_retinol_ramp_up` | `RetinolRampUpNotifier._load` |
+| `wishlist` | `am_pm_wishlist` | `WishlistNotifier._load` |
+| `travel_mode` | `am_pm_travel_mode` | `TravelModeNotifier._load` |
+| `routine_templates` | `am_pm_routine_templates` | `RoutineTemplatesNotifier._load` |
 
 ## 4. Notification IDs & Channels
 
@@ -172,6 +186,9 @@ AM/PM uses two disjoint notification ID ranges and never calls `cancelAllNotific
 | Weekly routine reminders | `am_pm_reminders` | `Routine reminders` | `2147483002..2147483015` (`2147483000 + weekday*2 + slot`, `weekday` `1..7`, `slot` `0`=AM / `1`=PM) | `routine:morning`, `routine:night` | `RoutineReminderService` |
 | One-shot routine snoozes | `am_pm_reminders` | `Routine reminders` | `2147483100` (Morning), `2147483101` (Night) | `routine:morning`, `routine:night` | `routine_notification_action_handler` / `DailyLogNotifier` / `RoutineReminderService` |
 | Today-only override one-shots | `am_pm_reminders` | `Routine reminders` | `2147483102` (Morning), `2147483103` (Night) | `routine:morning`, `routine:night` | `RoutineReminderService` / `DailyLogNotifier` / `DayOverridesNotifier` / `routine_notification_action_handler` / `HomeWidgetService` |
+| 30-min follow-up nudge one-shots (`AMPM-045`) | `am_pm_reminders` | `Routine reminders` | `2147483104` (Morning), `2147483105` (Night) | `routine:morning`, `routine:night` | `RoutineReminderService` / `DailyLogNotifier` / `routine_notification_action_handler` |
+| Midday sunscreen reapply (`AMPM-047`) | `am_pm_reminders` | `Routine reminders` | `2147483110` | `routine:morning` | `RoutineReminderService` |
+| Evening streak check-in (`AMPM-048`) | `am_pm_reminders` | `Routine reminders` | `2147483111` | `routine:night` | `RoutineReminderService` / `DailyLogNotifier` |
 | Irritation mode & gentle restart one-shots | `am_pm_reminders` | `Routine reminders` | `2147483200..2147483273` (`2147483200 + dayIndex*2 + slot`, `dayIndex` `0..36`) | `routine:morning`, `routine:night` | `RoutineReminderService` / `DailyLogNotifier` / `routine_notification_action_handler` / `HomeWidgetService` |
 
 Reserved band: `2147483000..2147483647` is reserved for system/routine reminders, snoozes, today-only override one-shots, and irritation-mode/restart one-shots (`<= 34` pending alarms max for UI-started modes up to 14d + 7d restart; `<= 48` max for 30d backup-restored modes + 7d restart); product IDs are strictly capped at `2147482999`. Morning and Night routine notifications reuse the `routine:morning` / `routine:night` payloads across `1.4.1`–`1.7.0`; notification actions use action IDs `routine_done` and `routine_snooze`.
@@ -192,7 +209,8 @@ Owned by `RoutineWidgetProvider.kt` and `AmPmWidgetBridgePlugin.kt` (local Andro
 | `dateKey` | `String` | Yes | Local date `"yyyy-MM-dd"`. If `dateKey != today`, `RoutineWidgetProvider.onUpdate` triggers `refreshWidget`. |
 | `themeMode` | `String` | Yes | `"system"`, `"light"`, or `"dark"`. |
 | `streak` | `int` | Yes | Current streak count. |
-| `streakText` | `String` | Yes | `"Streak: N day(s)"`. |
+| `streakText` | `String` | Yes | `"Streak: N day(s)"` (also read by `StreakWidgetProvider`). |
+| `expiringSoonText` | `String` | Yes | Compact summary of non-finished products expiring within 30 days, or `"No products expiring soon"` (read by `ExpiringSoonWidgetProvider`). |
 | `am`, `pm` | `Object` (`WidgetSlotSummary`) | Yes | Slot objects selected by local hour (`< 15:00` -> `am`, `>= 15:00` -> `pm`). |
 
 Each `am` / `pm` `WidgetSlotSummary` object contains:
@@ -209,7 +227,8 @@ Each `am` / `pm` `WidgetSlotSummary` object contains:
 | `isSkipped` | `bool` | Yes | `true` when the user skipped the slot for today; widget shows `"Skipped today"` and hides steps and the **Done** button. |
 | `nightLabel` | `String` | No (omitted if null) | Night label (`"Recovery night"`, `"Retinol night"`, `"AHA night"`, `"Mask night"`, `"Rest night"`) for `pm` when not skipped or blocked. |
 | `streak` | `int` | Yes | Current streak count. |
-| `streakText` | `String` | Yes | `"Streak: N day(s)"`. |
+| `streakText` | `String` | Yes | `"Streak: N day(s)"` (also read by `StreakWidgetProvider`). |
+| `expiringSoonText` | `String` | Yes | Compact summary of non-finished products expiring within 30 days, or `"No products expiring soon"` (read by `ExpiringSoonWidgetProvider`). |
 | `emptyMessage` | `String` | No (omitted if null) | `"Add products in the app"` when `isBlocked == true`. |
 
 ## 6. Backup Consistency Summary

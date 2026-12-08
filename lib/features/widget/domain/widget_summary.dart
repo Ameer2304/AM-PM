@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 
 /// Active routine window displayed by the home screen widget.
 enum WidgetSlot {
@@ -97,6 +98,7 @@ class WidgetDaySnapshot {
   final String themeMode;
   final int streak;
   final String streakText;
+  final String expiringSoonText;
   final WidgetSlotSummary am;
   final WidgetSlotSummary pm;
 
@@ -105,6 +107,7 @@ class WidgetDaySnapshot {
     required this.themeMode,
     required this.streak,
     required this.streakText,
+    this.expiringSoonText = WidgetSummaryBuilder.noExpiringSoonMessage,
     required this.am,
     required this.pm,
   });
@@ -121,6 +124,7 @@ class WidgetDaySnapshot {
       'themeMode': themeMode,
       'streak': streak,
       'streakText': streakText,
+      'expiringSoonText': expiringSoonText,
       'am': am.toJson(),
       'pm': pm.toJson(),
     };
@@ -136,6 +140,8 @@ class WidgetDaySnapshot {
       streak: streak,
       streakText: (json['streakText'] as String?) ??
           WidgetSummaryBuilder.formatStreakText(streak),
+      expiringSoonText: (json['expiringSoonText'] as String?) ??
+          WidgetSummaryBuilder.noExpiringSoonMessage,
       am: WidgetSlotSummary.fromJson(
         Map<String, dynamic>.from(json['am'] as Map),
       ),
@@ -155,6 +161,7 @@ class WidgetSummaryBuilder {
   static const int nightCutoffHour = 15;
   static const int maxPreviewSteps = 3;
   static const String blockedMessage = 'Add products in the app';
+  static const String noExpiringSoonMessage = 'No products expiring soon';
 
   /// Before 15:00 local time -> Morning (AM); from 15:00 onward -> Night (PM).
   static WidgetSlot slotForTime(DateTime now) {
@@ -163,6 +170,38 @@ class WidgetSummaryBuilder {
 
   static String formatStreakText(int streak) {
     return 'Streak: $streak ${streak == 1 ? 'day' : 'days'}';
+  }
+
+  /// Compact summary of non-finished products expiring within [windowDays]
+  /// days for the Android expiring-soon home screen widget (`AMPM-066`).
+  static String formatExpiringSoonText(
+    List<SkinCareProduct> products,
+    DateTime now, {
+    int windowDays = 30,
+  }) {
+    final todayUtc = DateTime.utc(now.year, now.month, now.day);
+    final upcoming = <({String name, int daysLeft})>[];
+    for (final p in products) {
+      if (p.status == ProductStatus.finished) continue;
+      final expiry = p.effectiveExpiryDate;
+      if (expiry == null) continue;
+      final expUtc = DateTime.utc(expiry.year, expiry.month, expiry.day);
+      final daysLeft = expUtc.difference(todayUtc).inDays;
+      if (daysLeft >= 0 && daysLeft <= windowDays) {
+        upcoming.add((name: p.name, daysLeft: daysLeft));
+      }
+    }
+    if (upcoming.isEmpty) return noExpiringSoonMessage;
+    upcoming.sort((a, b) {
+      final byDays = a.daysLeft.compareTo(b.daysLeft);
+      return byDays != 0 ? byDays : a.name.compareTo(b.name);
+    });
+    final shown = upcoming.take(2).map((item) {
+      final when = item.daysLeft == 0 ? 'today' : 'in ${item.daysLeft}d';
+      return '${item.name} ($when)';
+    }).join(', ');
+    final extra = upcoming.length - 2;
+    return extra > 0 ? '$shown +$extra more' : shown;
   }
 
   /// Builds the summary for the active (or overridden) slot on [now]'s date.
@@ -266,6 +305,7 @@ class WidgetSummaryBuilder {
     DayRoutine? effectiveDayRoutine,
     bool morningSkipped = false,
     bool nightSkipped = false,
+    List<SkinCareProduct> products = const [],
   }) {
     final am = buildSlotSummary(
       plan: plan,
@@ -290,6 +330,7 @@ class WidgetSummaryBuilder {
       themeMode: themeMode,
       streak: am.streak,
       streakText: am.streakText,
+      expiringSoonText: formatExpiringSoonText(products, now),
       am: am,
       pm: pm,
     );

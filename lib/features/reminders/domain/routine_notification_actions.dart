@@ -118,6 +118,25 @@ class RoutineNotificationActions {
   /// Morning, `2147483103` = Night).
   static const int overrideOneShotIdBase = 2147483102;
 
+  /// Base ID for 30-minute follow-up nudge one-shots (`2147483104` = Morning,
+  /// `2147483105` = Night; `AMPM-045`).
+  static const int followUpIdBase = 2147483104;
+  static const Duration followUpDelay = Duration(minutes: 30);
+
+  /// Notification ID for the optional midday sunscreen reapply reminder
+  /// (`AMPM-047`).
+  static const int sunscreenReapplyNotificationId = 2147483110;
+  static const String sunscreenReapplyTitle = 'Sunscreen check-in';
+  static const String sunscreenReapplyBody =
+      'Time to reapply sunscreen if you are outdoors or near windows.';
+
+  /// Notification ID for the optional evening "streak at risk" prompt
+  /// (`AMPM-048`). Neutral wording; one tap opens Today.
+  static const int streakReminderNotificationId = 2147483111;
+  static const String streakReminderTitle = 'Routine check-in';
+  static const String streakReminderBody =
+      "Still time to log today's routine if you want to keep your streak going.";
+
   /// Base ID for irritation-mode / gentle-restart one-shot notifications:
   /// `2147483200 + dayIndex * 2 + slot` (`dayIndex` 0..36, covers up to 30-day
   /// backup mode + 7-day restart -> `2147483200..2147483273`).
@@ -586,6 +605,126 @@ class RoutineNotificationActions {
       );
     }
     return List<WeekdaySlotSchedulePlan>.unmodifiable(result);
+  }
+
+  /// Dedicated follow-up nudge ID for [slot] (`2147483104` Morning,
+  /// `2147483105` Night; `AMPM-045`).
+  static int followUpNotificationId(WidgetSlot slot) =>
+      followUpIdBase + (slot == WidgetSlot.morning ? 0 : 1);
+
+  static List<int> allFollowUpIds() => const [
+        followUpIdBase,
+        followUpIdBase + 1,
+      ];
+
+  /// Computes today's 30-minute follow-up nudge fire time for [slot], or
+  /// `null` when disabled, paused, skipped, already done, empty, or already
+  /// in the past (`AMPM-045`).
+  static DateTime? computeFollowUpFireTime({
+    required bool slotEnabled,
+    required bool followUpEnabled,
+    required bool isPaused,
+    required bool isSlotSkippedToday,
+    required bool isSlotDoneToday,
+    required bool hasStepsToday,
+    required ReminderTime slotTime,
+    required DateTime now,
+  }) {
+    if (!slotEnabled ||
+        !followUpEnabled ||
+        isPaused ||
+        isSlotSkippedToday ||
+        isSlotDoneToday ||
+        !hasStepsToday) {
+      return null;
+    }
+    final slotDateTime = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      slotTime.hour,
+      slotTime.minute,
+    );
+    final fireAt = slotDateTime.add(followUpDelay);
+    if (!fireAt.isAfter(now)) return null;
+    return fireAt;
+  }
+
+  /// Neutral follow-up nudge message for [slot] (`AMPM-045`).
+  static ReminderMessage followUpMessage(WidgetSlot slot) {
+    final isMorning = slot == WidgetSlot.morning;
+    return ReminderMessage(
+      title: isMorning ? 'Morning routine check-in' : 'Night routine check-in',
+      body: isMorning
+          ? 'Still unchecked — tap Done when you finish your morning steps.'
+          : 'Still unchecked — tap Done when you finish your night steps.',
+    );
+  }
+
+  /// Computes the next fire time for the optional midday sunscreen reapply
+  /// reminder (`AMPM-047`), respecting [pausedUntil], or `null` when disabled.
+  static DateTime? computeSunscreenReapplyFireTime({
+    required bool enabled,
+    required ReminderTime time,
+    required DateTime now,
+    DateTime? pausedUntil,
+  }) {
+    if (!enabled) return null;
+    var startDay = DateTime(now.year, now.month, now.day);
+    if (pausedUntil != null) {
+      final resumeDay =
+          DateTime(pausedUntil.year, pausedUntil.month, pausedUntil.day);
+      if (resumeDay.isAfter(startDay)) {
+        startDay = resumeDay;
+      }
+    }
+    var scheduled = DateTime(
+      startDay.year,
+      startDay.month,
+      startDay.day,
+      time.hour,
+      time.minute,
+    );
+    if (!scheduled.isAfter(now)) {
+      scheduled = DateTime(
+        scheduled.year,
+        scheduled.month,
+        scheduled.day + 1,
+        time.hour,
+        time.minute,
+      );
+    }
+    return scheduled;
+  }
+
+  /// Computes today's evening "streak at risk" prompt fire time (`AMPM-048`),
+  /// or `null` when disabled, paused, already done, fully skipped, empty, or
+  /// already in the past.
+  static DateTime? computeStreakReminderFireTime({
+    required bool enabled,
+    required bool isPaused,
+    required bool isTodayDone,
+    required bool isTodayFullySkipped,
+    required bool hasAnyStepsToday,
+    required ReminderTime time,
+    required DateTime now,
+  }) {
+    if (!enabled ||
+        isPaused ||
+        isTodayDone ||
+        isTodayFullySkipped ||
+        !hasAnyStepsToday) {
+      return null;
+    }
+    final fireAt = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      time.hour,
+      time.minute,
+    );
+    if (!fireAt.isAfter(now)) return null;
+    return fireAt;
   }
 
   static int _utcDaysBetween(DateTime from, DateTime to) {

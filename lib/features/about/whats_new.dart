@@ -1,6 +1,12 @@
 /// Short What's New bullets per semantic version (`x.y.z`), shown on the About screen.
 /// Checked by `tool/release.ps1` and `test/features/about/about_test.dart`.
 const Map<String, List<String>> kWhatsNewByVersion = {
+  '1.17.0': [
+    'Smarter routines: pair-by-pair active compatibility matrix with evidence levels & sources, retinol ramp-up, routine templates, travel mode with carry-on volume checks, weekday pinning & step-order locks, and body/targeted zone routines (neck & chest, back, lips).',
+    'Upgraded Shelf: offline product catalog autocomplete, paste-ingredients INCI parser, "What if I buy this?" checker & wishlist, routine gap analyzer, stored PAO months, local product photos, Empty quick actions & counter, and Add expiry to calendar.',
+    'Today & History: Tonight decision card with owned shelf alternatives, descriptive Check-in patterns card, and a local-only Skin diary with photos, zone tags, notes, and before/after comparison slider.',
+    'Reminders, widgets & appearance: Weekend times, quiet hours, follow-up nudges, sunscreen reapply & evening streak prompts, Streak & Expiring soon home widgets, Quick Settings tile & launcher shortcuts, onboarding wizard with demo mode, diagnostic logs, and pure-black AMOLED dark mode + accent color picker.',
+  ],
   '1.16.0': [
     'Optional active concentration field (up to 20 chars, e.g. "0.5%", "10%") in Add/Edit product and Shelf cards (display-only; routine, widget, and reminders unchanged), saved and validated in offline JSON backups.',
     'Collapsible Monthly report card on History showing Morning vs. Night logged days, Mon–Sun completion breakdown, most and least used shelf products, and upcoming expiries in the next 30 days.',

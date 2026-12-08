@@ -5,8 +5,10 @@ import 'package:am_pm/features/backup/backup.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
 import 'package:am_pm/features/daily_log/domain/history_calendar.dart';
 import 'package:am_pm/features/daily_log/domain/monthly_report.dart';
+import 'package:am_pm/features/daily_log/domain/skin_correlation.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
+import 'package:am_pm/features/daily_log/presentation/skin_diary_view.dart';
 import 'package:am_pm/features/reminders/presentation/notifiers/reminder_settings_notifier.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/domain/irritation_mode.dart';
@@ -40,6 +42,8 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   late DateTime _displayedMonth;
   bool _exportingCsv = false;
   bool _reportExpanded = false;
+  bool _correlationsExpanded = false;
+  int _correlationLookbackDays = 2;
 
   @override
   void initState() {
@@ -441,6 +445,20 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
               ),
             ],
           ),
+          IconButton(
+            tooltip: 'Skin diary',
+            icon: Icon(
+              Icons.photo_library_outlined,
+              color: isDark ? Colors.white : Palette.text2,
+            ),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const SkinDiaryView(),
+                ),
+              );
+            },
+          ),
         ],
         centerTitle: false,
         elevation: 0,
@@ -659,6 +677,22 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                     expanded: _reportExpanded,
                     onToggle: () =>
                         setState(() => _reportExpanded = !_reportExpanded),
+                  ),
+                  14.h.verticalSpace,
+                  _SkinCorrelationsCard(
+                    summaries: SkinCorrelationAnalyzer.analyze(
+                      logs: logs,
+                      products: products,
+                      lookbackDays: _correlationLookbackDays,
+                    ),
+                    lookbackDays: _correlationLookbackDays,
+                    isDark: isDark,
+                    expanded: _correlationsExpanded,
+                    onToggle: () => setState(
+                      () => _correlationsExpanded = !_correlationsExpanded,
+                    ),
+                    onLookbackChanged: (days) =>
+                        setState(() => _correlationLookbackDays = days),
                   ),
                 ],
               ),
@@ -1340,6 +1374,154 @@ class _MonthlyReportCard extends StatelessWidget {
                           textColor: subColor,
                         ),
                       ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SkinCorrelationsCard extends StatelessWidget {
+  final List<TagCorrelationSummary> summaries;
+  final int lookbackDays;
+  final bool isDark;
+  final bool expanded;
+  final VoidCallback onToggle;
+  final ValueChanged<int> onLookbackChanged;
+
+  const _SkinCorrelationsCard({
+    required this.summaries,
+    required this.lookbackDays,
+    required this.isDark,
+    required this.expanded,
+    required this.onToggle,
+    required this.onLookbackChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isDark ? Colors.white : Palette.text2;
+    final subColor = isDark ? Colors.white70 : Palette.text1;
+    final borderColor = isDark ? Palette.darkGrey : Palette.borderColor;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: isDark ? Palette.text2 : Palette.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: onToggle,
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextWidget(
+                      'Check-in patterns',
+                      fontSize: kfsTiny,
+                      fontWeight: w600,
+                      textColor: textColor,
+                    ),
+                  ),
+                  Icon(
+                    expanded
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
+                    size: 20,
+                    color: subColor,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (expanded) ...[
+            Divider(height: 1, color: borderColor),
+            Padding(
+              padding: EdgeInsets.all(14.h),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextWidget(
+                    SkinCorrelationAnalyzer.disclaimer,
+                    fontSize: 11,
+                    fontWeight: w400,
+                    textColor: subColor,
+                  ),
+                  10.h.verticalSpace,
+                  Wrap(
+                    spacing: 6.w,
+                    runSpacing: 6.h,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      TextWidget(
+                        'Preceding window:',
+                        fontSize: kfsVeryTiny,
+                        fontWeight: w500,
+                        textColor: subColor,
+                      ),
+                      for (final days in const [1, 2, 3])
+                        ChoiceChip(
+                          label: TextWidget(
+                            '${days}d',
+                            fontSize: 11,
+                            fontWeight: lookbackDays == days ? w600 : w400,
+                            textColor: lookbackDays == days
+                                ? Palette.primaryColor
+                                : textColor,
+                          ),
+                          selected: lookbackDays == days,
+                          showCheckmark: false,
+                          onSelected: (_) => onLookbackChanged(days),
+                        ),
+                    ],
+                  ),
+                  12.h.verticalSpace,
+                  if (summaries.isEmpty)
+                    TextWidget(
+                      'No skin check-in tags logged yet. Log tags on Today to see patterns here.',
+                      fontSize: kfsVeryTiny,
+                      fontWeight: w400,
+                      textColor: subColor,
+                    )
+                  else
+                    for (var i = 0; i < summaries.length; i++) ...[
+                      if (i > 0) 10.h.verticalSpace,
+                      TextWidget(
+                        '${summaries[i].tag} (${summaries[i].taggedDays} '
+                        '${summaries[i].taggedDays == 1 ? 'day' : 'days'})',
+                        fontSize: kfsVeryTiny,
+                        fontWeight: w600,
+                        textColor: textColor,
+                      ),
+                      4.h.verticalSpace,
+                      if (summaries[i].topProducts.isEmpty)
+                        TextWidget(
+                          'No shelf products logged in the preceding ${lookbackDays}d.',
+                          fontSize: kfsVeryTiny,
+                          fontWeight: w400,
+                          textColor: subColor,
+                        )
+                      else
+                        for (final obs in summaries[i].topProducts)
+                          Padding(
+                            padding: EdgeInsets.only(bottom: 2.h),
+                            child: TextWidget(
+                              '${obs.productName} — ${obs.precedingCount}/${obs.totalTagDays} days',
+                              fontSize: kfsVeryTiny,
+                              fontWeight: w400,
+                              textColor: subColor,
+                            ),
+                          ),
+                    ],
                 ],
               ),
             ),

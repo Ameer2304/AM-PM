@@ -70,5 +70,7 @@ class RoutineConfigNotifier extends StateNotifier<RoutineConfig> {
   Future<bool> setBufferRetinol(bool value) =>
       _saveNext(state.withBufferRetinol(value));
 
+  Future<bool> applyConfig(RoutineConfig config) => _saveNext(config);
+
   Future<bool> resetToDefaults() => _saveNext(RoutineConfig.defaults);
 }

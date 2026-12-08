@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/nav_bar/nav_bar_notifier.dart';
+import 'package:am_pm/features/routine/domain/active_rules.dart';
+import 'package:am_pm/features/routine/domain/zone_routine.dart';
 import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_date_preview.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
@@ -164,6 +166,12 @@ class _RoutineViewState extends ConsumerState<RoutineView> {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final shownWarnings =
         preview != null ? preview.plan.warnings : plan.warnings;
+    final activeRuleNotices = ActiveRuleEvaluator.evaluatePlan(
+      preview != null ? preview.plan : plan,
+    );
+    final zoneSummaries = ZoneRoutineAnalyzer.buildZoneSummaries(products);
+    final crossZoneNotices =
+        ZoneRoutineAnalyzer.evaluateCrossZoneActives(products);
     final morningSteps = preview != null
         ? preview.dayRoutine.am
         : plan.days[_selectedWeekday]!.am;
@@ -290,6 +298,21 @@ class _RoutineViewState extends ConsumerState<RoutineView> {
                     if (shownWarnings.isNotEmpty) ...[
                       _WarningsCard(
                         warnings: shownWarnings,
+                        isDark: isDark,
+                      ),
+                      14.h.verticalSpace,
+                    ],
+                    if (activeRuleNotices.isNotEmpty) ...[
+                      _ActiveRulesCard(
+                        notices: activeRuleNotices,
+                        isDark: isDark,
+                      ),
+                      14.h.verticalSpace,
+                    ],
+                    if (zoneSummaries.isNotEmpty) ...[
+                      _BodyZonesCard(
+                        summaries: zoneSummaries,
+                        crossZoneNotices: crossZoneNotices,
                         isDark: isDark,
                       ),
                       14.h.verticalSpace,
@@ -715,6 +738,219 @@ class _PmLabelChip extends StatelessWidget {
         fontSize: kfsVeryTiny,
         fontWeight: w600,
         textColor: textColor,
+      ),
+    );
+  }
+}
+
+class _ActiveRulesCard extends StatelessWidget {
+  final List<ActiveRuleNotice> notices;
+  final bool isDark;
+
+  const _ActiveRulesCard({
+    required this.notices,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(14.h),
+      decoration: BoxDecoration(
+        color: isDark ? Palette.text2 : Palette.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? Palette.darkGrey : Palette.borderColor,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextWidget(
+            'Active guidelines',
+            fontSize: kfsTiny,
+            fontWeight: w600,
+            textColor: isDark ? Colors.white : Palette.text2,
+          ),
+          8.h.verticalSpace,
+          for (var i = 0; i < notices.length; i++) ...[
+            if (i > 0) 8.h.verticalSpace,
+            Builder(
+              builder: (_) {
+                final n = notices[i];
+                final badgeColor = switch (n.level) {
+                  ActiveRuleLevel.block => Palette.red,
+                  ActiveRuleLevel.caution =>
+                    isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+                  ActiveRuleLevel.tip => Palette.primaryColor,
+                };
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding:
+                          EdgeInsets.symmetric(horizontal: 6.w, vertical: 2.h),
+                      decoration: BoxDecoration(
+                        color: badgeColor.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: TextWidget(
+                        n.level.label,
+                        fontSize: kfsVeryTiny,
+                        fontWeight: w600,
+                        textColor: badgeColor,
+                      ),
+                    ),
+                    8.w.horizontalSpace,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 6.w,
+                            runSpacing: 4.h,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              TextWidget(
+                                n.title,
+                                fontSize: kfsVeryTiny,
+                                fontWeight: w600,
+                                textColor:
+                                    isDark ? Colors.white : Palette.text2,
+                              ),
+                              Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 6.w,
+                                  vertical: 1.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: (isDark
+                                          ? Colors.white
+                                          : Palette.text2)
+                                      .withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: TextWidget(
+                                  n.evidence.label,
+                                  fontSize: 10,
+                                  fontWeight: w500,
+                                  textColor:
+                                      isDark ? Colors.white70 : Palette.text1,
+                                ),
+                              ),
+                            ],
+                          ),
+                          2.h.verticalSpace,
+                          TextWidget(
+                            n.detail,
+                            fontSize: kfsVeryTiny,
+                            fontWeight: w400,
+                            textColor: isDark ? Colors.white70 : Palette.text1,
+                          ),
+                          if (n.source.isNotEmpty) ...[
+                            2.h.verticalSpace,
+                            TextWidget(
+                              'Source: ${n.source}',
+                              fontSize: 10,
+                              fontWeight: w400,
+                              textColor:
+                                  isDark ? Colors.white54 : Palette.text1,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _BodyZonesCard extends StatelessWidget {
+  final List<ZoneRoutineSummary> summaries;
+  final List<CrossZoneActiveNotice> crossZoneNotices;
+  final bool isDark;
+
+  const _BodyZonesCard({
+    required this.summaries,
+    required this.crossZoneNotices,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textColor = isDark ? Colors.white : Palette.text2;
+    final subColor = isDark ? Colors.white70 : Palette.text1;
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(14.h),
+      decoration: BoxDecoration(
+        color: isDark ? Palette.text2 : Palette.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? Palette.darkGrey : Palette.borderColor,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextWidget(
+            'Body & targeted zones',
+            fontSize: kfsTiny,
+            fontWeight: w600,
+            textColor: textColor,
+          ),
+          8.h.verticalSpace,
+          for (var i = 0; i < summaries.length; i++) ...[
+            if (i > 0) 10.h.verticalSpace,
+            TextWidget(
+              summaries[i].zone.label,
+              fontSize: kfsVeryTiny,
+              fontWeight: w600,
+              textColor: Palette.primaryColor,
+            ),
+            if (summaries[i].amProducts.isNotEmpty)
+              TextWidget(
+                'AM: ${summaries[i].amProducts.map((p) => p.name).join(' → ')}',
+                fontSize: kfsVeryTiny,
+                fontWeight: w400,
+                textColor: subColor,
+              ),
+            if (summaries[i].pmProducts.isNotEmpty)
+              TextWidget(
+                'PM: ${summaries[i].pmProducts.map((p) => p.name).join(' → ')}',
+                fontSize: kfsVeryTiny,
+                fontWeight: w400,
+                textColor: subColor,
+              ),
+          ],
+          if (crossZoneNotices.isNotEmpty) ...[
+            10.h.verticalSpace,
+            Divider(
+              height: 1,
+              color: isDark ? Palette.darkGrey : Palette.borderColor,
+            ),
+            8.h.verticalSpace,
+            for (final notice in crossZoneNotices)
+              Padding(
+                padding: EdgeInsets.only(bottom: 4.h),
+                child: TextWidget(
+                  'Cross-zone: ${notice.message}',
+                  fontSize: kfsVeryTiny,
+                  fontWeight: w500,
+                  textColor:
+                      isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+                ),
+              ),
+          ],
+        ],
       ),
     );
   }

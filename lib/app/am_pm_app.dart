@@ -283,6 +283,7 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
       effectiveDayRoutine: resolved.effectiveRoutine,
       morningSkipped: resolved.todayOverride?.isMorningSkipped == true,
       nightSkipped: resolved.todayOverride?.isNightSkipped == true,
+      products: ref.read(skinCareProductProvider),
     );
     await ref.read(homeWidgetServiceProvider).pushSnapshot(snapshot);
   }
@@ -307,6 +308,7 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
   @override
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
+    final themeOptions = ref.watch(themeOptionsProvider);
     ref.watch(reminderSchedulerProvider);
     ref.watch(widgetSyncProvider);
 
@@ -316,8 +318,11 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
       onGenerateRoute: RouteGenerator.generateRoute,
       navigatorKey: navigatorKey,
       themeMode: themeMode,
-      theme: AmPmTheme.lightTheme,
-      darkTheme: AmPmTheme.darkTheme,
+      theme: AmPmTheme.buildLightTheme(accent: themeOptions.accent),
+      darkTheme: AmPmTheme.buildDarkTheme(
+        accent: themeOptions.accent,
+        amoled: themeOptions.amoledDark,
+      ),
       home: const NavBarView(),
       builder: (context, child) {
         final mediaQueryData = MediaQuery.of(context);

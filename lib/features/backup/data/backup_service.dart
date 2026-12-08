@@ -362,11 +362,11 @@ class BackupService {
       effectiveDayRoutine: todayEffectiveRoutine,
       morningSkipped: todayOverride?.isMorningSkipped == true,
       nightSkipped: todayOverride?.isNightSkipped == true,
+      products: backup.products,
     );
     await _ref.read(homeWidgetServiceProvider).pushSnapshot(widgetSnapshot);
 
-    final hasReminders = backup.reminderSettings.morningEnabled ||
-        backup.reminderSettings.nightEnabled ||
+    final hasReminders = backup.reminderSettings.hasAnyReminderEnabled ||
         backup.products.any(
           (p) => p.expiryDate != null && p.expiryReminder != null,
         );

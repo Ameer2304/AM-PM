@@ -128,6 +128,15 @@ class RoutineReminderService {
       for (final id in RoutineNotificationActions.allIrritationOneShotIds()) {
         await _notificationService.cancelNotificationById(id);
       }
+      for (final id in RoutineNotificationActions.allFollowUpIds()) {
+        await _notificationService.cancelNotificationById(id);
+      }
+      await _notificationService.cancelNotificationById(
+        RoutineNotificationActions.sunscreenReapplyNotificationId,
+      );
+      await _notificationService.cancelNotificationById(
+        RoutineNotificationActions.streakReminderNotificationId,
+      );
 
       final now = _nowProvider();
       final isPaused = settings.isPausedOn(now);
@@ -145,7 +154,7 @@ class RoutineReminderService {
         );
       }
 
-      if (!settings.morningEnabled && !settings.nightEnabled) {
+      if (!settings.hasAnyReminderEnabled) {
         return;
       }
 
@@ -154,43 +163,165 @@ class RoutineReminderService {
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle;
 
-      for (var weekday = 1; weekday <= 7; weekday++) {
-        final dayRoutine = plan.days[weekday];
-        if (dayRoutine == null) continue;
-        final isTodayWeekday = weekday == now.weekday;
+      if (settings.morningEnabled || settings.nightEnabled) {
+        for (var weekday = 1; weekday <= 7; weekday++) {
+          final dayRoutine = plan.days[weekday];
+          if (dayRoutine == null) continue;
+          final isTodayWeekday = weekday == now.weekday;
 
-        await _scheduleSlot(
-          weekday: weekday,
-          slot: WidgetSlot.morning,
-          slotEnabled: settings.morningEnabled,
-          pausedUntil: settings.pausedUntil,
-          time: settings.morningTime,
+          await _scheduleSlot(
+            weekday: weekday,
+            slot: WidgetSlot.morning,
+            slotEnabled: settings.morningEnabled,
+            pausedUntil: settings.pausedUntil,
+            time: settings.effectiveTimeFor(
+              weekday: weekday,
+              isMorning: true,
+            ),
+            now: now,
+            scheduleMode: scheduleMode,
+            plan: plan,
+            irritationMode: irritationMode,
+            weeklyDayRoutine: dayRoutine,
+            todaySlotOverride: isTodayWeekday ? todayOverride?.morning : null,
+            todayEffectiveRoutine:
+                isTodayWeekday ? todayEffectiveRoutine : null,
+            isSlotDoneToday: isTodayWeekday && isMorningDoneToday,
+          );
+
+          await _scheduleSlot(
+            weekday: weekday,
+            slot: WidgetSlot.night,
+            slotEnabled: settings.nightEnabled,
+            pausedUntil: settings.pausedUntil,
+            time: settings.effectiveTimeFor(
+              weekday: weekday,
+              isMorning: false,
+            ),
+            now: now,
+            scheduleMode: scheduleMode,
+            plan: plan,
+            irritationMode: irritationMode,
+            weeklyDayRoutine: dayRoutine,
+            todaySlotOverride: isTodayWeekday ? todayOverride?.night : null,
+            todayEffectiveRoutine:
+                isTodayWeekday ? todayEffectiveRoutine : null,
+            isSlotDoneToday: isTodayWeekday && isNightDoneToday,
+          );
+        }
+      }
+
+      final effectiveToday =
+          todayEffectiveRoutine ?? plan.forDate(DateTime(now.year, now.month, now.day));
+      final hasAmStepsToday = effectiveToday.am.isNotEmpty;
+      final hasPmStepsToday = effectiveToday.pm.isNotEmpty;
+
+      // AMPM-045: 30-minute follow-up nudges for unchecked Morning/Night slots.
+      for (final slot in const [WidgetSlot.morning, WidgetSlot.night]) {
+        final isMorning = slot == WidgetSlot.morning;
+        final followUpAt = RoutineNotificationActions.computeFollowUpFireTime(
+          slotEnabled:
+              isMorning ? settings.morningEnabled : settings.nightEnabled,
+          followUpEnabled: settings.followUpEnabled,
+          isPaused: isPaused,
+          isSlotSkippedToday:
+              isMorning ? isMorningSkippedToday : isNightSkippedToday,
+          isSlotDoneToday: isMorning ? isMorningDoneToday : isNightDoneToday,
+          hasStepsToday: isMorning ? hasAmStepsToday : hasPmStepsToday,
+          slotTime: settings.effectiveTimeFor(
+            weekday: now.weekday,
+            isMorning: isMorning,
+          ),
           now: now,
-          scheduleMode: scheduleMode,
-          plan: plan,
-          irritationMode: irritationMode,
-          weeklyDayRoutine: dayRoutine,
-          todaySlotOverride: isTodayWeekday ? todayOverride?.morning : null,
-          todayEffectiveRoutine:
-              isTodayWeekday ? todayEffectiveRoutine : null,
-          isSlotDoneToday: isTodayWeekday && isMorningDoneToday,
         );
+        final followUpInQuietHours = followUpAt != null &&
+            settings.isInQuietHours(
+              ReminderTime(hour: followUpAt.hour, minute: followUpAt.minute),
+            );
+        if (followUpAt != null && !followUpInQuietHours) {
+          final msg = RoutineNotificationActions.followUpMessage(slot);
+          await _notificationService.scheduleWeeklyRoutineReminder(
+            id: RoutineNotificationActions.followUpNotificationId(slot),
+            title: msg.title,
+            body: msg.body,
+            scheduledDate: tz.TZDateTime(
+              now.location,
+              followUpAt.year,
+              followUpAt.month,
+              followUpAt.day,
+              followUpAt.hour,
+              followUpAt.minute,
+            ),
+            scheduleMode: scheduleMode,
+            payload: RoutineNotificationActions.payloadForSlot(slot),
+            repeatWeekly: false,
+            delayFirstFire: false,
+          );
+        }
+      }
 
-        await _scheduleSlot(
-          weekday: weekday,
-          slot: WidgetSlot.night,
-          slotEnabled: settings.nightEnabled,
-          pausedUntil: settings.pausedUntil,
-          time: settings.nightTime,
-          now: now,
+      // AMPM-047: Optional midday sunscreen reapply reminder.
+      final spfFireAt =
+          RoutineNotificationActions.computeSunscreenReapplyFireTime(
+        enabled: settings.sunscreenReapplyEnabled,
+        time: settings.resolveTimeOutsideQuietHours(
+          settings.sunscreenReapplyTime,
+        ),
+        now: now,
+        pausedUntil: settings.pausedUntil,
+      );
+      if (spfFireAt != null) {
+        await _notificationService.scheduleRoutinePrompt(
+          id: RoutineNotificationActions.sunscreenReapplyNotificationId,
+          title: RoutineNotificationActions.sunscreenReapplyTitle,
+          body: RoutineNotificationActions.sunscreenReapplyBody,
+          scheduledDate: tz.TZDateTime(
+            now.location,
+            spfFireAt.year,
+            spfFireAt.month,
+            spfFireAt.day,
+            spfFireAt.hour,
+            spfFireAt.minute,
+          ),
           scheduleMode: scheduleMode,
-          plan: plan,
-          irritationMode: irritationMode,
-          weeklyDayRoutine: dayRoutine,
-          todaySlotOverride: isTodayWeekday ? todayOverride?.night : null,
-          todayEffectiveRoutine:
-              isTodayWeekday ? todayEffectiveRoutine : null,
-          isSlotDoneToday: isTodayWeekday && isNightDoneToday,
+          payload: LocalNotificationService.payloadRoutineMorning,
+          repeatDaily: !isPaused,
+        );
+      }
+
+      // AMPM-048: Optional evening "streak at risk" prompt (neutral wording).
+      final isTodayDone = (!hasAmStepsToday || isMorningDoneToday) &&
+          (!hasPmStepsToday || isNightDoneToday) &&
+          (hasAmStepsToday || hasPmStepsToday);
+      final isTodayFullySkipped = isMorningSkippedToday && isNightSkippedToday;
+      final streakFireAt =
+          RoutineNotificationActions.computeStreakReminderFireTime(
+        enabled: settings.streakReminderEnabled,
+        isPaused: isPaused,
+        isTodayDone: isTodayDone,
+        isTodayFullySkipped: isTodayFullySkipped,
+        hasAnyStepsToday: hasAmStepsToday || hasPmStepsToday,
+        time: settings.resolveTimeOutsideQuietHours(
+          settings.streakReminderTime,
+        ),
+        now: now,
+      );
+      if (streakFireAt != null) {
+        await _notificationService.scheduleRoutinePrompt(
+          id: RoutineNotificationActions.streakReminderNotificationId,
+          title: RoutineNotificationActions.streakReminderTitle,
+          body: RoutineNotificationActions.streakReminderBody,
+          scheduledDate: tz.TZDateTime(
+            now.location,
+            streakFireAt.year,
+            streakFireAt.month,
+            streakFireAt.day,
+            streakFireAt.hour,
+            streakFireAt.minute,
+          ),
+          scheduleMode: scheduleMode,
+          payload: LocalNotificationService.payloadRoutineNight,
+          repeatDaily: false,
         );
       }
     } catch (e) {

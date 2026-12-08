@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.CalendarContract
 import android.provider.Settings
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -138,7 +139,55 @@ class AmPmWidgetBridgePlugin :
             "vibrateOnce" -> {
                 result.success(vibrateOnce(context))
             }
+            "addExpiryToCalendar" -> {
+                val title = call.argument<String>("title")
+                val description = call.argument<String>("description") ?: ""
+                val beginMillis = (call.argument<Number>("beginMillis"))?.toLong()
+                val endMillis = (call.argument<Number>("endMillis"))?.toLong()
+                if (title.isNullOrBlank() || beginMillis == null || endMillis == null) {
+                    result.success(false)
+                    return
+                }
+                result.success(
+                    openCalendarInsertIntent(
+                        context = context,
+                        activity = activityBinding?.activity,
+                        title = title,
+                        description = description,
+                        beginMillis = beginMillis,
+                        endMillis = endMillis,
+                    ),
+                )
+            }
             else -> result.notImplemented()
+        }
+    }
+
+    private fun openCalendarInsertIntent(
+        context: Context,
+        activity: Activity?,
+        title: String,
+        description: String,
+        beginMillis: Long,
+        endMillis: Long,
+    ): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_INSERT).apply {
+                data = CalendarContract.Events.CONTENT_URI
+                putExtra(CalendarContract.Events.TITLE, title)
+                putExtra(CalendarContract.Events.DESCRIPTION, description)
+                putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true)
+                putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, beginMillis)
+                putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMillis)
+                if (activity == null) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+            val target = activity ?: context
+            target.startActivity(intent)
+            true
+        } catch (_: Throwable) {
+            false
         }
     }
 
@@ -226,8 +275,7 @@ class AmPmWidgetBridgePlugin :
     }
 
     private fun captureWidgetPayload(intent: Intent?, deliverImmediately: Boolean): Boolean {
-        if (intent?.action != ACTION_OPEN_TODAY) return false
-        val payload = intent.getStringExtra(EXTRA_LAUNCH_PAYLOAD) ?: return false
+        val payload = intent?.getStringExtra(EXTRA_LAUNCH_PAYLOAD) ?: return false
         intent.removeExtra(EXTRA_LAUNCH_PAYLOAD)
         if (deliverImmediately && channel != null) {
             channel?.invokeMethod("openPayload", payload)
@@ -245,7 +293,11 @@ class AmPmWidgetBridgePlugin :
         const val BACKGROUND_CHANNEL_NAME = "com.example.am_pm/widget_background"
         const val ACTION_OPEN_TODAY = "com.example.am_pm.WIDGET_OPEN_TODAY"
         const val EXTRA_LAUNCH_PAYLOAD = "widget_payload"
-        private const val WIDGET_PROVIDER_CLASS_SUFFIX = ".RoutineWidgetProvider"
+        private val WIDGET_PROVIDER_SUFFIXES = listOf(
+            ".RoutineWidgetProvider",
+            ".StreakWidgetProvider",
+            ".ExpiringSoonWidgetProvider",
+        )
 
         @Volatile
         var activeChannel: MethodChannel? = null
@@ -274,17 +326,19 @@ class AmPmWidgetBridgePlugin :
         fun requestWidgetUpdate(context: Context) {
             val appContext = context.applicationContext
             val manager = AppWidgetManager.getInstance(appContext)
-            val provider = ComponentName(
-                appContext.packageName,
-                "${appContext.packageName}$WIDGET_PROVIDER_CLASS_SUFFIX",
-            )
-            val ids = manager.getAppWidgetIds(provider)
-            if (ids.isEmpty()) return
-            val updateIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).apply {
-                component = provider
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+            for (suffix in WIDGET_PROVIDER_SUFFIXES) {
+                val provider = ComponentName(
+                    appContext.packageName,
+                    "${appContext.packageName}$suffix",
+                )
+                val ids = manager.getAppWidgetIds(provider)
+                if (ids.isEmpty()) continue
+                val updateIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).apply {
+                    component = provider
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                }
+                appContext.sendBroadcast(updateIntent)
             }
-            appContext.sendBroadcast(updateIntent)
         }
     }
 }

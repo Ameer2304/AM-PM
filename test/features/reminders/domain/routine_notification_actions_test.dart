@@ -342,6 +342,7 @@ void main() {
           RoutineNotificationActions.overrideOneShotNotificationId(
             WidgetSlot.morning,
           ),
+          RoutineNotificationActions.followUpNotificationId(WidgetSlot.morning),
           RoutineNotificationActions.irritationOneShotNotificationId(
             dayIndex: 0,
             slot: WidgetSlot.morning,
@@ -385,6 +386,7 @@ void main() {
           RoutineNotificationActions.overrideOneShotNotificationId(
             WidgetSlot.night,
           ),
+          RoutineNotificationActions.followUpNotificationId(WidgetSlot.night),
           RoutineNotificationActions.irritationOneShotNotificationId(
             dayIndex: 0,
             slot: WidgetSlot.night,

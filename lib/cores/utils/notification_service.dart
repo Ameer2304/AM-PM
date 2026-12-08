@@ -328,6 +328,48 @@ class LocalNotificationService {
     }
   }
 
+  /// Schedules a lightweight reminder on the routine channel without slot
+  /// action buttons (used for midday sunscreen reapply and evening streak
+  /// check-in prompts; tapping opens Today).
+  Future<void> scheduleRoutinePrompt({
+    required int id,
+    required String title,
+    required String body,
+    required tz.TZDateTime scheduledDate,
+    required AndroidScheduleMode scheduleMode,
+    required String payload,
+    bool repeatDaily = false,
+  }) async {
+    try {
+      await flutterLocalNotificationsPlugin.zonedSchedule(
+        id,
+        title,
+        body,
+        scheduledDate,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            routineReminderChannelId,
+            routineReminderChannelName,
+            channelDescription: routineReminderChannelDescription,
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+        ),
+        payload: payload,
+        androidScheduleMode: scheduleMode,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        matchDateTimeComponents:
+            repeatDaily ? DateTimeComponents.time : null,
+      );
+    } catch (e) {
+      AppLogger.logError(
+        'Error scheduling routine prompt $id: $e',
+        tag: 'NotificationService',
+      );
+    }
+  }
+
   /// Schedules ONE one-shot snooze reminder for [slot] using its dedicated
   /// snooze ID (`2147483100` morning / `2147483101` night), replacing any
   /// previous pending snooze for that slot.

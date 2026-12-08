@@ -188,6 +188,81 @@ class ReminderSettingsNotifier extends StateNotifier<ReminderSettings> {
     return _saveNext(state.copyWith(nightTime: time));
   }
 
+  Future<bool> setWeekendTimesEnabled(bool enabled) async {
+    return _saveNext(state.copyWith(weekendTimesEnabled: enabled));
+  }
+
+  Future<bool> setWeekendMorningTime(ReminderTime time) async {
+    return _saveNext(state.copyWith(weekendMorningTime: time));
+  }
+
+  Future<bool> setWeekendNightTime(ReminderTime time) async {
+    return _saveNext(state.copyWith(weekendNightTime: time));
+  }
+
+  Future<bool> setQuietHoursEnabled(bool enabled) async {
+    return _saveNext(state.copyWith(quietHoursEnabled: enabled));
+  }
+
+  Future<bool> setQuietHoursStart(ReminderTime time) async {
+    return _saveNext(state.copyWith(quietHoursStart: time));
+  }
+
+  Future<bool> setQuietHoursEnd(ReminderTime time) async {
+    return _saveNext(state.copyWith(quietHoursEnd: time));
+  }
+
+  /// Toggles the 30-minute follow-up nudge for unchecked slots (`AMPM-045`).
+  Future<bool> setFollowUpEnabled(bool enabled) async {
+    return _saveNext(state.copyWith(followUpEnabled: enabled));
+  }
+
+  /// Toggles the midday sunscreen reapply reminder (`AMPM-047`). Requests
+  /// notification permission when enabling.
+  Future<ReminderToggleResult> setSunscreenReapplyEnabled(bool enabled) async {
+    if (enabled) {
+      final granted = await _notificationService.requestNotificationPermission();
+      if (!granted) {
+        if (state.sunscreenReapplyEnabled) {
+          await _saveNext(state.copyWith(sunscreenReapplyEnabled: false));
+        }
+        return ReminderToggleResult.permissionDenied;
+      }
+    }
+    final saved =
+        await _saveNext(state.copyWith(sunscreenReapplyEnabled: enabled));
+    return saved
+        ? ReminderToggleResult.saved
+        : ReminderToggleResult.saveFailed;
+  }
+
+  Future<bool> setSunscreenReapplyTime(ReminderTime time) async {
+    return _saveNext(state.copyWith(sunscreenReapplyTime: time));
+  }
+
+  /// Toggles the evening "streak at risk" prompt (`AMPM-048`). Requests
+  /// notification permission when enabling.
+  Future<ReminderToggleResult> setStreakReminderEnabled(bool enabled) async {
+    if (enabled) {
+      final granted = await _notificationService.requestNotificationPermission();
+      if (!granted) {
+        if (state.streakReminderEnabled) {
+          await _saveNext(state.copyWith(streakReminderEnabled: false));
+        }
+        return ReminderToggleResult.permissionDenied;
+      }
+    }
+    final saved =
+        await _saveNext(state.copyWith(streakReminderEnabled: enabled));
+    return saved
+        ? ReminderToggleResult.saved
+        : ReminderToggleResult.saveFailed;
+  }
+
+  Future<bool> setStreakReminderTime(ReminderTime time) async {
+    return _saveNext(state.copyWith(streakReminderTime: time));
+  }
+
   /// Pauses routine reminders for [days] calendar days starting today and
   /// records those dates so they do not break the streak.
   Future<bool> pauseForDays(int days, {DateTime? now}) async {

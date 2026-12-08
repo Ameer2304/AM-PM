@@ -147,6 +147,7 @@ Future<void> _handleActionHeadless(NotificationActionRequest request) async {
   await Hive.openBox(localCacheBox);
 
   final now = DateTime.now();
+  late final List<SkinCareProduct> products;
   late final RoutinePlan plan;
   late final DayRoutine dayRoutine;
   late final Map<String, DaySlotOverrides> overrides;
@@ -159,7 +160,7 @@ Future<void> _handleActionHeadless(NotificationActionRequest request) async {
 
   try {
     final session = SessionManager();
-    final products = _readProducts(session);
+    products = _readProducts(session);
     final routineConfig = _readRoutineConfig(session);
     plan = RoutinePlanner.generate(
       products,
@@ -251,6 +252,7 @@ Future<void> _handleActionHeadless(NotificationActionRequest request) async {
         effectiveDayRoutine: dayRoutine,
         morningSkipped: todayOverride?.isMorningSkipped == true,
         nightSkipped: todayOverride?.isNightSkipped == true,
+        products: products,
       );
       // Uses AmPmWidgetBridgePlugin registered on this headless FlutterEngine.
       await HomeWidgetService.instance.pushSnapshot(snapshot);
@@ -310,6 +312,7 @@ Future<void> dismissNotificationAndPreserveWeekly({
   final snoozeId = RoutineNotificationActions.snoozeNotificationId(slot);
   final overrideOneShotId =
       RoutineNotificationActions.overrideOneShotNotificationId(slot);
+  final followUpId = RoutineNotificationActions.followUpNotificationId(slot);
   final todayModeOneShotId =
       RoutineNotificationActions.irritationOneShotNotificationId(
     dayIndex: 0,
@@ -317,6 +320,7 @@ Future<void> dismissNotificationAndPreserveWeekly({
   );
   await _safeCancel(plugin, snoozeId);
   await _safeCancel(plugin, overrideOneShotId);
+  await _safeCancel(plugin, followUpId);
   await _safeCancel(plugin, todayModeOneShotId);
 
   if (notificationId == null ||

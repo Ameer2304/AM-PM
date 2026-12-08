@@ -132,7 +132,7 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
           targetSet.length == allowedIds.length &&
           dateKey == StreakCalculator.dateKey(DateTime.now())) {
         final slot = isMorning ? WidgetSlot.morning : WidgetSlot.night;
-        await _cancelPendingSnooze(slot);
+        await _cancelPendingSnooze(slot, cancelStreakPrompt: done);
       }
       return true;
     } catch (e) {
@@ -161,9 +161,10 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
     );
     final isToday =
         StreakCalculator.dateKey(date) == StreakCalculator.dateKey(DateTime.now());
+    final todayDone = updated[StreakCalculator.dateKey(date)]?.done == true;
     if (identical(updated, latest)) {
       if (isToday) {
-        await _cancelPendingSnooze(slot);
+        await _cancelPendingSnooze(slot, cancelStreakPrompt: todayDone);
       }
       return true;
     }
@@ -171,7 +172,7 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
       await _persist(updated);
       state = updated;
       if (isToday) {
-        await _cancelPendingSnooze(slot);
+        await _cancelPendingSnooze(slot, cancelStreakPrompt: todayDone);
       }
       return true;
     } catch (e) {
@@ -246,10 +247,16 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
       state = Map<String, DailyLogRecord>.unmodifiable(updated);
       if (dateKey == StreakCalculator.dateKey(DateTime.now())) {
         if (amPlanIds.isNotEmpty && effectiveAm.length == amPlanIds.length) {
-          await _cancelPendingSnooze(WidgetSlot.morning);
+          await _cancelPendingSnooze(
+            WidgetSlot.morning,
+            cancelStreakPrompt: done,
+          );
         }
         if (pmPlanIds.isNotEmpty && effectivePm.length == pmPlanIds.length) {
-          await _cancelPendingSnooze(WidgetSlot.night);
+          await _cancelPendingSnooze(
+            WidgetSlot.night,
+            cancelStreakPrompt: done,
+          );
         }
       }
       return true;
@@ -380,16 +387,22 @@ class DailyLogNotifier extends StateNotifier<Map<String, DailyLogRecord>> {
     }
   }
 
-  Future<void> _cancelPendingSnooze(WidgetSlot slot) async {
+  Future<void> _cancelPendingSnooze(
+    WidgetSlot slot, {
+    bool cancelStreakPrompt = false,
+  }) async {
     final cancel = _cancelNotification;
     if (cancel == null) return;
     for (final id in [
       RoutineNotificationActions.snoozeNotificationId(slot),
       RoutineNotificationActions.overrideOneShotNotificationId(slot),
+      RoutineNotificationActions.followUpNotificationId(slot),
       RoutineNotificationActions.irritationOneShotNotificationId(
         dayIndex: 0,
         slot: slot,
       ),
+      if (cancelStreakPrompt)
+        RoutineNotificationActions.streakReminderNotificationId,
     ]) {
       try {
         await cancel(id);

@@ -1,4 +1,5 @@
 import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/features/about/diagnostic_logs_view.dart';
 import 'package:am_pm/features/about/whats_new.dart';
 
 class AboutView extends StatelessWidget {
@@ -167,6 +168,47 @@ class AboutView extends StatelessWidget {
                     text:
                         'Boot receiver: Restore pending local alarms after your phone reboots or the app updates.',
                     isDark: isDark,
+                  ),
+                ],
+              ),
+            ),
+            16.h.verticalSpace,
+            _AboutCard(
+              isDark: isDark,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextWidget(
+                    'Diagnostics',
+                    fontSize: kfsMedium,
+                    fontWeight: w600,
+                    textColor: isDark ? Colors.white : Palette.text2,
+                  ),
+                  6.h.verticalSpace,
+                  TextWidget(
+                    'View local logs from this session for troubleshooting. Nothing is sent over the network.',
+                    fontSize: kfsVeryTiny,
+                    fontWeight: w400,
+                    textColor: isDark ? Colors.white70 : Palette.text1,
+                  ),
+                  10.h.verticalSpace,
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const DiagnosticLogsView(),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.article_outlined, size: 18),
+                    label: const Text('Diagnostic logs'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Palette.primaryColor,
+                      side: const BorderSide(color: Palette.primaryColor),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
                   ),
                 ],
               ),
