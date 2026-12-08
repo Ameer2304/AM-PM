@@ -59,6 +59,8 @@ android/.kotlin/
 .gemini/
 .antigravity/
 _to_review/
+graphify-out/
+skills-lock.json
 # Widget Preview related
 .widget_preview/
 
