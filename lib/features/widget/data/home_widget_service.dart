@@ -86,6 +86,11 @@ class HomeWidgetService {
 
   static const MethodChannel _channel = MethodChannel(_widgetChannelName);
 
+  @visibleForTesting
+  static bool? isAndroidOverride;
+
+  static bool get _isAndroid => isAndroidOverride ?? Platform.isAndroid;
+
   bool _initialized = false;
   Future<void> Function(WidgetSlot? slot)? _onMarkSlotDone;
   Future<void> Function()? _onRefreshWidget;
@@ -228,7 +233,7 @@ class HomeWidgetService {
     required String productName,
     required DateTime expiryDate,
   }) async {
-    if (!Platform.isAndroid) return false;
+    if (!_isAndroid) return false;
     final startUtc = DateTime.utc(
       expiryDate.year,
       expiryDate.month,

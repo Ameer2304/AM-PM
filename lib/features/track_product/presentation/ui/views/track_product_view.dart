@@ -515,12 +515,13 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
         (product.emptyCount + 1).clamp(0, SkinCareProduct.maxEmptyCount);
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: isDark ? Palette.text2 : Palette.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       builder: (sheetContext) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: EdgeInsets.all(16.h),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -568,6 +569,10 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
                       emptyCount: nextEmpties,
                     ),
                   );
+                  if (!ok) {
+                    Toast.showSaveErrorToast();
+                    return;
+                  }
                   await ref.read(wishlistProvider.notifier).addItem(
                         WishlistItem(
                           id: 'wl_${DateTime.now().microsecondsSinceEpoch}',
@@ -577,13 +582,9 @@ class _TrackProductViewState extends ConsumerState<TrackProductView> {
                           actives: product.actives,
                         ),
                       );
-                  if (!ok) {
-                    Toast.showSaveErrorToast();
-                  } else {
-                    Toast.showWarningToast(
-                      message: 'Marked finished and added to wishlist.',
-                    );
-                  }
+                  Toast.showWarningToast(
+                    message: 'Marked finished and added to wishlist.',
+                  );
                 },
               ),
               ListTile(
@@ -850,11 +851,13 @@ class _ProductCard extends StatelessWidget {
                                 color: isDark ? Colors.white : Palette.text2,
                               ),
                               8.w.horizontalSpace,
-                              TextWidget(
-                                'Edit',
-                                fontWeight: w500,
-                                textColor:
-                                    isDark ? Colors.white : Palette.text2,
+                              Flexible(
+                                child: TextWidget(
+                                  'Edit',
+                                  fontWeight: w500,
+                                  textColor:
+                                      isDark ? Colors.white : Palette.text2,
+                                ),
                               ),
                             ],
                           ),
@@ -869,11 +872,13 @@ class _ProductCard extends StatelessWidget {
                                 color: isDark ? Colors.white : Palette.text2,
                               ),
                               8.w.horizontalSpace,
-                              TextWidget(
-                                'Empty...',
-                                fontWeight: w500,
-                                textColor:
-                                    isDark ? Colors.white : Palette.text2,
+                              Flexible(
+                                child: TextWidget(
+                                  'Empty...',
+                                  fontWeight: w500,
+                                  textColor:
+                                      isDark ? Colors.white : Palette.text2,
+                                ),
                               ),
                             ],
                           ),
@@ -889,11 +894,13 @@ class _ProductCard extends StatelessWidget {
                                   color: isDark ? Colors.white : Palette.text2,
                                 ),
                                 8.w.horizontalSpace,
-                                TextWidget(
-                                  'Add expiry to calendar',
-                                  fontWeight: w500,
-                                  textColor:
-                                      isDark ? Colors.white : Palette.text2,
+                                Flexible(
+                                  child: TextWidget(
+                                    'Add expiry to calendar',
+                                    fontWeight: w500,
+                                    textColor:
+                                        isDark ? Colors.white : Palette.text2,
+                                  ),
                                 ),
                               ],
                             ),
@@ -908,10 +915,12 @@ class _ProductCard extends StatelessWidget {
                                 color: Palette.red,
                               ),
                               8.w.horizontalSpace,
-                              const TextWidget(
-                                'Delete',
-                                fontWeight: w500,
-                                textColor: Palette.red,
+                              const Flexible(
+                                child: TextWidget(
+                                  'Delete',
+                                  fontWeight: w500,
+                                  textColor: Palette.red,
+                                ),
                               ),
                             ],
                           ),

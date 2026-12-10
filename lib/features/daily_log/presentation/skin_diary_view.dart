@@ -16,12 +16,14 @@ class SkinDiaryView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final entries = ref.watch(skinDiaryProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final photoEntries = entries
         .where((e) => e.photoPath != null && File(e.photoPath!).existsSync())
         .toList();
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 56 + 24 * (textScale - 1.0).clamp(0.0, 1.5),
         title: TextWidget(
           'Skin diary',
           fontSize: kfsLarge,
@@ -219,15 +221,16 @@ class SkinDiaryView extends ConsumerWidget {
                       textColor: isDark ? Colors.white : Palette.text2,
                     ),
                     12.h.verticalSpace,
-                    Row(
+                    Wrap(
+                      spacing: 8.w,
+                      runSpacing: 4.h,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Expanded(
-                          child: TextWidget(
-                            'Date: ${DateFormat('d MMM yyyy').format(selectedDate)}',
-                            fontSize: kfsTiny,
-                            fontWeight: w500,
-                            textColor: isDark ? Colors.white : Palette.text2,
-                          ),
+                        TextWidget(
+                          'Date: ${DateFormat('d MMM yyyy').format(selectedDate)}',
+                          fontSize: kfsTiny,
+                          fontWeight: w500,
+                          textColor: isDark ? Colors.white : Palette.text2,
                         ),
                         TextButton(
                           onPressed: () async {
@@ -274,7 +277,10 @@ class SkinDiaryView extends ConsumerWidget {
                       ],
                     ),
                     12.h.verticalSpace,
-                    Row(
+                    Wrap(
+                      spacing: 8.w,
+                      runSpacing: 8.h,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         if (photoPath != null && File(photoPath!).existsSync())
                           ClipRRect(
@@ -285,7 +291,7 @@ class SkinDiaryView extends ConsumerWidget {
                               height: 52,
                               fit: BoxFit.cover,
                             ),
-                          ).padding(right: 10.w),
+                          ),
                         OutlinedButton.icon(
                           onPressed: () async {
                             final picked = await FilePicker.pickFile(
@@ -473,15 +479,21 @@ class SkinDiaryView extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      TextWidget(
-                        'Before (${fmt.format(before.date)})',
-                        fontSize: 11,
-                        textColor: isDark ? Colors.white70 : Palette.text1,
+                      Expanded(
+                        child: TextWidget(
+                          'Before (${fmt.format(before.date)})',
+                          fontSize: 11,
+                          textColor: isDark ? Colors.white70 : Palette.text1,
+                        ),
                       ),
-                      TextWidget(
-                        'After (${fmt.format(after.date)})',
-                        fontSize: 11,
-                        textColor: isDark ? Colors.white70 : Palette.text1,
+                      8.w.horizontalSpace,
+                      Expanded(
+                        child: TextWidget(
+                          'After (${fmt.format(after.date)})',
+                          fontSize: 11,
+                          textAlign: TextAlign.end,
+                          textColor: isDark ? Colors.white70 : Palette.text1,
+                        ),
                       ),
                     ],
                   ),
