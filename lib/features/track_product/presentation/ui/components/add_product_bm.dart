@@ -4,12 +4,15 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/cores/network/online_features_notifier.dart';
 import 'package:am_pm/features/track_product/domain/avoid_list.dart';
 import 'package:am_pm/features/track_product/domain/ingredient_dictionary.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/track_product/domain/product_catalog.dart';
+import 'package:am_pm/features/track_product/domain/product_lookup.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/avoid_list_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/currency_label_notifier.dart';
+import 'package:am_pm/features/track_product/presentation/ui/components/online_lookup_sheet.dart';
 import 'package:am_pm/features/track_product/track_product.dart';
 
 import '../../../domain/entities/expiry_reminder.dart';
@@ -85,6 +88,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
 
   String? _productNameError;
   String? _priceError;
+  String? _onlinePrefillSummary;
   bool _isSaving = false;
   bool _showCatalogSuggestions = false;
 
@@ -235,6 +239,60 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
     }
   }
 
+  /// Applies an INCI ingredient string through the shared offline
+  /// [IngredientDictionary.parseIngredientList] path used by Paste ingredients.
+  IngredientParseResult _parseAndApplyIngredients(
+    String ingredientsText, {
+    required bool replaceExisting,
+  }) {
+    final parsed = IngredientDictionary.parseIngredientList(ingredientsText);
+    if (replaceExisting) {
+      _selectedActives = Set<ActiveIngredient>.from(parsed.detectedActives);
+    } else {
+      _selectedActives.addAll(parsed.detectedActives);
+    }
+    return parsed;
+  }
+
+  Future<void> _openOnlineLookupSheet() async {
+    FocusScope.of(context).unfocus();
+    final picked = await showModalBottomSheet<OnlineProductResult>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(sheetContext).size.height * 0.85,
+        ),
+        child: OnlineLookupSheet(
+          initialQuery: _controller.text.trim(),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+
+    setState(() {
+      _controller.text = picked.displayName;
+      _productNameError = null;
+      _showCatalogSuggestions = false;
+      if (picked.ingredientsText.isNotEmpty) {
+        final parsed = _parseAndApplyIngredients(
+          picked.ingredientsText,
+          replaceExisting: true,
+        );
+        final count = parsed.detectedActives.length;
+        final activeText = count == 0
+            ? 'no tracked actives detected'
+            : '$count active${count == 1 ? '' : 's'} detected';
+        _onlinePrefillSummary =
+            'Prefilled from ${picked.sourceName} ($activeText). Review Type, Use time, and actives before saving.';
+      } else {
+        _onlinePrefillSummary =
+            'Prefilled from ${picked.sourceName} (no ingredients listed). Review Type, Use time, and actives before saving.';
+      }
+    });
+  }
+
   Future<void> _onSave() async {
     final nameOk = _validateProductName(_controller.text);
     final priceOk = _validatePrice(_priceController.text);
@@ -344,6 +402,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onlineFeatures = ref.watch(onlineFeaturesProvider);
     final currencyLabel = ref.watch(currencyLabelProvider);
     final avoidList = ref.watch(avoidListProvider);
     final avoidMatchLine = AvoidListRules.formatMatchLine(
@@ -373,11 +432,50 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextWidget(
-                    "Product name",
-                    fontWeight: w500,
-                    fontSize: kfsTiny,
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8.w,
+                      runSpacing: 4.h,
+                      children: [
+                        TextWidget(
+                          "Product name",
+                          fontWeight: w500,
+                          fontSize: kfsTiny,
+                        ),
+                        if (onlineFeatures)
+                          TextButton.icon(
+                            onPressed: _openOnlineLookupSheet,
+                            icon: const Icon(Icons.search, size: 16),
+                            label: const Text('Find online'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: Palette.primaryColor,
+                              padding: EdgeInsets.symmetric(horizontal: 6.w),
+                              minimumSize: const Size(0, 36),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                      ],
+                    ),
                   ).padding(bottom: 6.h),
+                  if (_onlinePrefillSummary != null)
+                    Container(
+                      width: double.infinity,
+                      margin: EdgeInsets.only(bottom: 10.h),
+                      padding: EdgeInsets.all(10.h),
+                      decoration: BoxDecoration(
+                        color: Palette.primaryColor.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: TextWidget(
+                        _onlinePrefillSummary!,
+                        fontSize: kfsVeryTiny,
+                        fontWeight: w400,
+                        textColor: isDark ? Colors.white : Palette.text2,
+                      ),
+                    ),
                   TextFieldWidget(
                     textController: _controller,
                     hintText: "Product name",

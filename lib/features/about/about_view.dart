@@ -123,13 +123,19 @@ class AboutView extends StatelessWidget {
                   10.h.verticalSpace,
                   _BulletLine(
                     text:
-                        'Works fully offline with no accounts, no sign-in, no cloud sync, and no telemetry.',
+                        'Core shelf, routine rules, checklist, reminders, and backups work fully offline with no accounts, no sign-in, no cloud sync, and no telemetry.',
                     isDark: isDark,
                   ),
                   8.h.verticalSpace,
                   _BulletLine(
                     text:
-                        "All data stays on your device inside the app's private storage.",
+                        'Optional online product lookup (can be turned off in Settings -> Online features) sends only the search text you type to Open Beauty Facts over HTTPS when you tap Search. Nothing runs in the background, and no shelf, log, photo, or note data is sent.',
+                    isDark: isDark,
+                  ),
+                  8.h.verticalSpace,
+                  _BulletLine(
+                    text:
+                        "All your saved data stays on your device inside the app's private storage.",
                     isDark: isDark,
                   ),
                   8.h.verticalSpace,
@@ -146,6 +152,12 @@ class AboutView extends StatelessWidget {
                     textColor: isDark ? Colors.white : Palette.text2,
                   ),
                   8.h.verticalSpace,
+                  _BulletLine(
+                    text:
+                        'Internet: Used only when you tap Search in optional online product lookup (HTTPS only; can be disabled in Settings).',
+                    isDark: isDark,
+                  ),
+                  6.h.verticalSpace,
                   _BulletLine(
                     text:
                         'Notifications: Display Morning/Night routine reminders and product expiry reminders on Android 13+.',
@@ -167,6 +179,27 @@ class AboutView extends StatelessWidget {
                   _BulletLine(
                     text:
                         'Boot receiver: Restore pending local alarms after your phone reboots or the app updates.',
+                    isDark: isDark,
+                  ),
+                ],
+              ),
+            ),
+            16.h.verticalSpace,
+            _AboutCard(
+              isDark: isDark,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextWidget(
+                    'Data sources & licenses',
+                    fontSize: kfsMedium,
+                    fontWeight: w600,
+                    textColor: isDark ? Colors.white : Palette.text2,
+                  ),
+                  10.h.verticalSpace,
+                  _BulletLine(
+                    text:
+                        'Open Beauty Facts (world.openbeautyfacts.org) — Open Database License (ODbL) v1.0. Optional online product search for names, brands, and ingredient lists.',
                     isDark: isDark,
                   ),
                 ],

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/cores/network/http_json_client.dart';
 import 'package:am_pm/features/about/about_view.dart';
 import 'package:am_pm/features/about/diagnostic_logs_view.dart';
 import 'package:am_pm/features/about/whats_new.dart';
@@ -28,6 +29,7 @@ import 'package:am_pm/features/track_product/presentation/notifiers/avoid_list_n
 import 'package:am_pm/features/track_product/presentation/notifiers/ingredient_notes_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
 import 'package:am_pm/features/track_product/presentation/ui/components/add_product_bm.dart';
+import 'package:am_pm/features/track_product/presentation/ui/components/online_lookup_sheet.dart';
 import 'package:am_pm/features/track_product/presentation/ui/views/avoid_list_view.dart';
 import 'package:am_pm/features/track_product/presentation/ui/views/ingredient_guide_view.dart';
 import 'package:am_pm/features/track_product/presentation/ui/views/track_product_view.dart';
@@ -2266,4 +2268,92 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
+
+  testWidgets(
+      'OnlineLookupSheet results, empty, and offline states wrap cleanly at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final dark in [false, true]) {
+      final store = _FakeKeyValueStore();
+      var mode = 'results';
+      final fakeClient = _InlineFakeHttpClient((_) async {
+        if (mode == 'offline') {
+          throw const NetworkException(NetworkErrorKind.offline, 'offline');
+        }
+        if (mode == 'empty') {
+          return {'products': <dynamic>[]};
+        }
+        return {
+          'products': [
+            {
+              'product_name': 'Low pH Good Morning Gel Cleanser',
+              'brands': 'COSRX',
+              'ingredients_text_en': 'Water, Cocamidopropyl Betaine, Betaine Salicylate',
+            },
+          ],
+        };
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionManagerProvider
+                .overrideWithValue(SessionManager(store: store)),
+            httpJsonClientProvider.overrideWithValue(fakeClient),
+          ],
+          child: MaterialApp(
+            theme: dark ? AmPmTheme.darkTheme : AmPmTheme.lightTheme,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(2.0),
+              ),
+              child: child!,
+            ),
+            home: const Scaffold(
+              body: OnlineLookupSheet(initialQuery: 'cosrx'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Results state
+      await tester.tap(find.widgetWithText(FilledButton, 'Search'));
+      await tester.pumpAndSettle();
+      expect(find.text('COSRX'), findsOneWidget);
+      expect(find.text('Low pH Good Morning Gel Cleanser'), findsOneWidget);
+      expect(find.text('Source: Open Beauty Facts'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Empty state
+      mode = 'empty';
+      await tester.tap(find.widgetWithText(FilledButton, 'Search'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('No matching products found'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Offline error state
+      mode = 'offline';
+      await tester.tap(find.widgetWithText(FilledButton, 'Search'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('No connection. You can still add the product by hand.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+}
+
+class _InlineFakeHttpClient implements HttpJsonClient {
+  final Future<Object?> Function(Uri uri) _handler;
+  _InlineFakeHttpClient(this._handler);
+
+  @override
+  Future<Object?> getJson(Uri uri) => _handler(uri);
 }
