@@ -1,6 +1,12 @@
 /// Short What's New bullets per semantic version (`x.y.z`), shown on the About screen.
 /// Checked by `tool/release.ps1` and `test/features/about/about_test.dart`.
 const Map<String, List<String>> kWhatsNewByVersion = {
+  '1.18.0': [
+    'Optional online product lookup ("Find online" in Add/Edit product) powered by Open Beauty Facts over HTTPS.',
+    'Tapping a match prefills the product name and runs the same offline INCI active detection so you review before saving.',
+    'New Settings > Online features toggle (default ON) lets you turn off online lookup anytime while keeping the full offline core working.',
+    'Strict HTTPS-only networking (no cleartext traffic, 10 s timeout, 1 MB cap) with zero background requests, accounts, or analytics.',
+  ],
   '1.17.1': [
     'Material Design 3 Expressive refresh with tonal palettes, rounded 20dp/28dp cards & sheets, pill buttons, and native M3 navigation bar.',
     'Reduced-motion support via AmPmMotion respecting Android "Remove animations" across navigation, Today checklist transitions, and expandable cards.',
