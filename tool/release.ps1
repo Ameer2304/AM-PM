@@ -31,6 +31,15 @@ $PackageName = 'com.example.am_pm'
 $AbiCodeOffset = @{ 'arm64' = 2000; 'x86_64' = 4000 }
 # The one known analyzer info (AMPM-036); any other analyzer issue stops the release.
 $KnownAnalyzerInfo = 'cores[\\/]cores\.dart:3:1.*deprecated_member_use'
+# Exact expected release APK permission set (previous 5 + INTERNET for optional online lookup).
+$ExpectedPermissions = @(
+  'android.permission.INTERNET',
+  'android.permission.POST_NOTIFICATIONS',
+  'android.permission.RECEIVE_BOOT_COMPLETED',
+  'android.permission.USE_EXACT_ALARM',
+  'android.permission.VIBRATE',
+  'com.example.am_pm.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+) | Sort-Object
 
 function Step([string]$Text) { Write-Host "`n== $Text" -ForegroundColor Cyan }
 
@@ -193,8 +202,29 @@ try {
   if ($Emulator) { Copy-Verified $x64 (Join-Path 'dist' "AM-PM-$versionName-x86_64.apk") }
 
   Step 'Permissions (aapt2 dump permissions)'
-  $perms = Invoke-Capture $tools.Aapt2 @('dump', 'permissions', $distArm64)
-  $perms.Lines | Where-Object { $_ -like 'uses-permission*' } | ForEach-Object { Write-Host "  $_" }
+  $permCheckApks = @($distArm64)
+  if ($Emulator) { $permCheckApks += (Join-Path 'dist' "AM-PM-$versionName-x86_64.apk") }
+  foreach ($apkToCheck in $permCheckApks) {
+    $apkLeaf = Split-Path -Leaf $apkToCheck
+    $perms = Invoke-Capture $tools.Aapt2 @('dump', 'permissions', $apkToCheck)
+    if ($perms.Code -ne 0) { throw "aapt2 dump permissions failed for $apkLeaf." }
+    $foundPerms = @(
+      $perms.Lines |
+        ForEach-Object {
+          if ($_ -match "^uses-permission[^:]*:\s*name='([^']+)'") { $Matches[1] }
+        } |
+        Sort-Object -Unique
+    )
+    if ($apkToCheck -eq $distArm64) {
+      $foundPerms | ForEach-Object { Write-Host "  uses-permission: name='$_'" }
+    }
+    $missing = @($ExpectedPermissions | Where-Object { $foundPerms -notcontains $_ })
+    $extra = @($foundPerms | Where-Object { $ExpectedPermissions -notcontains $_ })
+    if ($missing.Count -gt 0 -or $extra.Count -gt 0 -or $foundPerms.Count -ne $ExpectedPermissions.Count) {
+      throw "Permission mismatch in $apkLeaf (expected $($ExpectedPermissions.Count), found $($foundPerms.Count)). Missing: [$($missing -join ', ')], Extra: [$($extra -join ', ')]."
+    }
+  }
+  Write-Host "  OK: exact $($ExpectedPermissions.Count) expected permissions verified"
 
   if (-not $KeepOld) {
     $old = @(Get-ChildItem -Path 'dist' -Filter 'AM-PM-*.apk' | Where-Object { $_.Name -notlike "AM-PM-$versionName-*" })

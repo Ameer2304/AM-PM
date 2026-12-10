@@ -2226,4 +2226,44 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
+
+  testWidgets(
+      'Settings Online features switch wraps cleanly at textScale 2.0 in light and dark mode',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    for (final dark in [false, true]) {
+      final store = _FakeKeyValueStore();
+      await tester.pumpWidget(
+        _wrapAtScale2(const RemindersView(), store, dark: dark),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.textContaining('Only text you type into a lookup is sent'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Online features'), findsAtLeastNWidgets(1));
+      expect(
+        find.textContaining('Only text you type into a lookup is sent'),
+        findsOneWidget,
+      );
+
+      // Toggle OFF and verify the short offline note wraps cleanly too.
+      await tester.tap(
+        find.textContaining('Only text you type into a lookup is sent'),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Online lookup is hidden while this is off.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
 }

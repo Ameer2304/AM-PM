@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:am_pm/cores/cores.dart';
+import 'package:am_pm/cores/network/online_features_notifier.dart';
 import 'package:am_pm/features/about/about_view.dart';
 import 'package:am_pm/features/onboarding/domain/demo_data.dart';
 import 'package:am_pm/features/onboarding/presentation/onboarding_wizard_view.dart';
@@ -262,6 +263,8 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
     final themeNotifier = ref.read(themeModeProvider.notifier);
     final themeOptions = ref.watch(themeOptionsProvider);
     final themeOptionsNotifier = ref.read(themeOptionsProvider.notifier);
+    final onlineFeatures = ref.watch(onlineFeaturesProvider);
+    final onlineFeaturesNotifier = ref.read(onlineFeaturesProvider.notifier);
     final currencyLabel = ref.watch(currencyLabelProvider);
     final avoidList = ref.watch(avoidListProvider);
     final lastBackup = ref.watch(lastBackupProvider);
@@ -842,6 +845,20 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
                   ),
                 ],
               ),
+            ),
+            24.h.verticalSpace,
+            TextWidget(
+              'Online features',
+              fontSize: kfsMedium,
+              fontWeight: w600,
+              textColor: isDark ? Colors.white : Palette.text2,
+            ),
+            10.h.verticalSpace,
+            _OnlineFeaturesCard(
+              enabled: onlineFeatures,
+              isDark: isDark,
+              onToggle: (v) =>
+                  _runSave(() => onlineFeaturesNotifier.setEnabled(v)),
             ),
             24.h.verticalSpace,
             TextWidget(
@@ -2115,6 +2132,89 @@ class _DualTimeSwitchCard extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _OnlineFeaturesCard extends StatelessWidget {
+  final bool enabled;
+  final bool isDark;
+  final ValueChanged<bool> onToggle;
+
+  const _OnlineFeaturesCard({
+    required this.enabled,
+    required this.isDark,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(16.h),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AmPmShapes.cardRadius),
+        border: Border.all(
+          color: cs.outlineVariant.withValues(alpha: 0.5),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          MergeSemantics(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => onToggle(!enabled),
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 4.h),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          TextWidget(
+                            'Online features',
+                            fontSize: kfsTiny,
+                            fontWeight: w500,
+                            textColor: isDark ? Colors.white : Palette.text2,
+                          ),
+                          4.h.verticalSpace,
+                          TextWidget(
+                            'Only text you type into a lookup is sent, only when you tap Search. Nothing in the background, no analytics, no accounts.',
+                            fontSize: kfsVeryTiny,
+                            fontWeight: w400,
+                            textColor: isDark ? Colors.white70 : Palette.text1,
+                          ),
+                        ],
+                      ),
+                    ),
+                    8.w.horizontalSpace,
+                    Switch(
+                      value: enabled,
+                      onChanged: onToggle,
+                      activeTrackColor: Palette.primaryColor,
+                      activeThumbColor: Colors.white,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (!enabled) ...[
+            8.h.verticalSpace,
+            TextWidget(
+              'Online lookup is hidden while this is off. All offline features keep working.',
+              fontSize: kfsVeryTiny,
+              fontWeight: w400,
+              textColor: isDark ? Colors.white70 : Palette.text1,
             ),
           ],
         ],
