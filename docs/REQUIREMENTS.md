@@ -1,7 +1,7 @@
 # AM/PM Requirements
 
-- **Version:** `1.16.0` (`1.16.0+25`)
-- **Last updated:** 2026-12-07
+- **Version:** `1.17.1` (`1.17.1+27`)
+- **Last updated:** 2026-12-09
 
 ## 1. Purpose & Problem Statement
 
@@ -21,11 +21,11 @@
 
 ### In Scope
 
-- Product shelf management (CRUD, categories, use times, actives, optional step notes, optional 0–10 min wait times, optional 1–5 ratings, optional Testing flag, optional lifecycle status with Shelf filter chips, optional purchase price/date with customizable currency label, informational Ingredients to avoid list, opened/expiry dates, search, sort, expiry badges).
-- Deterministic 7-day AM/PM routine generation with configurable weekly strong-active and mask frequency.
-- Daily Today checklist (including optional in-app step wait timers, optional Minimal mode, optional daily skin check-in tags, single-day skip/swap overrides with optional skip reason tags and Undo, and Irritation Mode with optional gentle restart), streak counter, and History calendar.
-- Local Morning/Night routine reminders (with pause windows) and product expiry reminders.
-- Light/dark/system theming and Android home screen widget.
+- Product shelf management (CRUD, categories, use times, actives including azelaic acid/vitamin C/BHA/benzoyl peroxide/tranexamic acid, optional step notes, optional 0–10 min wait times, optional 1–5 ratings, optional Testing flag, optional lifecycle status with Shelf filter chips, optional purchase price/date with customizable currency label, optional active concentration, stored PAO months `1..60`, local product photos and empties counter + Empty quick actions, offline product catalog autocomplete, offline INCI paste-ingredients parser, "What if I buy this?" checker & wishlist, routine gap analyzer, add-expiry-to-calendar intent, informational Ingredients to avoid list, searchable offline Ingredient guide with personal notes, opened/expiry dates, search, sort, expiry badges).
+- Deterministic 7-day AM/PM routine generation with configurable weekly strong-active and mask frequency, pair-by-pair active compatibility matrix, confirm-only retinol ramp-up, routine templates, weekday pinning & step-order locks, travel mode with carry-on volume checks, owned shelf product alternatives, and body/targeted zone routines with cross-zone tracking.
+- Daily Today checklist (including optional in-app step wait timers, optional Minimal mode, optional daily skin check-in tags, Tonight decision card, single-day skip/swap overrides with optional skip reason tags and Undo, and Irritation Mode with optional gentle restart), streak counter, History calendar, descriptive Check-in patterns, and local-only Skin diary with photos, zone tags, notes, and before/after slider.
+- Local Morning/Night routine reminders (with pause windows, weekend times, quiet hours, 30-min follow-up nudges, sunscreen reapply, and evening streak check-in) and product expiry reminders.
+- Material Design 3 Expressive light/dark/AMOLED/system theming with 5 accent palettes, reduced-motion-aware `AmPmMotion`, onboarding wizard with demo mode, diagnostic logs viewer, Android Quick Settings tile, launcher shortcuts, and Routine/Streak/Expiring soon home screen widgets.
 - Offline JSON backup export and validated atomic restore, plus UTF-8 CSV history export.
 - Direct shortcut from Settings to Android's system notification channel settings (`am_pm_reminders`).
 
@@ -52,11 +52,11 @@
   - Acceptance: Dismissing either card persists its flag in Hive (`am_pm_hint_today_dismissed`, `am_pm_hint_shelf_dismissed`) so it does not reappear.
   - Acceptance: The Add/Edit sheet displays an inline actives helper line (`Tick every active listed on the label.`).
   - Status: `Implemented`
-- **FR-004** — The app shall compute expiry dates automatically from opened date and period-after-opening (PAO).
+- **FR-004** — The app shall compute and persist expiry dates from opened date and period-after-opening (PAO).
   - Acceptance: Selecting a PAO duration (`3M`, `6M`, `12M`, `18M`, `24M`, `36M`) in the Add/Edit product sheet with an opened date calculates `expiryDate` via `addMonthsClamped` (clamping to month end, e.g. `31 Jan + 1M = 28/29 Feb`), displays helper text (`Expiry set from opened date + <N>M. You can change it.`), disables chips with `"Set the opened date first"` when no opened date is set, clears only the helper text when re-tapping the selected chip, and enforces `isReminderValid` so impossible reminders are rejected with the existing toast.
+  - Acceptance: `SkinCareProduct` stores optional `paoMonths` (`1..60`, omitted in JSON when `null`, lenient local read), `effectiveExpiryDate` falls back to `addMonthsClamped(openedDate, paoMonths)` when `expiryDate` is `null`, Shelf cards display `PAO: <N>M`, `AddProductBottomSheet` recomputes expiry when `openedDate` changes while a PAO is set, and `schemaVersion: 1` backups round-trip and validate `paoMonths`.
   - Acceptance: Users can still override or clear the computed expiry date.
-  - Note: Shipped minimal UI-only PAO helper in `1.8.0` (the chosen PAO chip is not stored on `SkinCareProduct` and is not remembered when the sheet reopens). Stored PAO, per-product warning thresholds, and a separate hard expiry date remain unimplemented.
-  - Status: `Partly` (`AMPM-008`)
+  - Status: `Implemented` (`AMPM-008`)
 
 ### Expiry Tracking & Reminders
 
@@ -79,9 +79,10 @@
   - Acceptance: Emits warnings for expired products, Retinol+AHA in one product, strong active moved to PM, multiple sunscreens, multiple cleansers, and missing sunscreen/cleanser/moisturizer.
   - Acceptance: Displays all active warnings in a card at the top of the Routine tab when the shelf is non-empty.
   - Status: `Implemented`
-- **FR-009** — The app shall support additional active ingredients.
-  - Acceptance: Track azelaic acid, vitamin C, BHA, benzoyl peroxide, and tranexamic acid with pair rules.
-  - Status: `Planned` (`AMPM-009`)
+- **FR-009** — The app shall support additional active ingredients and pair compatibility rules.
+  - Acceptance: `ActiveIngredient` supports `azelaicAcid`, `vitaminC`, `bha`, `benzoylPeroxide`, and `tranexamicAcid` alongside `retinol`, `niacinamide`, `alphaArbutin`, `centella`, and `aha`, round-tripping in Hive and `schemaVersion: 1` backups.
+  - Acceptance: Pure-Dart `ActiveRuleEvaluator` (`kActiveCompatibilityRules`) evaluates shelf active pairs with `Block`, `Caution`, and `Tip` levels, `RuleEvidenceLevel` (`Verified`, `Precaution`, `Limited evidence`), plain-English reasons, and source citations surfaced in `RoutineView`'s **Active guidelines** card.
+  - Status: `Implemented` (`AMPM-009`, `AMPM-015`)
 
 ### Routine Tab
 
@@ -214,7 +215,7 @@
   - Acceptance: Collapsed by default at the top of Shelf and hidden when the shelf is empty; shows counts for every `ActiveIngredient` across non-expired products plus the excluded expired count, neutral duplicate notices when 2 or more non-expired products share an active (`"<N> products contain <active>"`), and a weekly exposure line counted directly from the active weekly `RoutinePlan` (retinol nights, AHA nights, mask nights, sunscreen mornings), wrapping cleanly at `2.0×` text scale with no advice to discard products, brand recommendations, or medical claims.
   - Status: `Implemented`
 - **FR-033** — The app shall provide an **About** screen in Settings with version, What's New, and privacy summary (`AMPM-073`).
-  - Acceptance: Tapping **About** in Settings opens `AboutView` displaying `AM/PM`, the shared `kAppVersion` constant matching `pubspec.yaml`, `"What's new"` bullets from `whats_new.dart`, a short offline privacy and permissions summary (`POST_NOTIFICATIONS`, `USE_EXACT_ALARM`, `VIBRATE`, `RECEIVE_BOOT_COMPLETED`), and `"This app is not medical advice."`, wrapping cleanly at `2.0×` text scale. (The in-app diagnostic log viewer stays in Backlog as `AMPM-085`.)
+  - Acceptance: Tapping **About** in Settings opens `AboutView` displaying `AM/PM`, the shared `kAppVersion` constant matching `pubspec.yaml`, `"What's new"` bullets from `whats_new.dart`, a short offline privacy and permissions summary (`POST_NOTIFICATIONS`, `USE_EXACT_ALARM`, `VIBRATE`, `RECEIVE_BOOT_COMPLETED`), `"This app is not medical advice."`, and a link to **Diagnostic logs** (`FR-070`), wrapping cleanly at `2.0×` text scale.
   - Status: `Implemented`
 
 ### Experience Level Presets & Retinol Buffering
@@ -298,6 +299,78 @@
   - Acceptance: Settings > **Ingredient guide** (`IngredientGuideView`) displays verified rules grounded in `docs/ROUTINE_RULES.md` for Retinol, AHA, Niacinamide, Alpha arbutin, Centella, Sunscreen, and Masks with a non-medical notice, case-insensitive search across rules and user notes, and per-entry personal notes (`IngredientNotesNotifier`, `am_pm_ingredient_notes`, max `200` chars, corrupt preservation, rollback), wrapping cleanly at `2.0×` text scale in light and dark mode.
   - Status: `Implemented`
 
+### Extended Routines, Zone Tracking & Shelf Tools (1.17.0)
+
+- **FR-049** — The app shall provide confirm-only **Retinol ramp-up** guidance (`AMPM-007`).
+  - Acceptance: `RetinolRampUp` / `RetinolRampUpNotifier` (`am_pm_retinol_ramp_up` with corrupt preservation) tracks ramp-up readiness starting at 1 night/week and only increments retinol frequency when explicitly confirmed by the user in Settings; never auto-increases active frequency.
+  - Status: `Implemented`
+- **FR-050** — The app shall support reusable **Routine templates** (`AMPM-016`).
+  - Acceptance: `RoutineTemplate`, `RoutineTemplatesNotifier` (`am_pm_routine_templates`, validated in `schemaVersion: 1` backups), and `RoutineTemplatesView` provide 3 built-in presets (`Minimal 3-step`, `Barrier repair`, `Scar & tone focused`) plus **Save current routine**, **Apply**, **Duplicate**, and **Delete** actions, wrapping cleanly at `2.0×` text scale in light and dark mode.
+  - Status: `Implemented`
+- **FR-051** — The app shall support optional weekday pinning and step-order locks (`AMPM-052`).
+  - Acceptance: `SkinCareProduct` persists optional `pinnedWeekdays` (`1..7`) and `stepOrderLock` (`1..20`) validated in `BackupCodec` and editable in `AddProductBottomSheet`; `RoutinePlanner` applies `applyPinningAndOrderLocks` / `applyStepOrderLocks` while preserving `ROUTINE_RULES.md` safety invariants (expired excluded, sunscreen AM-only & last, Retinol/AHA never paired).
+  - Status: `Implemented`
+- **FR-052** — The app shall provide **Travel mode** with carry-on liquid checks (`AMPM-067`).
+  - Acceptance: `TravelMode` / `TravelModeNotifier` (`am_pm_travel_mode`) and `TravelModeView` filter Today to essentials (cleanser, moisturizer, sunscreen) during trip dates without altering the weekly plan; optional `volumeMl` (`1..2000`) on `SkinCareProduct` and `BackupCodec` powers `100 ml` per-item and `1000 ml` carry-on packing checks, wrapping cleanly at `2.0×` text scale in light and dark mode.
+  - Status: `Implemented`
+- **FR-053** — The app shall suggest owned shelf alternatives for unavailable scheduled products (`AMPM-077`).
+  - Acceptance: `ProductAlternativesFinder` suggests up to 2 owned, active, non-expired, `ROUTINE_RULES`-compatible shelf alternatives (respecting slot, Irritation Mode, and Retinol/AHA separation) when a scheduled product is paused, finished, or expired, surfaced on Today's Morning note and **Tonight** card.
+  - Status: `Implemented`
+- **FR-054** — The app shall support body & targeted zone routines with cross-zone active tracking (`AMPM-082`).
+  - Acceptance: `SkinCareProduct.zone` (`BodyZone`: `Face`, `Neck & chest`, `Back`, `Lips`) is editable in `AddProductBottomSheet` and validated in `BackupCodec`; `ZoneRoutineAnalyzer` groups active non-expired non-Face products by zone/slot and flags strong actives (`Retinol`, `AHA`, `BHA`, `Benzoyl peroxide`) used across multiple zones, rendered in `RoutineView`'s **Body & targeted zones** card at `2.0×` text scale.
+  - Status: `Implemented`
+- **FR-055** — The app shall surface shelf routine gaps without brand recommendations (`AMPM-010`).
+  - Acceptance: `ShelfGapAnalyzer` detects missing essentials on non-empty shelves (daily SPF when retinol/AHA is present, missing sunscreen/cleanser/moisturizer; ignoring paused, finished, and expired items; zero brand push) and renders a collapsible **Routine gaps** card on Shelf wrapping cleanly at `2.0×` text scale in light and dark mode.
+  - Status: `Implemented`
+- **FR-056** — The app shall support local product photos, an empties counter, and an Empty quick-action sheet (`AMPM-017`).
+  - Acceptance: `SkinCareProduct` stores optional `photoPath` and `emptyCount` (`0..999`, validated in `BackupCodec`); `AddProductBottomSheet` supports local photo selection; Shelf cards display thumbnails, `Empties: N`, and an **Empty...** scrollable bottom sheet (**Mark finished (+1 empty)**, **Mark finished & add to wishlist**, **Swap in unopened spare (+1 empty)** resetting `openedDate` and `paoMonths`-based expiry) wrapping cleanly at `2.0×` text scale.
+  - Status: `Implemented`
+- **FR-057** — The app shall provide offline product catalog autocomplete (`AMPM-043`).
+  - Acceptance: `ProductCatalog` bundles 46 offline staples (`brand`, `name`, `variant`, `type`, `useTime`, `volumeMl`, `actives`) with multi-token `search(query, limit: ...)` wired into `AddProductBottomSheet` to prefill editable fields with zero network calls, wrapping cleanly at `2.0×` text scale.
+  - Status: `Implemented`
+- **FR-058** — The app shall parse pasted ingredient lists offline using INCI/alias matching (`AMPM-060`, `AMPM-038`).
+  - Acceptance: `IngredientDictionary` matches pasted INCI names and aliases with `Exact`/`Alias`/`Partial`/`Unknown` confidence and opens a **Paste ingredients** preview dialog in `AddProductBottomSheet` to auto-tick matched actives while flagging unrecognized tokens for manual review.
+  - Status: `Implemented`
+- **FR-059** — The app shall provide an offline "What if I buy this?" checker and wishlist (`AMPM-057`).
+  - Acceptance: `PurchaseChecker`, `WishlistNotifier` (`am_pm_wishlist`, validated in `schemaVersion: 1` backups), and `WishlistCheckerView` (opened from Shelf) evaluate ingredient matches, routine fit, shelf overlaps, avoid-list matches, and `ActiveRuleEvaluator` interactions, supporting **Save to wishlist** and **Move to shelf** at `2.0×` text scale.
+  - Status: `Implemented`
+- **FR-060** — The app shall allow adding product expiry reminders to the Android system calendar without calendar permissions (`AMPM-075`).
+  - Acceptance: Shelf card menu **Add expiry to calendar** calls `HomeWidgetService.addExpiryToCalendar` -> `AmPmWidgetBridgePlugin` launching `Intent.ACTION_INSERT` (`CalendarContract.Events.CONTENT_URI`) with an all-day UTC event (`<Name> expires`), requiring zero calendar permissions.
+  - Status: `Implemented`
+
+### Today, History, Reminders, Widgets & Appearance (1.17.0 & 1.17.1)
+
+- **FR-061** — The app shall display a **Tonight** decision card on Today (`AMPM-078`).
+  - Acceptance: `TonightDecisionBuilder` summarizes tonight's routine label, steps, and plain-English reasons (weekly plan, single-day overrides, Irritation Mode / gentle restart, and shelf alternatives) on `DailyLogView` (hidden in Minimal mode), wrapping cleanly at `2.0×` text scale in light and dark mode.
+  - Status: `Implemented`
+- **FR-062** — The app shall provide a local-only **Skin diary** with photos, zones, notes, and before/after comparison (`AMPM-013`).
+  - Acceptance: `SkinDiaryEntry` (`maxEntries: 200`, `maxNoteLength: 300`, `kSkinDiaryZones`), `SkinDiaryNotifier` (`am_pm_skin_diary`, validated in `schemaVersion: 1` backups), and `SkinDiaryView` (opened from History) allow creating/deleting local entries and comparing two photos with a before/after slider at `2.0×` text scale without uploading data.
+  - Status: `Implemented`
+- **FR-063** — The app shall show descriptive **Check-in patterns** on History (`AMPM-083`).
+  - Acceptance: `SkinCorrelationAnalyzer` counts shelf products logged in a `1d`/`2d`/`3d` lookback window preceding each `kSkinCheckInTags` day and displays them in a collapsible **Check-in patterns** card on `HistoryView` with the explicit `"Observation, not proof"` non-medical disclaimer, wrapping cleanly at `2.0×` text scale.
+  - Status: `Implemented`
+- **FR-064** — The app shall support optional follow-up nudges, weekend times, quiet hours, sunscreen reapply, and evening streak check-ins (`AMPM-045`, `AMPM-046`, `AMPM-047`, `AMPM-048`).
+  - Acceptance: `ReminderSettings` / `RoutineReminderService` / `BackupCodec` support 30-min follow-up nudges (`2147483104`/`2147483105`, cancelled on completion/skip/pause), weekend Morning/Night times, quiet hours deferral/nudge suppression, sunscreen reapply (`2147483110`), and neutral evening streak check-in (`2147483111`), editable in Settings at `2.0×` text scale.
+  - Status: `Implemented`
+- **FR-065** — The app shall provide an Android Quick Settings tile and static launcher shortcuts (`AMPM-065`).
+  - Acceptance: `RoutineTileService` (`TileService`) and `shortcuts.xml` open `MainActivity` with `"routine:morning"` (Today) or `"product:expiry"` (Shelf) using zero extra permissions or dependencies.
+  - Status: `Implemented`
+- **FR-066** — The app shall provide **Streak** and **Expiring soon** Android home screen widgets (`AMPM-066`).
+  - Acceptance: `StreakWidgetProvider` and `ExpiringSoonWidgetProvider` read `am_pm_widget_prefs` (`WidgetDaySnapshot` including `expiringSoonText`), keeping all 3 home widgets synchronized from `WidgetSummaryBuilder` with zero new permissions.
+  - Status: `Implemented`
+- **FR-067** — The app shall provide a setup **Onboarding wizard** with optional demo data (`AMPM-071`).
+  - Acceptance: `OnboardingWizardView` (reachable from Settings) lets users select an experience level, optional reminder times, and optional 6-product `buildDemoShelf()`, supports **Get started**, **Skip**, and Back navigation, and guards backup export when `am_pm_demo_mode_active` is true, wrapping cleanly at `2.0×` text scale.
+  - Status: `Implemented`
+- **FR-068** — The app shall provide pure-black **AMOLED dark mode** and a 5-option **Accent color** picker (`AMPM-072`).
+  - Acceptance: `ThemeOptions` / `ThemeOptionsNotifier` (`am_pm_theme_options`, corrupt preservation, UI-only preference) persist `amoledDark` and `AccentPalette` (`Rose`, `Sage`, `Slate`, `Amber`, `Plum`); every light/dark/AMOLED × accent combination builds a valid M3 `ThemeData` with pure black (`#000000`) surfaces in AMOLED mode, wrapping cleanly in Settings at `2.0×` text scale.
+  - Status: `Implemented`
+- **FR-069** — The app shall provide a local-only **Diagnostic logs** viewer (`AMPM-085`).
+  - Acceptance: `AppLogger` retains a bounded 200-entry in-memory ring buffer (`DiagnosticLogEntry`, `exportPlainText`, `clearEntries`) displayed in `DiagnosticLogsView` (opened from About) with level filter chips, Copy, and Clear at `2.0×` text scale and zero network upload.
+  - Status: `Implemented`
+- **FR-070** — The app shall implement Material Design 3 Expressive styling and reduced-motion-aware transitions (`AMPM-024`, `AMPM-025`).
+  - Acceptance: `AmPmTheme` builds tonal `ColorScheme.fromSeed` themes using `AmPmShapes` tokens (`cardRadius`, `chipRadius`, `inputRadius`, `sheetRadius`, `dialogRadius`, `fabRadius`), pill buttons, and native M3 `NavigationBar` (`NavBarView`); `AmPmMotion.duration(context)` returns `Duration.zero` whenever `MediaQuery.disableAnimationsOf(context)` is true.
+  - Status: `Implemented`
+
 ## 4. Non-Functional Requirements
 
 - **NFR-001 (Offline-only):** The release app shall operate with zero network calls and no remote dependencies. — `Implemented` (no network client code in `lib/`; no `INTERNET` permission in release APK).
@@ -340,12 +413,12 @@ Note: Automated coverage consists of domain/data unit tests plus `text_scaling_o
 | `FR-001` | `lib/features/track_product/presentation/notifiers/skin_product_notifier.dart` | `test/cores/utils/safe_storage_test.dart`, `test/features/backup/domain/backup_codec_test.dart` | `Implemented` |
 | `FR-002` | `lib/features/track_product/presentation/ui/views/track_product_view.dart` | none | `Implemented` |
 | `FR-003` | `lib/features/daily_log/presentation/daily_log_view.dart` | none | `Implemented` |
-| `FR-004` | `lib/features/track_product/domain/pao_date.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart` | `test/features/track_product/domain/pao_date_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Partly` (`AMPM-008`: UI helper shipped; stored PAO & thresholds remain) |
+| `FR-004` | `lib/features/track_product/domain/pao_date.dart`, `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `lib/features/backup/domain/backup_codec.dart` | `test/features/track_product/domain/pao_date_test.dart`, `test/features/track_product/domain/product_pao_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` (`AMPM-008`) |
 | `FR-005` | `lib/features/track_product/presentation/ui/views/track_product_view.dart` | none | `Implemented` |
 | `FR-006` | `lib/cores/utils/notification_service.dart` | `test/cores/utils/notification_service_test.dart` | `Implemented` |
 | `FR-007` | `lib/features/routine/domain/routine_engine.dart` | `test/features/routine/domain/routine_engine_test.dart` | `Implemented` |
 | `FR-008` | `lib/features/routine/presentation/views/routine_view.dart` | `test/features/routine/domain/routine_engine_test.dart` | `Implemented` |
-| `FR-009` | — | none | `Planned` (`AMPM-009`) |
+| `FR-009` | `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/routine/domain/active_rules.dart`, `lib/features/routine/presentation/views/routine_view.dart` | `test/features/routine/domain/active_rules_test.dart`, `test/features/backup/domain/backup_codec_test.dart` | `Implemented` (`AMPM-009`, `AMPM-015`) |
 | `FR-010` | `lib/features/routine/presentation/views/routine_view.dart` | none | `Implemented` |
 | `FR-011` | `lib/features/daily_log/presentation/daily_log_view.dart` | `test/cores/utils/safe_storage_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-012` | `lib/features/daily_log/domain/streak_calculator.dart` | `test/features/daily_log/domain/streak_calculator_test.dart` | `Implemented` |
@@ -385,6 +458,28 @@ Note: Automated coverage consists of domain/data unit tests plus `text_scaling_o
 | `FR-046` | `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `lib/features/track_product/presentation/ui/views/track_product_view.dart`, `lib/features/backup/domain/backup_codec.dart` | `test/features/track_product/domain/product_concentration_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-047` | `lib/features/daily_log/domain/monthly_report.dart`, `lib/features/daily_log/presentation/history_view.dart` | `test/features/daily_log/domain/monthly_report_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-048` | `lib/features/track_product/domain/ingredient_guide.dart`, `lib/features/track_product/presentation/notifiers/ingredient_notes_notifier.dart`, `lib/features/track_product/presentation/ui/views/ingredient_guide_view.dart` | `test/features/track_product/domain/ingredient_guide_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-049` | `lib/features/routine/domain/retinol_ramp_up.dart`, `lib/features/routine/presentation/notifiers/retinol_ramp_up_notifier.dart`, `lib/features/reminders/presentation/views/reminders_view.dart` | `test/features/routine/domain/retinol_ramp_up_test.dart` | `Implemented` |
+| `FR-050` | `lib/features/routine/domain/routine_template.dart`, `lib/features/routine/presentation/notifiers/routine_templates_notifier.dart`, `lib/features/routine/presentation/views/routine_templates_view.dart` | `test/features/routine/domain/routine_template_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-051` | `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/routine/domain/routine_planner.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart` | `test/features/routine/domain/routine_pinning_test.dart`, `test/features/backup/domain/backup_codec_test.dart` | `Implemented` |
+| `FR-052` | `lib/features/routine/domain/travel_mode.dart`, `lib/features/routine/presentation/notifiers/travel_mode_notifier.dart`, `lib/features/routine/presentation/views/travel_mode_view.dart` | `test/features/routine/domain/travel_mode_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-053` | `lib/features/routine/domain/product_alternatives.dart`, `lib/features/daily_log/presentation/daily_log_view.dart` | `test/features/routine/domain/product_alternatives_test.dart` | `Implemented` |
+| `FR-054` | `lib/features/routine/domain/zone_routine.dart`, `lib/features/routine/presentation/views/routine_view.dart`, `lib/features/track_product/domain/models/skincare_product.dart` | `test/features/routine/domain/zone_routine_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-055` | `lib/features/track_product/domain/shelf_gap_analyzer.dart`, `lib/features/track_product/presentation/ui/views/track_product_view.dart` | `test/features/track_product/domain/shelf_gap_analyzer_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-056` | `lib/features/track_product/domain/models/skincare_product.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `lib/features/track_product/presentation/ui/views/track_product_view.dart` | `test/features/track_product/domain/product_empty_photo_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-057` | `lib/features/track_product/domain/product_catalog.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart` | `test/features/track_product/domain/product_catalog_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-058` | `lib/features/track_product/domain/ingredient_dictionary.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart` | `test/features/track_product/domain/ingredient_dictionary_test.dart` | `Implemented` |
+| `FR-059` | `lib/features/track_product/domain/purchase_checker.dart`, `lib/features/track_product/presentation/notifiers/wishlist_notifier.dart`, `lib/features/track_product/presentation/ui/views/wishlist_checker_view.dart` | `test/features/track_product/domain/purchase_checker_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-060` | `lib/features/widget/data/home_widget_service.dart`, `packages/am_pm_widget_bridge/android/src/main/kotlin/com/example/am_pm_widget_bridge/AmPmWidgetBridgePlugin.kt`, `lib/features/track_product/presentation/ui/views/track_product_view.dart` | `test/features/widget/data/home_widget_calendar_test.dart` | `Implemented` |
+| `FR-061` | `lib/features/daily_log/domain/tonight_decision.dart`, `lib/features/daily_log/presentation/daily_log_view.dart` | `test/features/daily_log/domain/tonight_decision_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-062` | `lib/features/daily_log/domain/skin_diary_entry.dart`, `lib/features/daily_log/presentation/notifiers/skin_diary_notifier.dart`, `lib/features/daily_log/presentation/skin_diary_view.dart` | `test/features/daily_log/domain/skin_diary_entry_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-063` | `lib/features/daily_log/domain/skin_correlation.dart`, `lib/features/daily_log/presentation/history_view.dart` | `test/features/daily_log/domain/skin_correlation_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-064` | `lib/features/reminders/domain/reminder_settings.dart`, `lib/features/reminders/data/routine_reminder_service.dart`, `lib/features/reminders/presentation/views/reminders_view.dart` | `test/features/reminders/domain/quiet_hours_weekend_test.dart`, `test/features/reminders/domain/reminder_nudges_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-065` | `android/app/src/main/kotlin/com/example/am_pm/RoutineTileService.kt`, `android/app/src/main/res/xml/shortcuts.xml`, `android/app/src/main/AndroidManifest.xml` | `test/features/reminders/domain/routine_notification_actions_test.dart` (`targetTabForPayload`); tile/shortcuts `NEEDS MANUAL` | `Implemented` |
+| `FR-066` | `android/app/src/main/kotlin/com/example/am_pm/StreakWidgetProvider.kt`, `android/app/src/main/kotlin/com/example/am_pm/ExpiringSoonWidgetProvider.kt`, `lib/features/widget/domain/widget_summary.dart` | `test/features/widget/domain/widget_summary_test.dart` | `Implemented` |
+| `FR-067` | `lib/features/onboarding/presentation/onboarding_wizard_view.dart`, `lib/features/onboarding/domain/demo_data.dart` | `test/features/onboarding/domain/demo_data_test.dart`, `test/features/onboarding/presentation/onboarding_wizard_view_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-068` | `lib/cores/constants/theme.dart`, `lib/app/am_pm_app.dart`, `lib/features/reminders/presentation/views/reminders_view.dart` | `test/cores/constants/theme_options_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-069` | `lib/cores/utils/logger.dart`, `lib/features/about/diagnostic_logs_view.dart` | `test/cores/utils/diagnostic_logger_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-070` | `lib/cores/constants/theme.dart`, `lib/features/nav_bar/nav_bar_view.dart`, `lib/features/daily_log/presentation/daily_log_view.dart`, `lib/features/daily_log/presentation/history_view.dart`, `lib/features/track_product/presentation/ui/views/track_product_view.dart` | `test/cores/constants/theme_options_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `NFR-001` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-002` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
 | `NFR-003` | `lib/cores/utils/session_manager.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |

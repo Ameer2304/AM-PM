@@ -2,9 +2,9 @@
 
 Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
 
-- **Last updated:** 2026-12-08
-- **Current version:** `1.17.0` (`1.17.0+26`)
-- **Current focus:** Audited and verified `1.17.0+26` + Unreleased M3 Expressive (`AMPM-024`, `AMPM-025`): `423` passing tests, signed arm64/x86_64 APKs (`0` new permissions), and `emulator-5554` smoke test passed; ready for Samsung S26 Ultra real-phone check or next Backlog item.
+- **Last updated:** 2026-12-10
+- **Current version:** `1.17.1` (`1.17.1+27`)
+- **Current focus:** Hardening release `1.17.1+27` verified — `450/450` tests pass, `flutter analyze --no-fatal-infos` clean (`1` known `material_ui` `info`), signed APKs built via `tool/release.ps1 -Emulator`, and `emulator-5554` smoke test passed (pending S26 Ultra real-phone check).
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
@@ -89,10 +89,11 @@ All current design and polish items are done.
 
 ## Done
 
-### Unreleased (next)
+### 1.17.1 (`1.17.1+27`)
 
-- `AMPM-024`: Adopted **Material Design 3 Expressive** as AM/PM's visual design system — upgraded `AmPmTheme` (`lib/cores/constants/theme.dart`) to `ColorScheme.fromSeed` tonal palettes (light, dark, and AMOLED pure-black surface ladder), `AmPmShapes` tokens (`20dp` cards, `28dp` sheets/dialogs, `18dp` FAB, pill buttons), native M3 `NavigationBar` (`NavBarView`), semantic `Button`, and tonal `surfaceContainerLow` / `primaryContainer` cards across Today, Routine, Shelf, History, and Settings (2026-12-08)
-- `AMPM-025`: Added `AmPmMotion` (`AmPmMotion.duration(context)` respecting `MediaQuery.disableAnimationsOf(context)`) driving `NavigationBar`, completed routine `AnimatedContainer` state transitions on Today, and `AnimatedSize` expand/collapse transitions on Shelf and History cards (2026-12-08)
+- `AMPM-024`: Adopted **Material Design 3 Expressive** as AM/PM's visual design system — upgraded `AmPmTheme` (`lib/cores/constants/theme.dart`) to `ColorScheme.fromSeed` tonal palettes (light, dark, and AMOLED pure-black surface ladder), `AmPmShapes` tokens (`20dp` cards, `28dp` sheets/dialogs, `18dp` FAB, pill buttons), native M3 `NavigationBar` (`NavBarView`), semantic `Button`, and tonal `surfaceContainerLow` / `primaryContainer` cards across Today, Routine, Shelf, History, and Settings (2026-12-08; shipped in `1.17.1+27`)
+- `AMPM-025`: Added `AmPmMotion` (`AmPmMotion.duration(context)` respecting `MediaQuery.disableAnimationsOf(context)`) driving `NavigationBar`, completed routine `AnimatedContainer` state transitions on Today, and `AnimatedSize` expand/collapse transitions on Shelf and History cards (2026-12-08; shipped in `1.17.1+27`)
+- Hardening (`1.17.1+27`): Added `+27` unit & `2.0×` light/dark widget tests (`450/450` pass, `1` known `material_ui` `info` in `flutter analyze`), fixed `PopupMenuItem` / Empty sheet `2.0×` overflow & failed-save wishlist guard, `SkinDiaryView` `2.0×` date-row/photo-row wrapping & dialog alignment, `BackupDecodeError` test assertion, `OnboardingWizardView` test scroll, and `HomeWidgetService.addExpiryToCalendar` test override; verified signed `1.17.1+27` APKs (`arm64` `20,204,597` bytes / SHA-256 `9ecd530d06fdd26f6760c55fe1db3c1d4d1ed3262ba6292fe060b00a93809cd1`, `x86_64` `21,587,471` bytes / SHA-256 `1f4a108c51ddeb8d0160a8af5d7134a48b33911af75209e00fc0439969f8780e`, 5 permissions, no `INTERNET`) and `emulator-5554` smoke (2026-12-10)
 
 ### 1.17.0 (`1.17.0+26`)
 
@@ -323,15 +324,15 @@ All current design and polish items are done.
 
 ## Release status
 
-- **Current version:** `1.17.0` (`1.17.0+26`)
-- **Files in `dist/`** (git-ignored):
-  - `dist/AM-PM-1.17.0-arm64.apk` — **install this on your arm64 phone** (`20,204,597` bytes)
-  - `dist/AM-PM-1.17.0-x86_64.apk` — signed `x86_64` APK copied via `-Emulator` (`21,587,475` bytes; for emulator verification)
+- **Current version:** `1.17.1` (`1.17.1+27`)
+- **Files in `dist/`** (git-ignored; built via `tool/release.ps1 -Emulator`):
+  - `dist/AM-PM-1.17.1-arm64.apk` — **install this on your arm64 phone** (`20,204,597` bytes, SHA-256 `9ecd530d06fdd26f6760c55fe1db3c1d4d1ed3262ba6292fe060b00a93809cd1`)
+  - `dist/AM-PM-1.17.1-x86_64.apk` — signed `x86_64` APK copied via `-Emulator` (`21,587,471` bytes, SHA-256 `1f4a108c51ddeb8d0160a8af5d7134a48b33911af75209e00fc0439969f8780e`)
 - **Signing certificate SHA-256** (from [Release Guide](docs/RELEASE.md)):
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.17.0-arm64.apk
+  adb install -r dist\AM-PM-1.17.1-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 

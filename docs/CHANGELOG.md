@@ -2,6 +2,13 @@
 
 All notable changes to AM/PM are documented below, derived from the repository git history.
 
+## 1.17.1 (`1.17.1+27`) — 2026-12-10
+
+- **Material Design 3 Expressive (`AMPM-024`, `AMPM-025`):** Upgraded `AmPmTheme` (`lib/cores/constants/theme.dart`) to `ColorScheme.fromSeed` tonal palettes (light, dark, and AMOLED pure-black surface ladder), `AmPmShapes` tokens (`20dp` cards, `28dp` sheets/dialogs, `18dp` FAB, pill buttons), native M3 `NavigationBar` (`NavBarView`), and `AmPmMotion.duration(context)` respecting `MediaQuery.disableAnimationsOf(context)` across navigation, Today checklist transitions, and expandable cards.
+- **Hardening fixes:** Made `TrackProductView`'s **Empty...** quick-action sheet scrollable (`isScrollControlled: true` + `SingleChildScrollView`), wrapped Shelf `PopupMenuItem` labels in `Flexible` for `2.0×` text scaling, and stopped adding to wishlist when `updateProduct` fails; replaced `Row` with `Wrap` in `SkinDiaryView`'s photo controls and New diary entry date row and added `Expanded` + dynamic `toolbarHeight` for `2.0×` text scaling; added `@visibleForTesting isAndroidOverride` in `HomeWidgetService` so `addExpiryToCalendar` channel calls can be tested with a mocked `MethodChannel`.
+- **Tests & docs (`AMPM-082`, `AMPM-017`, `AMPM-043`, `AMPM-075`, `AMPM-013`, `AMPM-083`, `AMPM-072`, `AMPM-071`, `AMPM-024`, `AMPM-025`):** Added 8 new test files (`zone_routine_test.dart`, `product_empty_photo_test.dart`, `product_catalog_test.dart`, `home_widget_calendar_test.dart`, `skin_diary_entry_test.dart`, `skin_correlation_test.dart`, `theme_options_test.dart`, `onboarding_wizard_view_test.dart`) and 7 new `2.0×` light/dark widget tests in `text_scaling_overflow_test.dart` (`+27` tests, `450` total passing); updated `docs/REQUIREMENTS.md`, `whats_new.dart`, `docs/TEST_REPORT.md`, `docs/RISKS.md`, `BOARD.md`, and `README.md`.
+- **Version bump:** Bumped `pubspec.yaml`, `kAppVersion`, and `whats_new.dart` to `1.17.1+27`.
+
 ## 1.17.0 (`1.17.0+26`) — 2026-12-08
 
 - **Routine & actives (`AMPM-007`, `AMPM-009`, `AMPM-015`, `AMPM-016`, `AMPM-052`, `AMPM-067`, `AMPM-077`, `AMPM-082`):** Added confirm-only retinol ramp-up, extended actives (`azelaicAcid`, `vitaminC`, `bha`, `benzoylPeroxide`, `tranexamicAcid`) with a data-driven pair-by-pair compatibility matrix (`Verified` / `Precaution` / `Limited evidence` + sources), routine templates (`Minimal 3-step`, `Barrier repair`, `Scar & tone focused` + custom), weekday pinning & step-order locks, travel mode with `volumeMl` carry-on checks, owned shelf alternatives finder, and body/targeted zone routines (`Neck & chest`, `Back`, `Lips`) with cross-zone active tracking.
