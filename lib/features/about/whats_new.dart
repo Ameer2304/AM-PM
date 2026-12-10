@@ -1,6 +1,12 @@
 /// Short What's New bullets per semantic version (`x.y.z`), shown on the About screen.
 /// Checked by `tool/release.ps1` and `test/features/about/about_test.dart`.
 const Map<String, List<String>> kWhatsNewByVersion = {
+  '1.17.1': [
+    'Material Design 3 Expressive refresh with tonal palettes, rounded 20dp/28dp cards & sheets, pill buttons, and native M3 navigation bar.',
+    'Reduced-motion support via AmPmMotion respecting Android "Remove animations" across navigation, Today checklist transitions, and expandable cards.',
+    'Accessibility & layout polish: scrollable Empty quick-action sheet and cleaner 2.0× text scaling in Skin diary.',
+    'Hardening pass expanding unit and 2.0× widget test coverage across 1.15–1.17 features.',
+  ],
   '1.17.0': [
     'Smarter routines: pair-by-pair active compatibility matrix with evidence levels & sources, retinol ramp-up, routine templates, travel mode with carry-on volume checks, weekday pinning & step-order locks, and body/targeted zone routines (neck & chest, back, lips).',
     'Upgraded Shelf: offline product catalog autocomplete, paste-ingredients INCI parser, "What if I buy this?" checker & wishlist, routine gap analyzer, stored PAO months, local product photos, Empty quick actions & counter, and Add expiry to calendar.',
