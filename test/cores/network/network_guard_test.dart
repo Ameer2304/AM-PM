@@ -11,8 +11,9 @@ final RegExp _forbiddenNetworkClass = RegExp(
 );
 
 const String _networkFolderPrefix = 'lib/cores/network/';
-const Set<String> _allowedLookupRepositories = {
+const Set<String> _allowedNetworkRepositories = {
   'lib/features/track_product/data/product_lookup_repository.dart',
+  'lib/features/gemini/data/gemini_repository.dart',
 };
 
 String _stripDartComments(String source) {
@@ -34,8 +35,9 @@ String _normalizeRelativePath(Directory rootDir, File file) {
 /// Scans [libDir] and returns violations of the offline-core network boundary:
 /// - No file outside `lib/cores/network/` may reference `dart:io` `HttpClient`
 ///   or third-party HTTP packages (`http`, `dio`).
-/// - No file outside `lib/cores/network/` and the lookup repository may import
-///   or reference `HttpJsonClient` / `DartHttpJsonClient` / `httpJsonClientProvider`.
+/// - No file outside `lib/cores/network/` and the allowed repositories
+///   (product lookup and Gemini) may import or reference
+///   `HttpJsonClient` / `DartHttpJsonClient` / `httpJsonClientProvider`.
 List<String> findNetworkBoundaryViolations(
   Directory libDir, {
   Directory? projectRoot,
@@ -57,7 +59,7 @@ List<String> findNetworkBoundaryViolations(
     if (_forbiddenHttpClient.hasMatch(stripped)) {
       violations.add('$relPath (direct HttpClient / HTTP package usage)');
     }
-    if (!_allowedLookupRepositories.contains(relPath) &&
+    if (!_allowedNetworkRepositories.contains(relPath) &&
         _forbiddenNetworkClass.hasMatch(stripped)) {
       violations.add('$relPath (imports or references HttpJsonClient)');
     }
@@ -67,7 +69,7 @@ List<String> findNetworkBoundaryViolations(
 
 void main() {
   test(
-    'offline core guard: only lib/cores/network/ uses HttpClient and only lookup repository uses HttpJsonClient',
+    'offline core guard: only lib/cores/network/ uses HttpClient and only lookup/Gemini repositories use HttpJsonClient',
     () {
       final libDir = Directory('lib');
       expect(libDir.existsSync(), isTrue, reason: 'Expected lib/ directory');

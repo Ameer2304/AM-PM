@@ -75,9 +75,15 @@ class _FakeHttpClientResponse extends Stream<List<int>>
 class _FakeHttpClientRequest implements HttpClientRequest {
   @override
   final _FakeHttpHeaders headers = _FakeHttpHeaders();
+  final List<int> writtenBytes = <int>[];
   final Future<HttpClientResponse> Function() _onClose;
 
   _FakeHttpClientRequest(this._onClose);
+
+  @override
+  void add(List<int> data) {
+    writtenBytes.addAll(data);
+  }
 
   @override
   Future<HttpClientResponse> close() => _onClose();
@@ -91,6 +97,8 @@ class _FakeHttpClient implements HttpClient {
       handler;
   Uri? lastUri;
   _FakeHttpHeaders? lastHeaders;
+  String? lastMethod;
+  List<int> lastWrittenBytes = const [];
   bool closed = false;
 
   @override
@@ -101,14 +109,23 @@ class _FakeHttpClient implements HttpClient {
 
   _FakeHttpClient(this.handler);
 
-  @override
-  Future<HttpClientRequest> getUrl(Uri url) async {
+  Future<HttpClientRequest> _open(String method, Uri url) async {
+    lastMethod = method;
     lastUri = url;
     late _FakeHttpClientRequest req;
-    req = _FakeHttpClientRequest(() => handler(url, req.headers));
+    req = _FakeHttpClientRequest(() {
+      lastWrittenBytes = List<int>.from(req.writtenBytes);
+      return handler(url, req.headers);
+    });
     lastHeaders = req.headers;
     return req;
   }
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) => _open('GET', url);
+
+  @override
+  Future<HttpClientRequest> postUrl(Uri url) => _open('POST', url);
 
   @override
   void close({bool force = false}) {
@@ -308,6 +325,70 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('postJson sends JSON body, custom headers, and honors timeout override',
+        () async {
+      late _FakeHttpClient fake;
+      final client = DartHttpJsonClient(
+        clientFactory: () {
+          fake = _FakeHttpClient((uri, headers) async {
+            return _FakeHttpClientResponse(
+              statusCode: 200,
+              chunks: [utf8.encode('{"ok":true}')],
+            );
+          });
+          return fake;
+        },
+      );
+
+      final result = await client.postJson(
+        Uri.parse('https://example.invalid/v1beta/models/test:generateContent'),
+        body: const {'hello': 'world'},
+        headers: const {'x-goog-api-key': 'secret-header-value'},
+        timeout: const Duration(seconds: 30),
+      );
+
+      expect(result, {'ok': true});
+      expect(fake.lastMethod, 'POST');
+      expect(fake.connectionTimeout, const Duration(seconds: 30));
+      expect(
+        fake.lastHeaders?.values['x-goog-api-key'],
+        ['secret-header-value'],
+      );
+      expect(
+        utf8.decode(fake.lastWrittenBytes),
+        '{"hello":"world"}',
+      );
+      expect(fake.closed, isTrue);
+    });
+
+    test('postJson rejects cleartext HTTP URLs without opening a connection',
+        () async {
+      var factoryCalled = false;
+      final client = DartHttpJsonClient(
+        clientFactory: () {
+          factoryCalled = true;
+          return _FakeHttpClient((_, __) async {
+            throw StateError('should not be called');
+          });
+        },
+      );
+
+      await expectLater(
+        () => client.postJson(
+          Uri.parse('http://example.invalid/post'),
+          body: const {'a': 1},
+        ),
+        throwsA(
+          isA<NetworkException>().having(
+            (e) => e.kind,
+            'kind',
+            NetworkErrorKind.insecureUrl,
+          ),
+        ),
+      );
+      expect(factoryCalled, isFalse);
     });
   });
 }

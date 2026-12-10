@@ -34,9 +34,20 @@ class NetworkException implements Exception {
       : 'NetworkException($kind [$statusCode]: $message)';
 }
 
-/// Minimal HTTPS JSON GET interface so lookup code can be faked in tests.
+/// Minimal HTTPS JSON GET/POST interface so network callers can be faked in tests.
 abstract class HttpJsonClient {
-  Future<Object?> getJson(Uri uri);
+  Future<Object?> getJson(
+    Uri uri, {
+    Map<String, String>? headers,
+    Duration? timeout,
+  });
+
+  Future<Object?> postJson(
+    Uri uri, {
+    required Map<String, Object?> body,
+    Map<String, String>? headers,
+    Duration? timeout,
+  });
 }
 
 /// Riverpod provider supplying the shared [HttpJsonClient].
@@ -48,10 +59,10 @@ final httpJsonClientProvider = Provider<HttpJsonClient>(
 ///
 /// Enforces:
 /// - `https` scheme only (no cleartext HTTP)
-/// - 10-second overall timeout with no automatic retries
+/// - Bounded overall timeout (default 10 s; caller may override, e.g. 30 s) with no retries
 /// - 1 MB maximum response size (checked on header and streamed chunks)
 /// - Explicit `User-Agent: AM-PM/<version>`
-/// - Guarded UTF-8 and JSON decoding
+/// - Guarded UTF-8 and JSON decoding without logging request headers or secrets
 class DartHttpJsonClient implements HttpJsonClient {
   static const Duration defaultTimeout = Duration(seconds: 10);
   static const int defaultMaxResponseBytes = 1024 * 1024;
@@ -69,20 +80,61 @@ class DartHttpJsonClient implements HttpJsonClient {
   }) : _clientFactory = clientFactory ?? HttpClient.new;
 
   @override
-  Future<Object?> getJson(Uri uri) async {
+  Future<Object?> getJson(
+    Uri uri, {
+    Map<String, String>? headers,
+    Duration? timeout,
+  }) {
+    return _send(
+      method: 'GET',
+      uri: uri,
+      headers: headers,
+      effectiveTimeout: timeout ?? this.timeout,
+    );
+  }
+
+  @override
+  Future<Object?> postJson(
+    Uri uri, {
+    required Map<String, Object?> body,
+    Map<String, String>? headers,
+    Duration? timeout,
+  }) {
+    return _send(
+      method: 'POST',
+      uri: uri,
+      body: body,
+      headers: headers,
+      effectiveTimeout: timeout ?? this.timeout,
+    );
+  }
+
+  Future<Object?> _send({
+    required String method,
+    required Uri uri,
+    Map<String, Object?>? body,
+    Map<String, String>? headers,
+    required Duration effectiveTimeout,
+  }) async {
     if (uri.scheme.toLowerCase() != 'https') {
-      throw NetworkException(
+      throw const NetworkException(
         NetworkErrorKind.insecureUrl,
         'Only HTTPS requests are allowed.',
       );
     }
 
     final client = _clientFactory();
-    client.connectionTimeout = timeout;
+    client.connectionTimeout = effectiveTimeout;
     client.userAgent = userAgent;
 
     try {
-      return await _execute(client, uri).timeout(timeout);
+      return await _execute(
+        client,
+        method: method,
+        uri: uri,
+        body: body,
+        headers: headers,
+      ).timeout(effectiveTimeout);
     } on NetworkException {
       rethrow;
     } on TimeoutException {
@@ -115,10 +167,32 @@ class DartHttpJsonClient implements HttpJsonClient {
     }
   }
 
-  Future<Object?> _execute(HttpClient client, Uri uri) async {
-    final request = await client.getUrl(uri);
+  Future<Object?> _execute(
+    HttpClient client, {
+    required String method,
+    required Uri uri,
+    Map<String, Object?>? body,
+    Map<String, String>? headers,
+  }) async {
+    final HttpClientRequest request = method == 'POST'
+        ? await client.postUrl(uri)
+        : await client.getUrl(uri);
     request.headers.set(HttpHeaders.userAgentHeader, userAgent);
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+    if (headers != null) {
+      headers.forEach((name, value) {
+        request.headers.set(name, value);
+      });
+    }
+    if (body != null) {
+      final encoded = utf8.encode(jsonEncode(body));
+      request.headers.set(
+        HttpHeaders.contentTypeHeader,
+        'application/json; charset=utf-8',
+      );
+      request.headers.set(HttpHeaders.contentLengthHeader, encoded.length);
+      request.add(encoded);
+    }
 
     final response = await request.close();
     if (response.statusCode != HttpStatus.ok) {

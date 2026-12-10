@@ -1429,7 +1429,12 @@ void main() {
 
       final dialogField = find.widgetWithText(TextFormField, 'RM');
       await tester.enterText(dialogField, 'USD');
-      await tester.tap(find.text('Save'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Save'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Shown on Shelf prices: USD'), findsOneWidget);
@@ -2355,5 +2360,19 @@ class _InlineFakeHttpClient implements HttpJsonClient {
   _InlineFakeHttpClient(this._handler);
 
   @override
-  Future<Object?> getJson(Uri uri) => _handler(uri);
+  Future<Object?> getJson(
+    Uri uri, {
+    Map<String, String>? headers,
+    Duration? timeout,
+  }) =>
+      _handler(uri);
+
+  @override
+  Future<Object?> postJson(
+    Uri uri, {
+    required Map<String, Object?> body,
+    Map<String, String>? headers,
+    Duration? timeout,
+  }) =>
+      throw UnimplementedError();
 }

@@ -23,6 +23,7 @@ dependencies:
   file_picker: ^13.4.1
   am_pm_widget_bridge:
     path: packages/am_pm_widget_bridge
+  flutter_secure_storage: ^11.2.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

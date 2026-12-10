@@ -16,10 +16,23 @@ class _FakeHttpJsonClient implements HttpJsonClient {
   _FakeHttpJsonClient(this.handler);
 
   @override
-  Future<Object?> getJson(Uri uri) {
+  Future<Object?> getJson(
+    Uri uri, {
+    Map<String, String>? headers,
+    Duration? timeout,
+  }) {
     requestedUris.add(uri);
     return handler(uri);
   }
+
+  @override
+  Future<Object?> postJson(
+    Uri uri, {
+    required Map<String, Object?> body,
+    Map<String, String>? headers,
+    Duration? timeout,
+  }) =>
+      throw UnimplementedError();
 }
 
 class _FakeKeyValueStore implements KeyValueStore {
