@@ -1,6 +1,6 @@
 # AM/PM Requirements
 
-- **Version:** `1.17.1` (`1.17.1+27`)
+- **Version:** `1.18.0` (`1.18.0+28`)
 - **Last updated:** 2026-12-10
 
 ## 1. Purpose & Problem Statement
@@ -11,7 +11,7 @@
 
 ## Product principles
 
-- **Offline-first core (optional connected features):** Core shelf, routine generation, checklist, and reminders run locally on the device without requiring internet access; optional connected features (Gemini assistance, online lookup, cloud sync/accounts) are queued in Backlog.
+- **Offline core, optional online extras:** Core shelf, routine generation, checklist, history, reminders, alarms, widgets, and backup/restore run 100% offline with zero network calls; optional online extras (online product lookup in `1.18.0`, and Backlog items `AMPM-018`/`AMPM-020`) are strictly on-demand, HTTPS-only, privacy-scoped, and switchable off in Settings.
 - **Optional advanced modules:** Extra tracking and tools stay optional so the core daily checklist stays fast and uncluttered.
 - **Descriptive, never medical:** Skin observations and summaries are descriptive only, never medical diagnosis or advice; routine rules come from [ROUTINE_RULES.md](ROUTINE_RULES.md) and any new rule requires a verified source before implementation.
 - **No guilt or shaming:** No punitive streak resets, guilt-based prompts, or shaming copy.
@@ -28,7 +28,8 @@
 - Material Design 3 Expressive light/dark/AMOLED/system theming with 5 accent palettes, reduced-motion-aware `AmPmMotion`, onboarding wizard with demo mode, diagnostic logs viewer, Android Quick Settings tile, launcher shortcuts, and Routine/Streak/Expiring soon home screen widgets.
 - Offline JSON backup export and validated atomic restore, plus UTF-8 CSV history export.
 - Direct shortcut from Settings to Android's system notification channel settings (`am_pm_reminders`).
-- Planned connected features (Backlog): optional Gemini-assisted ingredient-label scan and plain-language explanations (`AMPM-018`), online product/ingredient lookup (`AMPM-019`), and optional cloud sync/accounts (`AMPM-020`).
+- Optional online product lookup (`AMPM-019`) via Open Beauty Facts over HTTPS (`Find online` in Add/Edit product, prefills via existing offline INCI parser, review-before-save, toggleable via Settings -> **Online features**).
+- Planned connected features (Backlog): optional Gemini-assisted ingredient-label scan and plain-language explanations (`AMPM-018`) and optional cloud sync/accounts (`AMPM-020`).
 
 ### Out of Scope
 
@@ -372,10 +373,21 @@
   - Acceptance: `AmPmTheme` builds tonal `ColorScheme.fromSeed` themes using `AmPmShapes` tokens (`cardRadius`, `chipRadius`, `inputRadius`, `sheetRadius`, `dialogRadius`, `fabRadius`), pill buttons, and native M3 `NavigationBar` (`NavBarView`); `AmPmMotion.duration(context)` returns `Duration.zero` whenever `MediaQuery.disableAnimationsOf(context)` is true.
   - Status: `Implemented`
 
+### Internet Foundation & Online Product Lookup (1.18.0)
+
+- **FR-071** — The app shall provide a Settings switch for **Online features** and isolate all network code behind an HTTPS-only client (`1.18.0` Part A).
+  - Acceptance: Settings displays an **Online features** switch (default ON) stored under Hive bool key `am_pm_online_features` (missing = `true`, corrupt preserved under `am_pm_corrupt_online_features_<ts>`, excluded from `schemaVersion: 1` backups, reset to ON by `resetToDefault`), with privacy copy stating that only typed search text is sent on tapping Search, with nothing in the background, no analytics, and no accounts; turning it OFF hides online entry points and shows an offline note.
+  - Acceptance: `android:usesCleartextTraffic="false"` in `AndroidManifest.xml`, HTTPS-only `DartHttpJsonClient` (`dart:io` `HttpClient`, 10 s timeout, no retries, 1 MB cap, `User-Agent: AM-PM/<version>`, guarded JSON decode) in `lib/cores/network/http_json_client.dart`, and `network_guard_test.dart` prevents offline-core files from importing `HttpClient` or `http_json_client.dart`.
+  - Status: `Implemented`
+- **FR-072** — The app shall allow optional online product & INCI lookup in the Add/Edit product flow (`AMPM-019`).
+  - Acceptance: Add/Edit product displays a **Find online** button (hidden when **Online features** is OFF) opening `OnlineLookupSheet` with a search field, Search button, privacy note, `"Source: Open Beauty Facts"` credit, loading/empty/error states (`"No connection. You can still add the product by hand."`), and up to 20 sanitized results (brand, name, ingredient count).
+  - Acceptance: `OpenBeautyFactsLookupProvider` queries `https://world.openbeautyfacts.org/cgi/search.pl` behind `ProductLookupProvider`, sanitizes untrusted strings (control/bidi chars stripped, name `<= 120`, brand `<= 80`, ingredients `<= 4000`), ignores unknown fields/links, and discards raw responses. Tapping a result prefills the form name and runs the existing `IngredientDictionary.parseIngredientList` INCI active-detection path without auto-saving; Type and Use time stay user-chosen and saving uses the normal shelf path.
+  - Status: `Implemented` (`AMPM-019`)
+
 ## 4. Non-Functional Requirements
 
-- **NFR-001 (Offline-first baseline):** As of `1.17.1`, the release app operates with zero network calls and no `INTERNET` permission (`Implemented` in `1.17.1`; to be updated when `AMPM-018`, `AMPM-019`, or `AMPM-020` introduces optional internet features while keeping core local features offline-first).
-- **NFR-002 (Minimal permissions):** As of `1.17.1`, the app manifest declares only permissions required for local notifications and reboot persistence (`POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `USE_EXACT_ALARM`). — `Implemented` (verified in `AndroidManifest.xml` and release APK badging; AndroidX/plugin build merge adds `VIBRATE` and `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; `INTERNET` will be added only when a Backlog network feature is built).
+- **NFR-001 (Offline core, optional online extras):** Core shelf, routine generation, checklist, history, reminders, alarms, widgets, and backup/restore run 100% offline with zero network calls (`network_guard_test.dart` enforces this boundary). Optional online features (`AMPM-019`) run strictly on demand over HTTPS (`android:usesCleartextTraffic="false"`) and can be disabled in Settings -> **Online features**. — `Implemented`.
+- **NFR-002 (Minimal permissions):** The signed `1.18.0+28` release APK declares exactly six permissions enforced by `tool/release.ps1` (`INTERNET`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `USE_EXACT_ALARM`, plus build-merged `VIBRATE` and `com.example.am_pm.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`) — zero storage, camera, microphone, location, calendar, contacts, or `ACCESS_NETWORK_STATE` permissions. — `Implemented`.
 - **NFR-003 (Local storage safety):** Storage writes shall surface failures to the caller, preserve consistent in-memory state, notify the user with `"Could not save changes. Please try again."`, and preserve corrupt startup payloads under `am_pm_corrupt_<name>_<timestamp>`. — `Implemented`.
 - **NFR-004 (Reminder resilience):** Routine and expiry reminders shall survive device reboot via `ScheduledNotificationBootReceiver` and automatically resume weekly after a reminder pause ends without opening the app. — `Implemented`.
 - **NFR-005 (Atomic restore):** Backup restore shall either persist all restored Hive keys or roll back to the pre-restore snapshot. — `Implemented`.
@@ -481,8 +493,10 @@ Note: Automated coverage consists of domain/data unit tests plus `text_scaling_o
 | `FR-068` | `lib/cores/constants/theme.dart`, `lib/app/am_pm_app.dart`, `lib/features/reminders/presentation/views/reminders_view.dart` | `test/cores/constants/theme_options_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-069` | `lib/cores/utils/logger.dart`, `lib/features/about/diagnostic_logs_view.dart` | `test/cores/utils/diagnostic_logger_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
 | `FR-070` | `lib/cores/constants/theme.dart`, `lib/features/nav_bar/nav_bar_view.dart`, `lib/features/daily_log/presentation/daily_log_view.dart`, `lib/features/daily_log/presentation/history_view.dart`, `lib/features/track_product/presentation/ui/views/track_product_view.dart` | `test/cores/constants/theme_options_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
-| `NFR-001` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
-| `NFR-002` | `android/app/src/main/AndroidManifest.xml` | none | `Implemented` |
+| `FR-071` | `lib/cores/network/http_json_client.dart`, `lib/cores/network/online_features_notifier.dart`, `lib/features/reminders/presentation/views/reminders_view.dart`, `android/app/src/main/AndroidManifest.xml` | `test/cores/network/http_json_client_test.dart`, `test/cores/network/online_features_notifier_test.dart`, `test/cores/network/network_guard_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` |
+| `FR-072` | `lib/features/track_product/domain/product_lookup.dart`, `lib/features/track_product/data/product_lookup_repository.dart`, `lib/features/track_product/presentation/ui/components/online_lookup_sheet.dart`, `lib/features/track_product/presentation/ui/components/add_product_bm.dart`, `lib/features/about/about_view.dart` | `test/features/track_product/data/product_lookup_test.dart`, `test/features/daily_log/presentation/text_scaling_overflow_test.dart` | `Implemented` (`AMPM-019`) |
+| `NFR-001` | `android/app/src/main/AndroidManifest.xml`, `lib/cores/network/http_json_client.dart` | `test/cores/network/network_guard_test.dart`, `test/cores/network/http_json_client_test.dart` | `Implemented` |
+| `NFR-002` | `android/app/src/main/AndroidManifest.xml`, `tool/release.ps1` | Verified by `tool/release.ps1` (`aapt2 dump permissions`, exact 6) | `Implemented` |
 | `NFR-003` | `lib/cores/utils/session_manager.dart` | `test/cores/utils/safe_storage_test.dart` | `Implemented` |
 | `NFR-004` | `lib/cores/utils/notification_service.dart` | `test/features/reminders/domain/reminder_message_builder_test.dart` | `Implemented` |
 | `NFR-005` | `lib/features/backup/data/backup_service.dart` | `test/features/backup/data/backup_service_test.dart` | `Implemented` |

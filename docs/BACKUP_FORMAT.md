@@ -1,9 +1,9 @@
 # AM/PM Backup Format (`schemaVersion: 1`)
 
-- **Version:** `1.17.1` (`1.17.1+27`)
+- **Version:** `1.18.0` (`1.18.0+28`) — **schema unchanged (`schemaVersion: 1`)**
 - **Last updated:** 2026-12-10
 
-AM/PM exports and restores all user data offline as a single UTF-8 JSON file (`am_pm_backup_YYYY-MM-DD.json`). No cloud sync, accounts, or network permissions are used in `1.17.1`.
+AM/PM exports and restores all user data offline as a single UTF-8 JSON file (`am_pm_backup_YYYY-MM-DD.json`). Backup export and restore remain 100% offline in `1.18.0` (no cloud sync, accounts, or network calls; `schemaVersion: 1` is unchanged from `1.17.1`).
 
 Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart, zero Flutter imports). It reuses the existing model `toJson()` / `fromJson()` methods.
 
@@ -14,7 +14,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
   "app": "am_pm",
   "schemaVersion": 1,
   "exportedAt": "2026-12-10T09:00:00.000",
-  "appVersion": "1.17.1+27",
+  "appVersion": "1.18.0+28",
   "data": {
     "products": [
       {
@@ -139,7 +139,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 | `app` | `String` | Yes | Must be `"am_pm"`. |
 | `schemaVersion` | `int` | Yes | Format version. Supported value: `1`. |
 | `exportedAt` | `String` | Yes | ISO-8601 timestamp when the backup was generated. |
-| `appVersion` | `String` | Yes | Shared constant `kAppVersion` (`lib/cores/constants/app_version.dart`, aliased as `backupAppVersion` in `backup_codec.dart`), verified against `pubspec.yaml` by tests and `tool/release.ps1` (e.g. `"1.17.1+27"`). |
+| `appVersion` | `String` | Yes | Shared constant `kAppVersion` (`lib/cores/constants/app_version.dart`, aliased as `backupAppVersion` in `backup_codec.dart`), verified against `pubspec.yaml` by tests and `tool/release.ps1` (e.g. `"1.18.0+28"`). |
 | `data` | `Object` | Yes | Container for persisted data sections (`products`, `dailyLogs`, `reminderSettings`, `pausedDates`, `themeMode`, and optional `routineConfig`, `dayOverrides`, `irritationMode`, `avoidList`, `skinDiary`, `wishlist`, `routineTemplates`, and `ingredientNotes`). |
 
 ### `data` Sections
@@ -208,6 +208,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 ### Excluded Data
 
 Device-local UI/session flags, local metadata, and widget cache preferences are intentionally excluded (`schemaVersion: 1` has no generic `settings` object):
+- `am_pm_online_features` (Settings -> **Online features** toggle; defaults to `true` on fresh install)
 - `am_pm_minimal_mode` (Today minimal-layout toggle; defaults to `false` on fresh install)
 - `am_pm_currency_label` (Shelf price currency label; defaults to `"RM"` on fresh install)
 - `am_pm_theme_options` (AMOLED dark mode & accent palette; defaults to `amoledDark: false`, `accent: rose`)

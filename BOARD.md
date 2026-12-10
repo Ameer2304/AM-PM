@@ -1,20 +1,20 @@
 # AM/PM
 
-Offline-first, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders (with optional network features queued in Backlog).
+Local-first, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders, with optional on-demand HTTPS extras (offline core always works without internet).
 
 - **Last updated:** 2026-12-10
-- **Current version:** `1.17.1` (`1.17.1+27`)
-- **Current focus:** Hardening release `1.17.1+27` verified — `450/450` tests pass, `flutter analyze --no-fatal-infos` clean (`1` known `material_ui` `info`), signed APKs built via `tool/release.ps1 -Emulator`, and `emulator-5554` smoke test passed (pending S26 Ultra real-phone check).
+- **Current version:** `1.18.0` (`1.18.0+28`)
+- **Current focus:** Release `1.18.0+28` shipped — internet foundation (`INTERNET` + `usesCleartextTraffic="false"`, HTTPS-only `DartHttpJsonClient`, Settings -> **Online features** switch, `network_guard_test.dart`) + online product lookup (`AMPM-019`, Open Beauty Facts `/cgi/search.pl`). `472/472` tests pass, `flutter analyze --no-fatal-infos` clean (`1` known `material_ui` `info`), signed APKs built via `tool/release.ps1 -Emulator`, and `emulator-5554` verification passed (pending S26 Ultra real-phone check).
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 109 |
+| Done | 110 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 10 |
+| Backlog | 9 |
 | Future / scope change | 1 |
 | Not planned | 14 |
 
@@ -49,9 +49,8 @@ Nothing queued yet — pick the next item from **Backlog**.
 | `AMPM-079` | Scheduled automatic backup to a user-picked folder (keep last 5 versions) and "last backup N days ago" warning | Uses Android folder picker (Storage Access Framework) and local scheduling (WorkManager or AlarmManager); backup restore keeps existing counts confirmation before replacing; may need SAF / WorkManager dependency; no internet permission; offline. |
 | `AMPM-080` | Optional encrypted backup with a passphrase | Use an audited Dart/Flutter crypto package with standard AES-GCM and a proper key derivation (no custom crypto); document the lost-passphrase consequence in `docs/BACKUP_FORMAT.md`; adds an audited crypto dependency; no new permissions; offline. |
 | `AMPM-081` | App lock (fingerprint or PIN) with optional hiding of photos and notes | Needs a biometric dependency (e.g. `local_auth`) and Android `USE_BIOMETRIC` permission; update `docs/PRIVACY.md` when built; offline. |
-| `AMPM-018` | Gemini-assisted features (ingredient-label scan, plain-language explanations) | Needs API key handling or a small proxy, plus rule-engine validation of any output; overlaps `AMPM-042` (offline scan); must not send skin photos or routine logs; requires `INTERNET` permission and `docs/PRIVACY.md` update when built. |
-| `AMPM-019` | Online product and ingredient lookup | Optional catalog lookup to prefill product details; requires `INTERNET` permission and `docs/PRIVACY.md` update when built. |
-| `AMPM-020` | Cloud sync and accounts | Optional cross-device sync and accounts while keeping offline-first local core; requires `INTERNET` permission, auth/backend setup, and `docs/PRIVACY.md` / `docs/RISKS.md` update when built. |
+| `AMPM-018` | Gemini-assisted features (ingredient-label scan, plain-language explanations) | Needs API key handling or a small proxy, plus rule-engine validation of any output; overlaps `AMPM-042` (offline scan); must not send skin photos or routine logs; update `docs/PRIVACY.md` when built. |
+| `AMPM-020` | Cloud sync and accounts | Optional cross-device sync and accounts while keeping offline-first local core; needs auth/backend setup and `docs/PRIVACY.md` / `docs/RISKS.md` update when built. |
 
 ### Design and polish
 
@@ -83,6 +82,12 @@ All current design and polish items are done.
 | Google Assistant / voice actions (`AMPM-044`) | Declined by the owner. |
 
 ## Done
+
+### 1.18.0 (`1.18.0+28`)
+
+- Internet foundation (Part A): Added `android.permission.INTERNET` and `android:usesCleartextTraffic="false"` to `AndroidManifest.xml`, updated `tool/release.ps1` to enforce the exact 6 release APK permissions, isolated HTTPS-only networking in `lib/cores/network/http_json_client.dart` (`dart:io` `HttpClient`, 10 s timeout, no retries, 1 MB cap, `User-Agent: AM-PM/<version>`, guarded JSON decode), added Settings -> **Online features** (`am_pm_online_features`, default ON, excluded from backups, reset to ON), and added `test/cores/network/network_guard_test.dart` guarding the offline core (`3b302e7`, 2026-12-10)
+- `AMPM-019`: Added optional **Find online** product & INCI lookup powered by **Open Beauty Facts** (`https://world.openbeautyfacts.org/cgi/search.pl`, ODbL v1.0; `skincare-api.herokuapp.com` probed HTTP 404 dead, OBF `/api/v2/search` ignores `search_terms`) behind `ProductLookupProvider` (`product_lookup.dart`, `product_lookup_repository.dart`, `online_lookup_sheet.dart`, `add_product_bm.dart`). Sanitizes untrusted strings, caps at 20 results, ignores unknown fields/URLs, discards raw responses, prefills through the existing offline `IngredientDictionary` INCI path for manual review before saving, hides **Find online** when **Online features** is OFF, and credits Open Beauty Facts in the lookup sheet, **About**, and `docs/PRIVACY.md` (`7fd43ec`, 2026-12-10)
+- Verification (`1.18.0+28`): `+22` new unit & `2.0×` light/dark widget tests (`472/472` pass, `0` real network calls, `1` known `material_ui` `info` in `flutter analyze`); built signed `dist/AM-PM-1.18.0-arm64.apk` (`20,466,797` bytes) and `dist/AM-PM-1.18.0-x86_64.apk` (`21,849,671` bytes, exact 6 permissions) via `tool/release.ps1 -Emulator`; verified online search/prefill/save, offline error + manual add, Online features OFF, backup export/restore, 14 weekly alarms (`2147483002..2147483015`), unchanged live Home Widget & fired Night reminder (`id=2147483009`), and zero `FATAL EXCEPTION` / `E/flutter` in `logcat` on `emulator-5554` (2026-12-10)
 
 ### 1.17.1 (`1.17.1+27`)
 
@@ -289,7 +294,7 @@ All current design and polish items are done.
 
 - **Single analyzer `info` (`material_ui`):** `flutter analyze` reports one `info` in `lib/cores/cores.dart:3:1` recommending `package:material_ui/material_ui.dart`, which is not bundled in the Flutter SDK (tracked in `AMPM-012` / `AMPM-036`).
 - **Android only:** iOS, web, and desktop targets have been removed (not planned; `AMPM-023`).
-- **On-device storage in `1.17.1` (manual backups):** All data stays in local Hive storage (optional cloud sync/accounts `AMPM-020` is queued in Backlog); export a JSON backup from Settings before uninstalling or switching devices (see [README](README.md) and [Backup Format](docs/BACKUP_FORMAT.md)).
+- **On-device storage in `1.18.0` (manual backups):** All personal data stays in local Hive storage (optional cloud sync/accounts `AMPM-020` is queued in Backlog); export a JSON backup from Settings before uninstalling or switching devices (see [README](README.md) and [Backup Format](docs/BACKUP_FORMAT.md)).
 
 ## Decisions log
 
@@ -317,18 +322,19 @@ All current design and polish items are done.
 | 2026-12-06 | Keep `am_pm_minimal_mode` (`AMPM-049`) out of `schemaVersion: 1` backups as a UI-only preference (like hint flags) and keep `AMPM-055` to a single optional 1–5 `rating` reusing the existing 80-char `note` field. | `schemaVersion: 1` has no generic `settings` object, and both choices keep the backup schema and data model minimal without breaking backwards compatibility. |
 | 2026-12-06 | Keep `AMPM-051` step wait timers strictly in-app (`StepTimerController` + `AmPmWidgetBridgePlugin.vibrateOnce` using existing `VIBRATE`), `AMPM-056` to a display-only `testing` boolean chip, and `AMPM-062` to 6 fixed descriptive tags on `DailyLogRecord`. | Delivers the core user workflows with zero new permissions, zero alarm/notification/engine churn, and backwards-compatible optional fields in `schemaVersion: 1` backups. |
 | 2026-12-10 | Allow internet-connected features (`AMPM-018` Gemini-assisted features, `AMPM-019` online product lookup, `AMPM-020` cloud sync/accounts) and move them to Backlog | Owner expanded project scope beyond strict zero-network; core shelf, routine rules, checklist, and reminders remain offline-first, while `INTERNET` permission and `docs/PRIVACY.md` updates wait until the first network feature is built. |
+| 2026-12-10 | Use `dart:io` `HttpClient` behind `lib/cores/network/http_json_client.dart` (HTTPS-only, `android:usesCleartextTraffic="false"`, 10 s timeout, 1 MB cap, no retry loop, zero third-party networking dependencies) and Open Beauty Facts `/cgi/search.pl` (ODbL v1.0) behind `ProductLookupProvider` for `AMPM-019`. | Live probe showed `skincare-api.herokuapp.com` is dead (HTTP 404) and Open Beauty Facts `/api/v2/search` ignores `search_terms`, whereas `/cgi/search.pl` returns real cosmetics + INCI results quickly; isolating `HttpClient` in `lib/cores/network/` with `network_guard_test.dart` guarantees the offline core cannot leak network calls. |
 
 ## Release status
 
-- **Current version:** `1.17.1` (`1.17.1+27`)
+- **Current version:** `1.18.0` (`1.18.0+28`)
 - **Files in `dist/`** (git-ignored; built via `tool/release.ps1 -Emulator`):
-  - `dist/AM-PM-1.17.1-arm64.apk` — **install this on your arm64 phone** (`20,204,597` bytes, SHA-256 `9ecd530d06fdd26f6760c55fe1db3c1d4d1ed3262ba6292fe060b00a93809cd1`)
-  - `dist/AM-PM-1.17.1-x86_64.apk` — signed `x86_64` APK copied via `-Emulator` (`21,587,471` bytes, SHA-256 `1f4a108c51ddeb8d0160a8af5d7134a48b33911af75209e00fc0439969f8780e`)
+  - `dist/AM-PM-1.18.0-arm64.apk` — **install this on your arm64 phone** (`20,466,797` bytes, SHA-256 `d924dc3ccb36d21512b203a18f0a198734e1ad1ff60a1cb53a3776639b48b1e4`)
+  - `dist/AM-PM-1.18.0-x86_64.apk` — signed `x86_64` APK copied via `-Emulator` (`21,849,671` bytes, SHA-256 `d6eecc0ef2922f6fab2e9ae9ef000b8721162f29947a92f66d42f7a2430189c9`)
 - **Signing certificate SHA-256** (from [Release Guide](docs/RELEASE.md)):
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.17.1-arm64.apk
+  adb install -r dist\AM-PM-1.18.0-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 

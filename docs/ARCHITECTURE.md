@@ -1,9 +1,9 @@
 # Architecture
 
-- **Version:** `1.17.1` (`1.17.1+27`)
+- **Version:** `1.18.0` (`1.18.0+28`)
 - **Last updated:** 2026-12-10
 
-AM/PM is a single-module, offline-first Flutter application (`1.17.1` ships with zero network calls; optional connected features `AMPM-018`/`019`/`020` are queued in [BOARD.md](../BOARD.md)) structured by feature under `lib/features/` with shared infrastructure under `lib/cores/` and root app wiring under `lib/app/`.
+AM/PM is a single-module, offline-core Flutter application with optional on-demand HTTPS features (`AMPM-019` online product lookup shipped in `1.18.0`; `AMPM-018`/`020` remain queued in [BOARD.md](../BOARD.md)), structured by feature under `lib/features/` with shared infrastructure under `lib/cores/` and root app wiring under `lib/app/`. All network I/O is isolated in `lib/cores/network/` and guarded by `test/cores/network/network_guard_test.dart`.
 
 ## 1. Project Structure
 
@@ -28,6 +28,9 @@ lib/
 │   │   ├── error_route.dart                                        # Fallback screen for unknown named routes
 │   │   ├── navigator.dart                                          # Navigator barrel export
 │   │   └── route_generator.dart                                    # RouteGenerator mapping '/', '/nav_bar', and '/track_product'
+│   ├── network/
+│   │   ├── http_json_client.dart                                   # HttpJsonClient interface + HTTPS-only DartHttpJsonClient (10 s timeout, 1 MB cap, no retries; NOT exported via cores.dart)
+│   │   └── online_features_notifier.dart                           # OnlineFeaturesNotifier persisting am_pm_online_features (default ON, excluded from backups)
 │   ├── shared/
 │   │   ├── buttons.dart                                            # Reusable primary and bordered Button widget
 │   │   ├── calendar_dropdown.dart                                  # Date picker field wrapper for opened/expiry/purchase dates
@@ -135,6 +138,8 @@ lib/
     │           └── irritation_mode_sheet.dart                      # Bottom sheet for starting, adjusting, or ending Irritation Mode
     ├── track_product/
     │   ├── track_product.dart                                      # Track product module barrel export
+    │   ├── data/
+    │   │   └── product_lookup_repository.dart                      # OpenBeautyFactsLookupProvider (sole caller of http_json_client.dart outside lib/cores/network/)
     │   ├── domain/
     │   │   ├── actives_overview.dart                               # Pure-Dart shelf actives count, duplicates, and weekly exposure summary
     │   │   ├── avoid_list.dart                                     # AvoidListRules validation and substring matching
@@ -142,6 +147,7 @@ lib/
     │   │   ├── ingredient_guide.dart                               # Bundled IngredientGuide entries and search helper
     │   │   ├── pao_date.dart                                       # Pure PAO month choices and addMonthsClamped leap/month-end math
     │   │   ├── product_catalog.dart                                # Bundled 46-item offline ProductCatalog for form autocomplete
+    │   │   ├── product_lookup.dart                                 # ProductLookupProvider interface, OnlineProductResult sanitization, and lookup exceptions
     │   │   ├── purchase_checker.dart                               # Pure-Dart PurchaseChecker (overlap, avoid list, active interaction analysis)
     │   │   ├── shelf_gap_analyzer.dart                             # Pure-Dart ShelfGapAnalyzer detecting missing SPF/cleanser/moisturizer
     │   │   ├── entities/
@@ -157,7 +163,8 @@ lib/
     │       │   └── wishlist_notifier.dart                          # WishlistNotifier persisting wishlist items
     │       └── ui/
     │           ├── components/
-    │           │   └── add_product_bm.dart                           # Add/Edit Product bottom sheet (catalog autocomplete, INCI paste, PAO, pinning)
+    │           │   ├── add_product_bm.dart                         # Add/Edit Product bottom sheet (Find online, catalog autocomplete, INCI paste, PAO, pinning)
+    │           │   └── online_lookup_sheet.dart                    # OnlineLookupSheet modal (search, results up to 20, offline/error states, OBF credit)
     │           └── views/
     │               ├── avoid_list_view.dart                        # AvoidListView managing Settings > Ingredients to avoid
     │               ├── ingredient_guide_view.dart                  # IngredientGuideView searchable offline guide with personal notes
@@ -170,8 +177,8 @@ lib/
         └── domain/
             └── widget_summary.dart                                 # Pure-Dart WidgetSummaryBuilder (15:00 cutoff, top 3 steps, streak, expiring soon, markSlotDone)
 
-test/                                                               # Mirrored Dart unit and 2.0× widget overflow test suites (59 test files, 450 tests)
-├── cores/                                                          # Shared core constant & utility tests (theme options, logger, notifications, safe storage)
+test/                                                               # Mirrored Dart unit and 2.0× widget overflow test suites (63 test files, 472 tests)
+├── cores/                                                          # Shared core tests (network client/guard/switch, theme options, logger, notifications, safe storage)
 └── features/                                                       # Feature unit & widget tests (about, backup, daily_log, onboarding, reminders, routine, track_product, widget)
 
 .github/                                                            # CI workflows
@@ -241,6 +248,9 @@ All state is managed with `flutter_riverpod` (`^2.6.1`). The dependency graph is
 | `reminderSchedulerProvider` | `Provider<void>` | watches `reminderSettingsProvider`, `skinCareProductProvider`, `routineConfigProvider`, `routinePlanProvider`, `dayOverridesProvider`, `irritationModeProvider`; reads `routineReminderServiceProvider`, `dailyLogProvider` | Side-effect provider watched in `AmPmApp.build` that calls `RoutineReminderService.reschedule(...)` with active Irritation Mode, today's override, effective routine, and slot-done flags. |
 | `lastBackupProvider` | `StateNotifierProvider<LastBackupNotifier, DateTime?>` | reads `sessionManagerProvider` | Stores and displays the timestamp of the last successful backup share (`am_pm_last_backup_at`). |
 | `backupServiceProvider` | `Provider<BackupService>` | receives `Ref` | Exports JSON backups (13 `data` sections) and UTF-8 CSV history (`HistoryCsvFormatter`) to cache + share sheet; picks, validates, and atomically restores 12 Hive keys (snapshot + rollback on write failure) before refreshing alarms and the home screen widgets. |
+| `httpJsonClientProvider` | `Provider<HttpJsonClient>` | — | Exposes the HTTPS-only `DartHttpJsonClient` (`dart:io` `HttpClient`) so repositories can be faked cleanly in tests. |
+| `onlineFeaturesProvider` | `StateNotifierProvider<OnlineFeaturesNotifier, bool>` | reads `sessionManagerProvider` | Persists Settings -> **Online features** (`am_pm_online_features`, default `true`, excluded from backups, reset to `true` on defaults). |
+| `productLookupProvider` | `Provider<ProductLookupProvider>` | reads `httpJsonClientProvider` | Exposes `OpenBeautyFactsLookupProvider` for `OnlineLookupSheet` (sole feature caller of `httpJsonClientProvider`). |
 | `homeWidgetServiceProvider` | `Provider<HomeWidgetService>` | `HomeWidgetService.instance` | Bridges Flutter and Android's `RoutineWidgetProvider` / `StreakWidgetProvider` / `ExpiringSoonWidgetProvider` / `AmPmWidgetBridgePlugin` over `MethodChannel('com.example.am_pm/widget')`, including opening Android's notification channel settings (`am_pm_reminders`) and `CalendarContract` `ACTION_INSERT` expiry intents. |
 | `widgetSyncProvider` | `Provider<void>` | watches `skinCareProductProvider`, `routineConfigProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, `dayOverridesProvider`, `irritationModeProvider`, `themeModeProvider`; reads `homeWidgetServiceProvider` | Side-effect provider watched in `AmPmApp.build` that pushes an updated daily JSON snapshot (including `streakText` and `expiringSoonText`) to Android `SharedPreferences` and refreshes all widget providers. |
 
@@ -250,8 +260,8 @@ UI bindings:
 - `DailyLogView` watches `skinCareProductProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, `dayOverridesProvider`, `irritationModeProvider`, `minimalModeProvider`, and `travelModeProvider`, and listens to `navNotifier`.
 - `HistoryView` (pushed from Today's header) watches `dailyLogProvider`, `reminderSettingsProvider`, `dayOverridesProvider`, `irritationModeProvider`, `skinCareProductProvider`, and `routinePlanProvider`, rendering monthly views, **Monthly report**, and **Check-in patterns** in-memory and pushing `SkinDiaryView`.
 - `RoutineView` watches `skinCareProductProvider`, `routinePlanProvider`, `routineConfigProvider`, `dayOverridesProvider`, and `irritationModeProvider`, formats `routinePlanProvider` via `formatWeeklyPlan` for the app bar share action, surfaces `ActiveRuleEvaluator` guidelines and `ZoneRoutineAnalyzer` body zones, and computes read-only date previews via `previewRoutineFor`.
-- `TrackProductView` watches `skinCareProductProvider`, `currencyLabelProvider`, and `routinePlanProvider` (for collapsible **Routine gaps** and **Actives overview** cards), pushes `WishlistCheckerView`, and exposes **Empty...** quick actions and calendar expiry intents.
-- `RemindersView` (Settings) watches `reminderSettingsProvider`, `routineConfigProvider`, `routinePlanProvider`, `retinolRampUpProvider`, `travelModeProvider`, `minimalModeProvider`, `currencyLabelProvider`, `avoidListProvider`, `irritationModeProvider`, `themeModeProvider`, `themeOptionsProvider`, and `lastBackupProvider`, and pushes `AboutView` (-> `DiagnosticLogsView`), `AvoidListView`, `IngredientGuideView`, `RoutineTemplatesView`, `TravelModeView`, and `OnboardingWizardView`.
+- `TrackProductView` watches `skinCareProductProvider`, `currencyLabelProvider`, and `routinePlanProvider` (for collapsible **Routine gaps** and **Actives overview** cards), pushes `WishlistCheckerView`, and exposes **Empty...** quick actions and calendar expiry intents. `AddProductBottomSheet` watches `onlineFeaturesProvider` to show/hide **Find online**, and `OnlineLookupSheet` reads `productLookupProvider`.
+- `RemindersView` (Settings) watches `reminderSettingsProvider`, `routineConfigProvider`, `routinePlanProvider`, `retinolRampUpProvider`, `travelModeProvider`, `minimalModeProvider`, `currencyLabelProvider`, `avoidListProvider`, `irritationModeProvider`, `themeModeProvider`, `themeOptionsProvider`, `onlineFeaturesProvider`, and `lastBackupProvider`, and pushes `AboutView` (-> `DiagnosticLogsView`), `AvoidListView`, `IngredientGuideView`, `RoutineTemplatesView`, `TravelModeView`, and `OnboardingWizardView`.
 
 ## 3. Local Storage (Hive)
 
