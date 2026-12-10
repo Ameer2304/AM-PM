@@ -1,6 +1,6 @@
 # AM/PM
 
-Offline, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders with no accounts or internet.
+Offline-first, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders (with optional network features queued in Backlog).
 
 - **Last updated:** 2026-12-10
 - **Current version:** `1.17.1` (`1.17.1+27`)
@@ -14,9 +14,9 @@ Offline, Android-only personal skincare routine app that turns your product shel
 | Done | 109 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 9 |
-| Future / scope change | 5 |
-| Not planned | 11 |
+| Backlog | 10 |
+| Future / scope change | 1 |
+| Not planned | 14 |
 
 ## In progress
 
@@ -49,27 +49,19 @@ Nothing queued yet — pick the next item from **Backlog**.
 | `AMPM-079` | Scheduled automatic backup to a user-picked folder (keep last 5 versions) and "last backup N days ago" warning | Uses Android folder picker (Storage Access Framework) and local scheduling (WorkManager or AlarmManager); backup restore keeps existing counts confirmation before replacing; may need SAF / WorkManager dependency; no internet permission; offline. |
 | `AMPM-080` | Optional encrypted backup with a passphrase | Use an audited Dart/Flutter crypto package with standard AES-GCM and a proper key derivation (no custom crypto); document the lost-passphrase consequence in `docs/BACKUP_FORMAT.md`; adds an audited crypto dependency; no new permissions; offline. |
 | `AMPM-081` | App lock (fingerprint or PIN) with optional hiding of photos and notes | Needs a biometric dependency (e.g. `local_auth`) and Android `USE_BIOMETRIC` permission; update `docs/PRIVACY.md` when built; offline. |
-
-### XHigh
-
-| ID | Item | Notes |
-|---|---|---|
-| `AMPM-022` | Google Play publishing | Store listing, Play Console account, policy compliance, and Play App Signing. |
-| `AMPM-023` | iOS version | Re-add iOS host project, notifications, signing, and Apple developer setup. |
+| `AMPM-018` | Gemini-assisted features (ingredient-label scan, plain-language explanations) | Needs API key handling or a small proxy, plus rule-engine validation of any output; overlaps `AMPM-042` (offline scan); must not send skin photos or routine logs; requires `INTERNET` permission and `docs/PRIVACY.md` update when built. |
+| `AMPM-019` | Online product and ingredient lookup | Optional catalog lookup to prefill product details; requires `INTERNET` permission and `docs/PRIVACY.md` update when built. |
+| `AMPM-020` | Cloud sync and accounts | Optional cross-device sync and accounts while keeping offline-first local core; requires `INTERNET` permission, auth/backend setup, and `docs/PRIVACY.md` / `docs/RISKS.md` update when built. |
 
 ### Design and polish
 
 All current design and polish items are done.
 
-## Future / scope change (needs network, accounts or location)
+## Future / scope change (needs location)
 
 | ID | Item | Notes |
 |---|---|---|
-| `AMPM-018` | Gemini-assisted features (ingredient-label scan, plain-language explanations) | Needs API key handling or a small proxy, plus rule-engine validation of any output; overlaps `AMPM-042` (offline scan); must not send skin photos. |
-| `AMPM-019` | Online product and ingredient lookup | Optional catalog lookup to prefill product details. |
-| `AMPM-020` | Cloud sync and accounts | Cross-device sync; major shift from the current offline-only model. |
 | `AMPM-021` | Weather/UV-based adjustments | Adjust AM/PM guidance based on local humidity or UV index. |
-| `AMPM-044` | Google Assistant / voice actions | Voice triggers for checking off or viewing Today via Android App Actions / `shortcuts.xml`; relies on Google Assistant (network / Google account); no new runtime permissions expected. |
 
 ## Not planned
 
@@ -83,9 +75,12 @@ All current design and polish items are done.
 | Guilt-based gamification (punitive streak resets, shaming copy) | Against the product principles. |
 | Menstrual-cycle based routine syncing | Sensitive personal data and no verified rules to base it on. |
 | Brand batch-code manufacture-date decoder | Formats differ per brand and change, so results cannot be verified. |
-| Sending skin photos or routine logs to external AI services | Against the privacy promise; any AI feature stays under Future / scope change and must not send photos. |
+| Sending skin photos or routine logs to external AI services | Against the privacy promise; planned AI features (`AMPM-018`) must not send skin photos or routine logs. |
 | Medical diagnosis or prescriptions | Out of scope. |
 | Malay language support (`AMPM-011`) | Declined by the owner. |
+| Google Play publishing (`AMPM-022`) | Declined by the owner; personal sideloaded app only. |
+| iOS version (`AMPM-023`) | Declined by the owner; Android-only personal app. |
+| Google Assistant / voice actions (`AMPM-044`) | Declined by the owner. |
 
 ## Done
 
@@ -293,8 +288,8 @@ All current design and polish items are done.
 ## Known issues and limitations
 
 - **Single analyzer `info` (`material_ui`):** `flutter analyze` reports one `info` in `lib/cores/cores.dart:3:1` recommending `package:material_ui/material_ui.dart`, which is not bundled in the Flutter SDK (tracked in `AMPM-012` / `AMPM-036`).
-- **Android only:** iOS, web, and desktop targets have been removed (tracked in `AMPM-023`).
-- **On-device storage only (manual backups):** All data stays in local Hive storage with no automatic cloud sync; export a JSON backup from Settings before uninstalling or switching devices (see [README](README.md) and [Backup Format](docs/BACKUP_FORMAT.md)).
+- **Android only:** iOS, web, and desktop targets have been removed (not planned; `AMPM-023`).
+- **On-device storage in `1.17.1` (manual backups):** All data stays in local Hive storage (optional cloud sync/accounts `AMPM-020` is queued in Backlog); export a JSON backup from Settings before uninstalling or switching devices (see [README](README.md) and [Backup Format](docs/BACKUP_FORMAT.md)).
 
 ## Decisions log
 
@@ -321,6 +316,7 @@ All current design and polish items are done.
 | 2026-12-06 | Keep experience level (`AMPM-037`) derived via `experienceLevelFor(RoutineConfig)` with no new storage key, and apply optional retinol buffering (`AMPM-040`) through a single wrapper `RoutinePlanner` around `RoutineEngine.generate` / `RoutineEngine.buildPmSteps`. | Avoids schema bloat for presets while guaranteeing Routine, Today, swaps, date preview, widget, reminders, and weekly share text always see the exact same step order without modifying `RoutineEngine` internals. |
 | 2026-12-06 | Keep `am_pm_minimal_mode` (`AMPM-049`) out of `schemaVersion: 1` backups as a UI-only preference (like hint flags) and keep `AMPM-055` to a single optional 1–5 `rating` reusing the existing 80-char `note` field. | `schemaVersion: 1` has no generic `settings` object, and both choices keep the backup schema and data model minimal without breaking backwards compatibility. |
 | 2026-12-06 | Keep `AMPM-051` step wait timers strictly in-app (`StepTimerController` + `AmPmWidgetBridgePlugin.vibrateOnce` using existing `VIBRATE`), `AMPM-056` to a display-only `testing` boolean chip, and `AMPM-062` to 6 fixed descriptive tags on `DailyLogRecord`. | Delivers the core user workflows with zero new permissions, zero alarm/notification/engine churn, and backwards-compatible optional fields in `schemaVersion: 1` backups. |
+| 2026-12-10 | Allow internet-connected features (`AMPM-018` Gemini-assisted features, `AMPM-019` online product lookup, `AMPM-020` cloud sync/accounts) and move them to Backlog | Owner expanded project scope beyond strict zero-network; core shelf, routine rules, checklist, and reminders remain offline-first, while `INTERNET` permission and `docs/PRIVACY.md` updates wait until the first network feature is built. |
 
 ## Release status
 

@@ -1,7 +1,7 @@
 # AM/PM Requirements
 
 - **Version:** `1.17.1` (`1.17.1+27`)
-- **Last updated:** 2026-12-09
+- **Last updated:** 2026-12-10
 
 ## 1. Purpose & Problem Statement
 
@@ -11,7 +11,7 @@
 
 ## Product principles
 
-- **Offline-first with no accounts:** Core features run locally on the device without servers, sign-in, or internet access.
+- **Offline-first core (optional connected features):** Core shelf, routine generation, checklist, and reminders run locally on the device without requiring internet access; optional connected features (Gemini assistance, online lookup, cloud sync/accounts) are queued in Backlog.
 - **Optional advanced modules:** Extra tracking and tools stay optional so the core daily checklist stays fast and uncluttered.
 - **Descriptive, never medical:** Skin observations and summaries are descriptive only, never medical diagnosis or advice; routine rules come from [ROUTINE_RULES.md](ROUTINE_RULES.md) and any new rule requires a verified source before implementation.
 - **No guilt or shaming:** No punitive streak resets, guilt-based prompts, or shaming copy.
@@ -28,11 +28,12 @@
 - Material Design 3 Expressive light/dark/AMOLED/system theming with 5 accent palettes, reduced-motion-aware `AmPmMotion`, onboarding wizard with demo mode, diagnostic logs viewer, Android Quick Settings tile, launcher shortcuts, and Routine/Streak/Expiring soon home screen widgets.
 - Offline JSON backup export and validated atomic restore, plus UTF-8 CSV history export.
 - Direct shortcut from Settings to Android's system notification channel settings (`am_pm_reminders`).
+- Planned connected features (Backlog): optional Gemini-assisted ingredient-label scan and plain-language explanations (`AMPM-018`), online product/ingredient lookup (`AMPM-019`), and optional cloud sync/accounts (`AMPM-020`).
 
 ### Out of Scope
 
 - Platforms other than Android (iOS, web, and desktop targets are removed; see `AMPM-023`).
-- Accounts, remote servers, cloud sync, analytics, or internet connectivity.
+- Analytics/telemetry, weather/UV-based adjustments (`AMPM-021`, under *Future / scope change*), and sending skin photos or routine logs to external AI services.
 - Medical or dermatological diagnosis, prescription management, or ingredient safety claims beyond [ROUTINE_RULES.md](ROUTINE_RULES.md).
 - Explicitly declined items are tracked in [BOARD.md — Not planned](../BOARD.md#not-planned).
 
@@ -284,7 +285,7 @@
   - Status: `Implemented`
 - **FR-045** — The app shall provide a user-defined Settings > Ingredients to avoid list with informational matching in the product form (`AMPM-059`).
   - Acceptance: `AvoidListView` and `AvoidListNotifier` (`am_pm_avoid_list`) manage up to `20` unique (case-insensitive) entries of up to `40` characters with **Clear avoid list** confirmation and corrupt payload preservation. `AddProductBottomSheet` displays a neutral informational match note when an entry matches the product name or note (case-insensitive substring) without blocking saves or altering routines.
-  - Acceptance: Optional `"avoidList"` round-trips in `schemaVersion: 1` backups with atomic 8-key restore (old backups import empty; invalid payloads reject the import) and wraps cleanly at `2.0×` text scale in light and dark mode.
+  - Acceptance: Optional `"avoidList"` round-trips in `schemaVersion: 1` backups with atomic restore (`BackupService.restoredStorageKeys`; old backups import empty; invalid payloads reject the import) and wraps cleanly at `2.0×` text scale in light and dark mode.
   - Status: `Implemented`
 
 ### Active Concentration, Monthly Report & Ingredient Guide
@@ -373,8 +374,8 @@
 
 ## 4. Non-Functional Requirements
 
-- **NFR-001 (Offline-only):** The release app shall operate with zero network calls and no remote dependencies. — `Implemented` (no network client code in `lib/`; no `INTERNET` permission in release APK).
-- **NFR-002 (Minimal permissions):** The app manifest shall declare only permissions required for local notifications and reboot persistence (`POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `USE_EXACT_ALARM`). — `Implemented` (verified in `AndroidManifest.xml` and release APK badging; AndroidX/plugin build merge adds `VIBRATE` and `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`).
+- **NFR-001 (Offline-first baseline):** As of `1.17.1`, the release app operates with zero network calls and no `INTERNET` permission (`Implemented` in `1.17.1`; to be updated when `AMPM-018`, `AMPM-019`, or `AMPM-020` introduces optional internet features while keeping core local features offline-first).
+- **NFR-002 (Minimal permissions):** As of `1.17.1`, the app manifest declares only permissions required for local notifications and reboot persistence (`POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `USE_EXACT_ALARM`). — `Implemented` (verified in `AndroidManifest.xml` and release APK badging; AndroidX/plugin build merge adds `VIBRATE` and `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; `INTERNET` will be added only when a Backlog network feature is built).
 - **NFR-003 (Local storage safety):** Storage writes shall surface failures to the caller, preserve consistent in-memory state, notify the user with `"Could not save changes. Please try again."`, and preserve corrupt startup payloads under `am_pm_corrupt_<name>_<timestamp>`. — `Implemented`.
 - **NFR-004 (Reminder resilience):** Routine and expiry reminders shall survive device reboot via `ScheduledNotificationBootReceiver` and automatically resume weekly after a reminder pause ends without opening the app. — `Implemented`.
 - **NFR-005 (Atomic restore):** Backup restore shall either persist all restored Hive keys or roll back to the pre-restore snapshot. — `Implemented`.

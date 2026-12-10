@@ -1,6 +1,6 @@
 # AM/PM
 
-AM/PM is an offline, Android-only personal skincare routine app. Add the products on your shelf once, and AM/PM automatically generates a weekly morning and night routine that respects layering order and separates strong actives (retinol and AHA), gives you a daily checklist with a streak counter, and sends local Morning/Night and product-expiry reminders—with no account, server, or internet connection required.
+AM/PM is an offline-first, Android-only personal skincare routine app (`1.17.1+27`). Add the products on your shelf once, and AM/PM automatically generates a weekly morning and night routine that respects layering order and separates strong actives (retinol and AHA), gives you a daily checklist with a streak counter, and sends local Morning/Night and product-expiry reminders—with no account, server, or internet connection required for the core app (optional connected features are queued in [BOARD.md](BOARD.md)).
 
 ## Features
 
@@ -50,7 +50,7 @@ flutter run
 
 ## Known Limitations
 
-- **On-device storage only:** All shelf items, daily logs, reminder settings, and theme preferences are stored locally in Hive (no automatic cloud sync); export a backup from Settings before uninstalling or switching devices.
+- **On-device storage in `1.17.1`:** All shelf items, daily logs, reminder settings, and theme preferences are stored locally in Hive (optional cloud sync/accounts `AMPM-020` is queued in [BOARD.md](BOARD.md)); export a backup from Settings before uninstalling or switching devices.
 - **Android only:** iOS, web, and desktop targets have been removed.
 - **Analyzer notice:** `flutter analyze` reports one remaining `info` in `lib/cores/cores.dart:3:1` recommending `package:material_ui/material_ui.dart` (skipped because `material_ui` is not bundled in the Flutter SDK).
 

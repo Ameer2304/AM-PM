@@ -1,6 +1,9 @@
 # Routine Rules
 
-`RoutineEngine.generate` (`lib/features/routine/domain/routine_engine.dart`) is pure Dart logic (no Flutter imports) that converts the current shelf (`List<SkinCareProduct>`) and `RoutineConfig` into a deterministic Monday–Sunday `RoutinePlan` on demand. Production callers go through `RoutinePlanner` (`lib/features/routine/domain/routine_planner.dart`), which delegates to `RoutineEngine` and applies optional retinol buffering (`applyRetinolBuffer`) in one place without changing `RoutineEngine` internals. Plans are never saved to disk; `routinePlanProvider` recomputes them whenever the shelf or `RoutineConfig` changes, and when invalidated at local midnight.
+- **Version:** `1.17.1` (`1.17.1+27`)
+- **Last updated:** 2026-12-10
+
+`RoutineEngine.generate` (`lib/features/routine/domain/routine_engine.dart`) is pure Dart logic (no Flutter imports) that converts the current Face shelf (`List<SkinCareProduct>`) and `RoutineConfig` into a deterministic Monday–Sunday `RoutinePlan` on demand. Production callers go through `RoutinePlanner` (`lib/features/routine/domain/routine_planner.dart`), which filters to `BodyZone.face`, delegates to `RoutineEngine`, applies optional weekday pinning and step-order locks (`AMPM-052`), and applies optional retinol buffering (`applyRetinolBuffer`, `AMPM-040`) in one place without changing `RoutineEngine` internals. Plans are never saved to disk; `routinePlanProvider` recomputes them whenever the shelf or `RoutineConfig` changes, and when invalidated at local midnight.
 
 > **General guidelines notice:** These rules reflect common, conservative skincare layering and active-separation guidelines for personal organization. They are not medical or dermatological advice.
 
@@ -129,6 +132,23 @@ Related non-engine notices shown elsewhere in the UI:
 - **Expiry notices:** Collects `"<Name> expires before this date"` (or `"<Name> expires on this date"`) for any shelf product with `expiryDate <= previewDate`.
 - **Irritation mode & gentle restart:** Resolves `IrritationModeResolver.resolveEffectiveDay` for `previewDate` and flags `irritationModeApplies` (`"Irritation mode applies on this date"`) whenever `previewDate` falls inside an active Irritation Mode or its 7-day gentle-restart window.
 - **Today-only overrides:** Applies today's `DaySlotOverrides` only when `previewDate == today` (so previewing today matches the Today tab's effective routine); ignores today's overrides on all other dates.
+
+## Active Compatibility Matrix (`AMPM-009`, `AMPM-015`)
+
+`ActiveRuleEvaluator` (`lib/features/routine/domain/active_rules.dart`) evaluates every AM and PM slot against the data-driven `kActiveCompatibilityRules` matrix (informational guidelines only — never medical advice), sorted by severity (`Block` -> `Caution` -> `Tip`) with evidence tags (`Verified`, `Precaution`, `Limited evidence`), plain-English reasons, and source citations surfaced in the Routine tab's **Active guidelines** card:
+
+- **Block (`Verified`):** `Retinol + AHA together`; `Retinol + Benzoyl peroxide`.
+- **Caution (`Precaution` / `Limited evidence`):** `AHA + BHA together`, `Retinol + BHA together`, `Vitamin C + AHA`, `Vitamin C + BHA`, `Benzoyl peroxide + AHA`, `Benzoyl peroxide + BHA`, and `Vitamin C + Benzoyl peroxide` (`Limited evidence`).
+- **Tip (`Verified`):** `Vitamin C + Niacinamide`, `Vitamin C in Morning` (AM-only), `Azelaic acid pairing`, and `Tranexamic acid pairing`.
+
+## Weekday Pinning, Order Locks, Zones, Templates & Travel (`1.17.0+`)
+
+- **Weekday pinning & step-order locks (`AMPM-052`):** Applied inside `RoutinePlanner` via `applyPinningAndOrderLocks` and `applyStepOrderLocks` while enforcing core safety invariants: expired products stay excluded, sunscreens remain AM-only and always last, and Retinol and AHA are never placed on the same night.
+- **Body & targeted zones (`AMPM-082`):** `RoutinePlanner` schedules `BodyZone.face` products in the main AM/PM plan; `ZoneRoutineAnalyzer` (`lib/features/routine/domain/zone_routine.dart`) summarizes `Neck & chest`, `Back`, and `Lips` products separately on the Routine tab and flags cross-zone strong actives.
+- **Confirm-only Retinol ramp-up (`AMPM-007`):** `RetinolRampUp` starts at 1 night/week and prompts after 14 days at the current step (`suggestedDaysPerStep`), raising `retinolNightsPerWeek` only when explicitly confirmed by the user in Settings.
+- **Routine templates (`AMPM-016`):** Built-in presets (`Minimal 3-step`, `Barrier repair`, `Scar & tone focused`) and user-saved custom templates apply a valid `RoutineConfig` directly without altering engine rules.
+- **Travel mode (`AMPM-067`):** `TravelMode.buildLighterRoutine` filters Today to lightweight essentials (`Cleanser`, `Moisturizer`, `Sunscreen`, labelled `"Travel night"`) during the active trip window without modifying the weekly plan.
+- **Owned shelf alternatives (`AMPM-077`):** `ProductAlternativesFinder` suggests up to 2 owned, active, non-expired, `ROUTINE_RULES`-compatible shelf products when a scheduled product is paused, finished, or expired (respecting slot, Irritation Mode, and Retinol/AHA separation).
 
 ## Sample 6-Product Shelf Example
 
