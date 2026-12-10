@@ -3,18 +3,18 @@
 Local-first, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders, with optional on-demand HTTPS extras (offline core always works without internet).
 
 - **Last updated:** 2026-12-10
-- **Current version:** `1.18.0` (`1.18.0+28`)
-- **Current focus:** Release `1.18.0+28` shipped — internet foundation (`INTERNET` + `usesCleartextTraffic="false"`, HTTPS-only `DartHttpJsonClient`, Settings -> **Online features** switch, `network_guard_test.dart`) + online product lookup (`AMPM-019`, Open Beauty Facts `/cgi/search.pl`). `472/472` tests pass, `flutter analyze --no-fatal-infos` clean (`1` known `material_ui` `info`), signed APKs built via `tool/release.ps1 -Emulator`, and `emulator-5554` verification passed (pending S26 Ultra real-phone check).
+- **Current version:** `1.19.0` (`1.19.0+29`)
+- **Current focus:** Release `1.19.0+29` shipped — optional, user-triggered Gemini assist (`AMPM-018`) using `gemini-3.5-flash-lite` via user-supplied API key stored in `flutter_secure_storage` (Android Keystore, excluded from Android Auto Backup & AM/PM backups), Settings -> **Online features** -> **Gemini assist** off-switch & key controls (Save / Test / Remove), first-use consent dialog, mandatory exact-payload preview + Send/Cancel gate, **Explain ingredients** & **Scan label** (downscaled <= 1280 px EXIF-stripped JPEG, editable review sheet -> offline INCI parser -> manual **Use** & **Save**). `502/502` tests pass, `flutter analyze --no-fatal-infos` clean (`1` known `material_ui` `info`), signed APKs built via `tool/release.ps1 -Emulator` (exact 6 permissions), and `emulator-5554` verification passed (real-key Gemini calls & S26 Ultra check pending manual).
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 110 |
+| Done | 111 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 9 |
+| Backlog | 8 |
 | Future / scope change | 1 |
 | Not planned | 14 |
 
@@ -49,7 +49,6 @@ Nothing queued yet — pick the next item from **Backlog**.
 | `AMPM-079` | Scheduled automatic backup to a user-picked folder (keep last 5 versions) and "last backup N days ago" warning | Uses Android folder picker (Storage Access Framework) and local scheduling (WorkManager or AlarmManager); backup restore keeps existing counts confirmation before replacing; may need SAF / WorkManager dependency; no internet permission; offline. |
 | `AMPM-080` | Optional encrypted backup with a passphrase | Use an audited Dart/Flutter crypto package with standard AES-GCM and a proper key derivation (no custom crypto); document the lost-passphrase consequence in `docs/BACKUP_FORMAT.md`; adds an audited crypto dependency; no new permissions; offline. |
 | `AMPM-081` | App lock (fingerprint or PIN) with optional hiding of photos and notes | Needs a biometric dependency (e.g. `local_auth`) and Android `USE_BIOMETRIC` permission; update `docs/PRIVACY.md` when built; offline. |
-| `AMPM-018` | Gemini-assisted features (ingredient-label scan, plain-language explanations) | Needs API key handling or a small proxy, plus rule-engine validation of any output; overlaps `AMPM-042` (offline scan); must not send skin photos or routine logs; update `docs/PRIVACY.md` when built. |
 | `AMPM-020` | Cloud sync and accounts | Optional cross-device sync and accounts while keeping offline-first local core; needs auth/backend setup and `docs/PRIVACY.md` / `docs/RISKS.md` update when built. |
 
 ### Design and polish
@@ -82,6 +81,12 @@ All current design and polish items are done.
 | Google Assistant / voice actions (`AMPM-044`) | Declined by the owner. |
 
 ## Done
+
+### 1.19.0 (`1.19.0+29`)
+
+- `AMPM-018` (Part A — Key & settings): Added Settings -> **Online features** -> **Gemini assist** section (`gemini_config.dart`, `gemini_key_store.dart`, `gemini_settings_notifier.dart`, `gemini_settings_section.dart`, `gemini_repository.dart`) targeting `gemini-3.5-flash-lite` over HTTPS with `x-goog-api-key` header, 30 s timeout, zero retries, and plain status mapping (`Key rejected`, `Rate limit reached, try later`, `Service unavailable`). Stored the user's API key in `flutter_secure_storage: ^11.2.0` (Android Keystore) while keeping the exact 6 APK permissions; added `backup_rules.xml` & `data_extraction_rules.xml` so Android Auto Backup / device transfer never backs up the key; excluded key and Gemini flags (`am_pm_gemini_enabled`, `am_pm_gemini_consent`) from AM/PM backups; extended `network_guard_test.dart` to permit ONLY `product_lookup_repository.dart` and `gemini_repository.dart` (`da7a1d6`, 2026-12-10)
+- `AMPM-018` (Part B — Explain ingredients & Scan label): Added optional, user-triggered **Explain ingredients** (sends only up to 40 first-listed unique INCI items, requests structured JSON, validates & sanitizes every string, shows read-only list with `"AI-generated, may be wrong, not medical advice"`) and **Scan label** (system photo picker with zero new permissions, native `AmPmWidgetBridgePlugin.prepareLabelImage` off-main-thread downscale <= 1280 px & fresh EXIF-stripped JPEG, editable review sheet -> existing offline `IngredientDictionary` INCI parser -> fills form only after **Use**, never auto-saves). Added one-time `GeminiConsentDialog` (documenting Google's March 23, 2026 free-tier Unpaid Services terms) and mandatory exact-payload `GeminiSendPreviewDialog` (**Send / Cancel**) before every request; fixed a pre-existing `TextEditingController` disposal bug in `_PasteIngredientsDialog` (`d518a5b`, 2026-12-10)
+- Verification (`1.19.0+29`): `+30` new unit & `2.0×` light/dark widget tests (`502/502` pass across `65` files, `0` real network calls, `1` known `material_ui` `info` in `flutter analyze`); built signed `dist/AM-PM-1.19.0-arm64.apk` (`20,632,001` bytes) and `dist/AM-PM-1.19.0-x86_64.apk` (`22,014,875` bytes, exact 6 permissions) via `tool/release.ps1 -Emulator`; verified invalid key -> `Key rejected` + **Remove**, consent dialog + exact preview + **Cancel**, buttons hidden without key & with switch OFF, offline error message, backup export/restore excluding key, 14 weekly alarms, live Home Widget & fired Night notification (`id=2147483009`), and zero `FATAL EXCEPTION` / `E/flutter` / app key leaks in `logcat` on `emulator-5554` (real-key Gemini calls = `NEEDS MANUAL`) (2026-12-10)
 
 ### 1.18.0 (`1.18.0+28`)
 

@@ -1,55 +1,72 @@
 # AM/PM Privacy & Data Handling
 
-- **Version:** `1.18.0` (`1.18.0+28`)
+- **Version:** `1.19.0` (`1.19.0+29`)
 - **Last updated:** 2026-12-10
 
-## 1. Local-First Core & Optional Online Features (`1.18.0`)
+## 1. Local-First Core & Optional Online Features (`1.19.0`)
 
 AM/PM's core — shelf, routine planning, active conflict rules, daily checklist, history, reminders, alarms, widgets, backup/restore, skin diary, wishlist, and ingredient guide — runs **100% offline** with no user accounts, no sign-in, no cloud sync, no telemetry, and no ads.
 
 All saved user data stays on your Android device inside the app's private storage:
 
-- **Hive box (`am_pm_local_cache`):** Product shelf (including optional step notes, 0–10 min wait times, 1–5 ratings, Testing flag, lifecycle status, purchase price/date, active concentration, stored PAO months, weekday pinning, step-order locks, volume ml/g, empties counter, local photo paths, and body zone), custom ingredients to avoid list, personal ingredient guide notes, offline wishlist, custom routine templates, local-only skin diary (entries, zone tags, notes, and local photo paths), daily checklist history (including optional skip reason tags and daily skin check-in tags), routine frequency and retinol-buffering settings, retinol ramp-up state, travel mode dates, single-day overrides, irritation mode window, reminder settings (morning/night times, weekend times, quiet hours, follow-up nudges, sunscreen reapply, evening streak check-in, paused dates), theme mode and appearance options (AMOLED dark mode, accent palette), minimal mode preference, currency label preference, online features toggle (`am_pm_online_features`), onboarding/demo flags, first-run tip flags, last backup timestamp, and any preserved corrupt startup payloads.
+- **Hive box (`am_pm_local_cache`):** Product shelf (including optional step notes, 0–10 min wait times, 1–5 ratings, Testing flag, lifecycle status, purchase price/date, active concentration, stored PAO months, weekday pinning, step-order locks, volume ml/g, empties counter, local photo paths, and body zone), custom ingredients to avoid list, personal ingredient guide notes, offline wishlist, custom routine templates, local-only skin diary (entries, zone tags, notes, and local photo paths), daily checklist history (including optional skip reason tags and daily skin check-in tags), routine frequency and retinol-buffering settings, retinol ramp-up state, travel mode dates, single-day overrides, irritation mode window, reminder settings (morning/night times, weekend times, quiet hours, follow-up nudges, sunscreen reapply, evening streak check-in, paused dates), theme mode and appearance options (AMOLED dark mode, accent palette), minimal mode preference, currency label preference, online features toggle (`am_pm_online_features`), Gemini assist toggle (`am_pm_gemini_enabled`) and first-use consent flag (`am_pm_gemini_consent_accepted`), onboarding/demo flags, first-run tip flags, last backup timestamp, and any preserved corrupt startup payloads.
+- **Encrypted local key store (`flutter_secure_storage`):** Your optional personal Google AI Studio Gemini API key is encrypted with Android Keystore (`RSA-OAEP` + `AES-GCM`) in app-private storage, never shipped in the app, never logged, never included in app JSON backups/share text/diagnostics, and explicitly excluded from Android Auto Backup and device-to-device transfer (`android/app/src/main/res/xml/backup_rules.xml` and `data_extraction_rules.xml`).
 - **Android `SharedPreferences` (`am_pm_widget_prefs`):** Cached daily routine summary (`Routine`, `Streak`, and `Expiring soon` home screen widgets) and background callback handle.
 - **In-memory diagnostic logs (`AppLogger`):** Bounded 200-entry session ring buffer viewable/copyable under Settings -> About -> **Diagnostic logs**; never persisted off-device or uploaded.
 
-## 2. Optional Online Product Lookup (Privacy-Significant Change in `1.18.0`)
+## 2. Optional Online Product Lookup (`1.18.0`, `AMPM-019`)
 
-Starting in `1.18.0`, AM/PM includes an optional **Find online** product lookup in the Add/Edit product form (`AMPM-019`):
+AM/PM includes an optional **Find online** product lookup in the Add/Edit product form (`AMPM-019`):
 
-- **What is sent:** **Only** the search text you type into the lookup box (trimmed, max 100 characters), plus standard HTTPS request headers (`User-Agent: AM-PM/1.18.0+28`, `Accept: application/json`, and your network IP address as required by TCP/HTTPS). **No** device ID, no shelf or routine data, no history logs, no skin diary photos, and no personal notes are ever sent.
+- **What is sent:** **Only** the search text you type into the lookup box (trimmed, max 100 characters), plus standard HTTPS request headers (`User-Agent: AM-PM/1.19.0+29`, `Accept: application/json`, and your network IP address as required by TCP/HTTPS). **No** device ID, no shelf or routine data, no history logs, no skin diary photos, and no personal notes are ever sent.
 - **To whom:** **Open Beauty Facts** (`https://world.openbeautyfacts.org/cgi/search.pl`), an open-data cosmetics catalog maintained by Open Food Facts (data licensed under the **Open Database License (ODbL) v1.0**).
 - **When:** **Only** when you explicitly open **Find online** and tap **Search** (or press Enter). Nothing runs in the background, on app launch, or on a schedule.
-- **How to turn it off:** Toggle **Settings -> Online features** OFF (default ON). When OFF, the **Find online** button is hidden and zero network requests can be triggered. The toggle is stored locally (`am_pm_online_features`) and excluded from backups.
+- **How to turn it off:** Toggle **Settings -> Online features** OFF (default ON). When OFF, **Find online** and all Gemini buttons are hidden and zero network requests can be triggered. The toggle is stored locally (`am_pm_online_features`) and excluded from backups.
 - **Transport & response safety:** Cleartext HTTP is disabled at both the Android manifest (`android:usesCleartextTraffic="false"`) and Dart HTTP client layers. Requests use HTTPS only with a 10 s timeout, no automatic retries, and a 1 MB response size cap. API responses are treated as untrusted: strings are stripped of control characters and length-capped, results are capped at 20, unknown fields and links are ignored/never opened, raw responses are discarded, and tapping a match only prefills the form (running the same offline INCI active parser) — nothing is saved until you review and tap **Save**.
 
-Future optional internet features (`AMPM-018` Gemini-assisted features, `AMPM-020` cloud sync/accounts) remain queued in [BOARD.md](../BOARD.md) and will update this document before shipping; skin diary photos and routine logs will never be sent to external AI services.
+## 3. Optional Gemini Assist (`1.19.0`, `AMPM-018`)
 
-## 3. Network Audit
+Starting in `1.19.0`, AM/PM includes optional, user-triggered **Gemini assist** powered by your own personal Google AI Studio API key (`gemini-3.5-flash-lite` over HTTPS at `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent`):
 
-- **Application code (`lib/`):** All network I/O is isolated in `lib/cores/network/http_json_client.dart` (using `dart:io` `HttpClient` over HTTPS only; no third-party networking library). `test/cores/network/network_guard_test.dart` scans `lib/` on every `flutter test` run and fails if any file outside `lib/cores/network/` imports `HttpClient` or `http_json_client.dart`, except `lib/features/track_product/data/product_lookup_repository.dart`. Reminders, alarms, widgets, routine planning, backup/restore, Today, and History cannot make network calls.
-- **Release APK permissions (`dist/AM-PM-1.18.0-arm64.apk` and `dist/AM-PM-1.18.0-x86_64.apk`):** Verified by `tool/release.ps1` (`aapt2 dump permissions`) — exact 6 permissions listed below, no `ACCESS_NETWORK_STATE`, and `android:usesCleartextTraffic="false"`.
+- **What is sent:**
+  - **Explain ingredients:** **Only** the sanitized ingredient list (capped at the first 40 unique ingredients) that exists in the product form, plus the prompt schema.
+  - **Scan label:** **Only** the single product-label photo you pick for that action, downscaled to `<= 1280 px` on the long side and freshly JPEG re-encoded (which strips all EXIF metadata such as GPS/camera tags).
+  - **Test key (Settings):** A lightweight `GET` request to `/v1beta/models/gemini-3.5-flash-lite` with your API key in the `x-goog-api-key` header (never in URLs or query strings).
+- **Never sent:** Skin or diary photos, routine logs, History, notes, prices, shelf contents, stored product photos, and device identifiers are **never** sent.
+- **When it is sent:** **Only** when you have saved your own API key, **Online features** and **Gemini assist** are both ON, you have accepted the first-use consent dialog, and you explicitly tap a Gemini button (**Explain ingredients** or **Scan label**), inspect the exact preview of what will be sent (the ingredient text or the resized, EXIF-stripped JPEG), and tap **Send**. Tapping **Cancel** sends nothing. Nothing ever runs in the background.
+- **Google Gemini API data-use terms (free tier / Unpaid Services):** According to Google's **Gemini API Additional Terms of Service** (`https://ai.google.dev/gemini-api/terms`, effective March 23, 2026), when using **Unpaid Services** (the free tier), Google uses submitted prompts, system instructions, uploaded images/files, and model responses to provide, improve, and develop Google products, services, and machine learning technologies, and human reviewers may read, annotate, and process that content (disconnected from your Google Account, API key, and Cloud project first). Google's terms explicitly advise: *"Do not submit sensitive, confidential, or personal information to the Unpaid Services."* (Users in the EEA, Switzerland, or the UK, and accounts with active Cloud Billing using Paid Services, fall under Google's Paid Services data-use terms, where Google does not use content to improve its products.)
+- **Key storage & backup exclusion:** No API key is shipped in AM/PM. Keys you enter in **Settings -> Online features -> Gemini assist** are stored encrypted via `flutter_secure_storage` (Android Keystore) and are excluded from app JSON backups, share text, diagnostic logs, crash output, and Android Auto Backup / device transfer (`backup_rules.xml` & `data_extraction_rules.xml`). The `am_pm_gemini_enabled` and `am_pm_gemini_consent_accepted` Hive booleans are also excluded from backups.
+- **Output handling & non-medical rule:** Every Gemini result is labelled **"AI-generated, may be wrong, not medical advice"**. Responses are validated against a strict JSON schema, control/bidi characters are stripped, strings are length-capped, and malformed outputs are discarded. Gemini never alters your routine, shelf, or settings automatically — extracted label ingredients go through the existing offline `IngredientDictionary` INCI parser and fill the Add/Edit form only after you review and tap **Use**; you still tap **Save**.
+- **How to turn it off:** Remove your key, toggle **Gemini assist** OFF, or toggle **Online features** OFF in Settings. With no key or either switch OFF, all Gemini buttons are hidden and AM/PM behaves identically to `1.18.0`.
 
-## 4. Android Permissions
+Future optional cloud sync/accounts (`AMPM-020`) remain queued in [BOARD.md](../BOARD.md) and will update this document before shipping.
 
-Declared in `android/app/src/main/AndroidManifest.xml` (exact 6 permissions enforced on the signed `1.18.0+28` release APKs):
+## 4. Network Audit
+
+- **Application code (`lib/`):** All network I/O is isolated in `lib/cores/network/http_json_client.dart` (using `dart:io` `HttpClient` over HTTPS only; no third-party networking library). `test/cores/network/network_guard_test.dart` scans `lib/` on every `flutter test` run and fails if any file outside `lib/cores/network/` imports `HttpClient` or `http_json_client.dart`, except `lib/features/track_product/data/product_lookup_repository.dart` and `lib/features/gemini/data/gemini_repository.dart`. Reminders, alarms, widgets, routine planning, backup/restore, Today, and History cannot make network calls.
+- **Release APK permissions (`dist/AM-PM-1.19.0-arm64.apk` and `dist/AM-PM-1.19.0-x86_64.apk`):** Verified by `tool/release.ps1` (`aapt2 dump permissions`) — exact 6 permissions listed below, no `CAMERA` or `ACCESS_NETWORK_STATE`, and `android:usesCleartextTraffic="false"`.
+
+## 5. Android Permissions
+
+Declared in `android/app/src/main/AndroidManifest.xml` (exact 6 permissions enforced on the signed `1.19.0+29` release APKs):
 
 | Permission | Source | Why It Exists |
 |---|---|---|
-| `android.permission.INTERNET` | Main manifest | Used **only** for optional HTTPS product search via Open Beauty Facts when the user taps **Search** in **Find online** (can be turned off in Settings -> **Online features**). |
+| `android.permission.INTERNET` | Main manifest | Used **only** for optional HTTPS product search via Open Beauty Facts when the user taps **Search** in **Find online**, and optional user-confirmed HTTPS calls to Google Gemini API (`AMPM-018`) when the user provides their own API key and confirms a preview (both can be turned off in Settings -> **Online features**). |
 | `android.permission.POST_NOTIFICATIONS` | Main manifest | Runtime permission on Android 13+ to display Morning/Night routine reminders, nudges, and product expiry reminders. Requested only when the user enables reminders, saves an expiry reminder, or restores a backup with reminders enabled. |
 | `android.permission.RECEIVE_BOOT_COMPLETED` | Main manifest | Lets `ScheduledNotificationBootReceiver` restore pending local alarms after the phone reboots or the app updates. |
 | `android.permission.USE_EXACT_ALARM` | Main manifest | Allows routine and expiry notifications to fire at the scheduled local time (falls back to inexact alarms if unavailable). |
 | `android.permission.VIBRATE` | Merged by `flutter_local_notifications` | Enables notification vibration on scheduled reminders and the optional in-app step wait timer finish vibration on Today. |
 | `com.example.am_pm.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | Merged by AndroidX `core` | Internal signature-level permission used by AndroidX to protect non-exported dynamic broadcast receivers. |
 
-AM/PM `1.18.0` requests **no** storage, camera, microphone, location, calendar, contacts, or `ACCESS_NETWORK_STATE` permissions. Backup import and local photo selection use Android's system file picker (`file_picker`), which grants temporary read access only to the user-selected file. Adding a product expiry to Calendar uses Android's `ACTION_INSERT` (`CalendarContract`) intent, which requires zero calendar permissions.
+AM/PM `1.19.0` requests **no** storage, camera, microphone, location, calendar, contacts, or `ACCESS_NETWORK_STATE` permissions. Backup import, local product/diary photo selection, and **Scan label** image picking all use Android's system file picker (`file_picker`), which grants temporary read access only to the user-selected file. Adding a product expiry to Calendar uses Android's `ACTION_INSERT` (`CalendarContract`) intent, which requires zero calendar permissions.
 
-## 5. Data Sources & Licenses
+## 6. Data Sources & Licenses
 
 - **Open Beauty Facts** (`https://world.openbeautyfacts.org/`) — Product names, brands, and crowd-sourced INCI ingredient strings returned on demand by **Find online**. Data is made available under the **Open Database License (ODbL) v1.0**; also credited in-app in the lookup sheet (`Source: Open Beauty Facts`) and Settings -> **About**.
+- **Google Gemini API** (`https://generativelanguage.googleapis.com/`, terms at `https://ai.google.dev/gemini-api/terms`) — Optional user-triggered ingredient explanations and product label scanning using the user's own Google AI Studio API key; disclosed in the first-use consent dialog, every send preview, every result sheet disclaimer, and Settings -> **About**.
 
-## 6. Backup & Export Files
+## 7. Backup & Export Files
 
 When you tap **Export backup** in Settings:
 

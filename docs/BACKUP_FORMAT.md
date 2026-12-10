@@ -1,9 +1,9 @@
 # AM/PM Backup Format (`schemaVersion: 1`)
 
-- **Version:** `1.18.0` (`1.18.0+28`) — **schema unchanged (`schemaVersion: 1`)**
+- **Version:** `1.19.0` (`1.19.0+29`) — **schema unchanged (`schemaVersion: 1`)**
 - **Last updated:** 2026-12-10
 
-AM/PM exports and restores all user data offline as a single UTF-8 JSON file (`am_pm_backup_YYYY-MM-DD.json`). Backup export and restore remain 100% offline in `1.18.0` (no cloud sync, accounts, or network calls; `schemaVersion: 1` is unchanged from `1.17.1`).
+AM/PM exports and restores all user data offline as a single UTF-8 JSON file (`am_pm_backup_YYYY-MM-DD.json`). Backup export and restore remain 100% offline in `1.19.0` (no cloud sync, accounts, or network calls; `schemaVersion: 1` is unchanged from `1.18.0`). Your Gemini API key and Gemini preference flags are strictly excluded from backups.
 
 Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart, zero Flutter imports). It reuses the existing model `toJson()` / `fromJson()` methods.
 
@@ -207,7 +207,10 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 
 ### Excluded Data
 
-Device-local UI/session flags, local metadata, and widget cache preferences are intentionally excluded (`schemaVersion: 1` has no generic `settings` object):
+Device-local UI/session flags, encrypted credentials, local metadata, and widget cache preferences are intentionally excluded (`schemaVersion: 1` has no generic `settings` object):
+- **Gemini API key** (`flutter_secure_storage` / Android Keystore — also excluded from Android Auto Backup & device-to-device transfer via `backup_rules.xml` and `data_extraction_rules.xml`)
+- `am_pm_gemini_enabled` (Settings -> **Gemini assist** toggle; defaults to `true` on fresh install)
+- `am_pm_gemini_consent_accepted` (First-use Gemini consent flag; defaults to `false` on fresh install)
 - `am_pm_online_features` (Settings -> **Online features** toggle; defaults to `true` on fresh install)
 - `am_pm_minimal_mode` (Today minimal-layout toggle; defaults to `false` on fresh install)
 - `am_pm_currency_label` (Shelf price currency label; defaults to `"RM"` on fresh install)

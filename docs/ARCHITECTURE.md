@@ -1,9 +1,9 @@
 # Architecture
 
-- **Version:** `1.18.0` (`1.18.0+28`)
+- **Version:** `1.19.0` (`1.19.0+29`)
 - **Last updated:** 2026-12-10
 
-AM/PM is a single-module, offline-core Flutter application with optional on-demand HTTPS features (`AMPM-019` online product lookup shipped in `1.18.0`; `AMPM-018`/`020` remain queued in [BOARD.md](../BOARD.md)), structured by feature under `lib/features/` with shared infrastructure under `lib/cores/` and root app wiring under `lib/app/`. All network I/O is isolated in `lib/cores/network/` and guarded by `test/cores/network/network_guard_test.dart`.
+AM/PM is a single-module, offline-core Flutter application with optional on-demand HTTPS features (`AMPM-019` online product lookup in `1.18.0`, `AMPM-018` Gemini assist in `1.19.0`; `AMPM-020` remains queued in [BOARD.md](../BOARD.md)), structured by feature under `lib/features/` with shared infrastructure under `lib/cores/` and root app wiring under `lib/app/`. All network I/O is isolated in `lib/cores/network/` and guarded by `test/cores/network/network_guard_test.dart` (allowing only `product_lookup_repository.dart` and `gemini_repository.dart`).
 
 ## 1. Project Structure
 
@@ -29,7 +29,7 @@ lib/
 │   │   ├── navigator.dart                                          # Navigator barrel export
 │   │   └── route_generator.dart                                    # RouteGenerator mapping '/', '/nav_bar', and '/track_product'
 │   ├── network/
-│   │   ├── http_json_client.dart                                   # HttpJsonClient interface + HTTPS-only DartHttpJsonClient (10 s timeout, 1 MB cap, no retries; NOT exported via cores.dart)
+│   │   ├── http_json_client.dart                                   # HttpJsonClient interface + HTTPS-only DartHttpJsonClient (getJson & postJson, 10 s default / 30 s Gemini timeout, 1 MB cap, no retries; NOT exported via cores.dart)
 │   │   └── online_features_notifier.dart                           # OnlineFeaturesNotifier persisting am_pm_online_features (default ON, excluded from backups)
 │   ├── shared/
 │   │   ├── buttons.dart                                            # Reusable primary and bordered Button widget
@@ -79,6 +79,22 @@ lib/
     │       └── notifiers/
     │           ├── daily_log_notifier.dart                         # DailyLogNotifier persisting daily logs and cancelling completed slot alarms
     │           └── skin_diary_notifier.dart                        # SkinDiaryNotifier persisting am_pm_skin_diary entries with rollback
+    ├── gemini/
+    │   ├── data/
+    │   │   ├── gemini_key_store.dart                               # Encrypted local API key store (flutter_secure_storage / Android Keystore, excluded from backups)
+    │   │   ├── gemini_repository.dart                              # Sole Gemini caller of http_json_client.dart (x-goog-api-key header, 30 s timeout, no retries)
+    │   │   └── label_image_service.dart                            # System image picker + native prepareLabelImage (<= 1280 px JPEG, EXIF stripped)
+    │   ├── domain/
+    │   │   ├── gemini_config.dart                                  # Single source of truth for Gemini model (gemini-3.5-flash-lite), endpoints, disclaimer & error messages
+    │   │   └── gemini_models.dart                                  # GeminiSanitizer (cap 40, control/bidi strip), JSON schema validation & request builders
+    │   └── presentation/
+    │       ├── notifiers/
+    │       │   └── gemini_settings_notifier.dart                   # GeminiSettingsNotifier (enabled/consent Hive bools, hasKey only — never exposes raw key)
+    │       └── widgets/
+    │           ├── gemini_consent_dialog.dart                      # Mandatory first-use consent dialog citing https://ai.google.dev/gemini-api/terms
+    │           ├── gemini_results_sheets.dart                      # Read-only IngredientExplainSheet & editable ScanLabelReviewSheet with mandatory disclaimer
+    │           ├── gemini_send_preview_dialog.dart                 # Exact send preview (ingredient text or resized EXIF-stripped JPEG) with Send / Cancel
+    │           └── gemini_settings_section.dart                    # Settings > Online > Gemini assist switch + masked API key Save/Test/Remove UI
     ├── nav_bar/
     │   ├── nav_bar.dart                                            # Navigation bar module barrel export
     │   ├── nav_bar_notifier.dart                                   # NavBarNotifier managing active tab index (0 Today, 1 Routine, 2 Shelf)
@@ -139,7 +155,7 @@ lib/
     ├── track_product/
     │   ├── track_product.dart                                      # Track product module barrel export
     │   ├── data/
-    │   │   └── product_lookup_repository.dart                      # OpenBeautyFactsLookupProvider (sole caller of http_json_client.dart outside lib/cores/network/)
+    │   │   └── product_lookup_repository.dart                      # OpenBeautyFactsLookupProvider (one of two allowed callers of http_json_client.dart outside lib/cores/network/)
     │   ├── domain/
     │   │   ├── actives_overview.dart                               # Pure-Dart shelf actives count, duplicates, and weekly exposure summary
     │   │   ├── avoid_list.dart                                     # AvoidListRules validation and substring matching
@@ -177,9 +193,9 @@ lib/
         └── domain/
             └── widget_summary.dart                                 # Pure-Dart WidgetSummaryBuilder (15:00 cutoff, top 3 steps, streak, expiring soon, markSlotDone)
 
-test/                                                               # Mirrored Dart unit and 2.0× widget overflow test suites (63 test files, 472 tests)
+test/                                                               # Mirrored Dart unit and 2.0× widget overflow test suites (65 test files, 502 tests)
 ├── cores/                                                          # Shared core tests (network client/guard/switch, theme options, logger, notifications, safe storage)
-└── features/                                                       # Feature unit & widget tests (about, backup, daily_log, onboarding, reminders, routine, track_product, widget)
+└── features/                                                       # Feature unit & widget tests (about, backup, daily_log, gemini, onboarding, reminders, routine, track_product, widget)
 
 .github/                                                            # CI workflows
 └── workflows/

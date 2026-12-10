@@ -1,10 +1,10 @@
 # AM/PM Data Dictionary
 
-- **Version:** `1.18.0` (`1.18.0+28`)
+- **Version:** `1.19.0` (`1.19.0+29`)
 - **Last updated:** 2026-12-10
 - **Backup schema companion:** [BACKUP_FORMAT.md](BACKUP_FORMAT.md) (`schemaVersion: 1`)
 
-All app persistence in `1.18.0` is local to the Android device. Flutter state lives in one Hive box (`am_pm_local_cache` via `lib/cores/utils/session_manager.dart`), and the Android home screen widgets (`Routine`, `Streak`, `Expiring soon`) cache their latest render snapshot in Android `SharedPreferences` (`am_pm_widget_prefs`). Optional online product lookup (`AMPM-019`) never persists raw API responses.
+All app persistence in `1.19.0` is local to the Android device. Flutter state lives in one Hive box (`am_pm_local_cache` via `lib/cores/utils/session_manager.dart`), the optional personal Gemini API key lives in encrypted local storage (`flutter_secure_storage`, Android Keystore, excluded from app and Android backups), and the Android home screen widgets (`Routine`, `Streak`, `Expiring soon`) cache their latest render snapshot in Android `SharedPreferences` (`am_pm_widget_prefs`). Optional online product lookup (`AMPM-019`) and Gemini assist (`AMPM-018`) never persist raw API responses.
 
 ## 1. Hive Keys (`am_pm_local_cache`)
 
@@ -25,6 +25,8 @@ All app persistence in `1.18.0` is local to the Android device. Flutter state li
 | `am_pm_theme_options` | `String` (JSON object) | No (UI-only preference) | `ThemeOptionsNotifier`, `AmPmApp`, `RemindersView` | `ThemeOptionsNotifier` |
 | `am_pm_minimal_mode` | `bool` | No (UI-only preference) | `MinimalModeNotifier`, `DailyLogView`, `RemindersView` | `MinimalModeNotifier` |
 | `am_pm_online_features` | `bool` | No (UI-only preference; missing = `true`; corrupt preserved under `am_pm_corrupt_online_features_<ts>`) | `OnlineFeaturesNotifier`, `RemindersView`, `AddProductBottomSheet` | `OnlineFeaturesNotifier` |
+| `am_pm_gemini_enabled` | `bool` | No (UI-only preference; missing = `true`; corrupt preserved under `am_pm_corrupt_gemini_enabled_<ts>`) | `GeminiSettingsNotifier`, `GeminiSettingsSection`, `AddProductBottomSheet` | `GeminiSettingsNotifier` |
+| `am_pm_gemini_consent_accepted` | `bool` | No (device-local consent flag; missing = `false`; corrupt preserved under `am_pm_corrupt_gemini_consent_<ts>`) | `GeminiSettingsNotifier`, `AddProductBottomSheet` | `GeminiSettingsNotifier` |
 | `am_pm_currency_label` | `String` | No (UI-only preference) | `CurrencyLabelNotifier`, `TrackProductView`, `AddProductBottomSheet`, `RemindersView` | `CurrencyLabelNotifier` |
 | `am_pm_retinol_ramp_up` | `String` (JSON object) | No (device-local progress) | `RetinolRampUpNotifier`, `RemindersView` | `RetinolRampUpNotifier` |
 | `am_pm_travel_mode` | `String` (JSON object) | No (device-local trip range) | `TravelModeNotifier`, `DailyLogView`, `TravelModeView` | `TravelModeNotifier` |
