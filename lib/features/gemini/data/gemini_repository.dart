@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:am_pm/cores/network/http_json_client.dart';
 import 'package:am_pm/features/gemini/data/gemini_key_store.dart';
 import 'package:am_pm/features/gemini/domain/gemini_config.dart';
+import 'package:am_pm/features/gemini/domain/gemini_models.dart';
 
 /// Shared Riverpod provider for Gemini API operations (`AMPM-018`).
 final geminiRepositoryProvider = Provider<GeminiRepository>(
@@ -92,9 +93,6 @@ class GeminiRepository {
 
   /// Tests either [candidateKey] (if non-empty) or the stored API key against
   /// `GET /v1beta/models/<model>` using the `x-goog-api-key` header.
-  ///
-  /// Throws [GeminiException] on missing key, rejection (400/401/403), rate
-  /// limit (429), 5xx, offline, timeout, or invalid JSON.
   Future<void> testKey({String? candidateKey}) async {
     final key = await _resolveKey(candidateKey: candidateKey);
     final Object? decoded;
@@ -114,5 +112,61 @@ class GeminiRepository {
         GeminiApiConfig.invalidResponseMessage,
       );
     }
+  }
+
+  /// Sends only the sanitized ingredient list in [input] to Gemini and returns
+  /// validated, read-only one-line descriptions (max 40).
+  Future<List<IngredientExplanation>> explainIngredients(
+    PreparedExplainInput input,
+  ) async {
+    if (input.isEmpty) {
+      return const <IngredientExplanation>[];
+    }
+    final key = await _resolveKey();
+    final Object? decoded;
+    try {
+      decoded = await _client.postJson(
+        GeminiApiConfig.generateContentUri(),
+        body: GeminiRequestBuilder.buildExplainRequest(input),
+        headers: <String, String>{GeminiApiConfig.apiKeyHeader: key},
+        timeout: GeminiApiConfig.timeout,
+      );
+    } on NetworkException catch (e) {
+      throw mapNetworkError(e);
+    }
+
+    return IngredientExplanation.parseFromGeminiResponse(decoded);
+  }
+
+  /// Sends only the downscaled, EXIF-stripped [image] to Gemini and returns
+  /// sanitized product name, brand, and ingredients text for manual review.
+  Future<ScannedLabelResult> scanLabel(PreparedLabelImage image) async {
+    if (image.jpegBytes.isEmpty ||
+        image.jpegBytes.length > PreparedLabelImage.maxEncodedBytes ||
+        image.width <= 0 ||
+        image.height <= 0 ||
+        image.width > PreparedLabelImage.maxLongSide ||
+        image.height > PreparedLabelImage.maxLongSide ||
+        !PreparedLabelImage.isJpeg(image.jpegBytes) ||
+        PreparedLabelImage.hasExifMarker(image.jpegBytes)) {
+      throw const GeminiException(
+        GeminiErrorKind.invalidResponse,
+        'Image must be a downscaled JPEG without EXIF metadata.',
+      );
+    }
+    final key = await _resolveKey();
+    final Object? decoded;
+    try {
+      decoded = await _client.postJson(
+        GeminiApiConfig.generateContentUri(),
+        body: GeminiRequestBuilder.buildScanLabelRequest(image),
+        headers: <String, String>{GeminiApiConfig.apiKeyHeader: key},
+        timeout: GeminiApiConfig.timeout,
+      );
+    } on NetworkException catch (e) {
+      throw mapNetworkError(e);
+    }
+
+    return ScannedLabelResult.parseFromGeminiResponse(decoded);
   }
 }

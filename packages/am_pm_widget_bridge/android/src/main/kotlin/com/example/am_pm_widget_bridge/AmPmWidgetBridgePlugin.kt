@@ -8,12 +8,22 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.CalendarContract
 import android.provider.Settings
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlin.math.max
+import kotlin.math.roundToInt
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -159,8 +169,131 @@ class AmPmWidgetBridgePlugin :
                     ),
                 )
             }
+            "prepareLabelImage" -> {
+                val path = call.argument<String>("path")
+                val maxLongSide = (call.argument<Number>("maxLongSide"))?.toInt() ?: 1280
+                val quality = (call.argument<Number>("quality"))?.toInt() ?: 85
+                if (path.isNullOrBlank()) {
+                    result.error("INVALID_ARGS", "Missing image path", null)
+                    return
+                }
+                // Decode/scale off the main thread to avoid UI jank on large camera photos.
+                Thread {
+                    val mainHandler = Handler(Looper.getMainLooper())
+                    try {
+                        val prepared = prepareLabelImage(path, maxLongSide, quality)
+                        mainHandler.post {
+                            if (prepared == null) {
+                                result.error("DECODE_FAILED", "Could not decode image", null)
+                            } else {
+                                result.success(prepared)
+                            }
+                        }
+                    } catch (e: Throwable) {
+                        mainHandler.post {
+                            result.error("DECODE_FAILED", e.message ?: "Image processing failed", null)
+                        }
+                    }
+                }.start()
+            }
             else -> result.notImplemented()
         }
+    }
+
+    /**
+     * Downscales [path] so its longest side is <= [maxLongSide] px, applies
+     * EXIF orientation, and re-encodes as a fresh JPEG (which strips all EXIF
+     * metadata: GPS, camera model, timestamps, and thumbnails).
+     */
+    private fun prepareLabelImage(
+        path: String,
+        maxLongSide: Int,
+        quality: Int,
+    ): Map<String, Any>? {
+        val file = File(path)
+        if (!file.exists() || !file.isFile) return null
+        val targetMax = maxLongSide.coerceIn(64, 1280)
+        val clampedQuality = quality.coerceIn(50, 95)
+
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        val rawW = bounds.outWidth
+        val rawH = bounds.outHeight
+        if (rawW <= 0 || rawH <= 0) return null
+
+        var sampleSize = 1
+        while (max(rawW / (sampleSize * 2), rawH / (sampleSize * 2)) >= targetMax) {
+            sampleSize *= 2
+        }
+
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        var bitmap = BitmapFactory.decodeFile(path, decodeOpts) ?: return null
+
+        val orientation = try {
+            ExifInterface(path).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL,
+            )
+        } catch (_: Throwable) {
+            ExifInterface.ORIENTATION_NORMAL
+        }
+
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.postRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.postRotate(270f)
+                matrix.postScale(-1f, 1f)
+            }
+        }
+        if (!matrix.isIdentity) {
+            val rotated = Bitmap.createBitmap(
+                bitmap,
+                0,
+                0,
+                bitmap.width,
+                bitmap.height,
+                matrix,
+                true,
+            )
+            if (rotated !== bitmap) {
+                bitmap.recycle()
+                bitmap = rotated
+            }
+        }
+
+        val longSide = max(bitmap.width, bitmap.height)
+        if (longSide > targetMax) {
+            val scale = targetMax.toDouble() / longSide.toDouble()
+            val outW = max(1, (bitmap.width * scale).roundToInt())
+            val outH = max(1, (bitmap.height * scale).roundToInt())
+            val scaled = Bitmap.createScaledBitmap(bitmap, outW, outH, true)
+            if (scaled !== bitmap) {
+                bitmap.recycle()
+                bitmap = scaled
+            }
+        }
+
+        val finalW = bitmap.width
+        val finalH = bitmap.height
+        val outStream = ByteArrayOutputStream()
+        val ok = bitmap.compress(Bitmap.CompressFormat.JPEG, clampedQuality, outStream)
+        bitmap.recycle()
+        if (!ok) return null
+
+        return mapOf(
+            "bytes" to outStream.toByteArray(),
+            "width" to finalW,
+            "height" to finalH,
+        )
     }
 
     private fun openCalendarInsertIntent(

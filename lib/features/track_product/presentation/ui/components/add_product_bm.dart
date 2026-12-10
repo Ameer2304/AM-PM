@@ -5,6 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/cores/network/online_features_notifier.dart';
+import 'package:am_pm/features/gemini/data/gemini_repository.dart';
+import 'package:am_pm/features/gemini/data/label_image_service.dart';
+import 'package:am_pm/features/gemini/domain/gemini_config.dart';
+import 'package:am_pm/features/gemini/domain/gemini_models.dart';
+import 'package:am_pm/features/gemini/presentation/notifiers/gemini_settings_notifier.dart';
+import 'package:am_pm/features/gemini/presentation/widgets/gemini_consent_dialog.dart';
+import 'package:am_pm/features/gemini/presentation/widgets/gemini_results_sheets.dart';
+import 'package:am_pm/features/gemini/presentation/widgets/gemini_send_preview_dialog.dart';
 import 'package:am_pm/features/track_product/domain/avoid_list.dart';
 import 'package:am_pm/features/track_product/domain/ingredient_dictionary.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
@@ -89,7 +97,9 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   String? _productNameError;
   String? _priceError;
   String? _onlinePrefillSummary;
+  String _ingredientsText = '';
   bool _isSaving = false;
+  bool _geminiBusy = false;
   bool _showCatalogSuggestions = false;
 
   bool get _isEditing => widget.product != null;
@@ -159,83 +169,18 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   }
 
   Future<void> _openPasteIngredientsDialog() async {
-    final controller = TextEditingController();
-    IngredientParseResult? preview;
-    final detected = await showDialog<Set<ActiveIngredient>>(
+    final applied = await showDialog<
+        ({String rawText, Set<ActiveIngredient> detected})>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          final matched = preview?.matches
-                  .where((m) => m.entry != null)
-                  .toList() ??
-              const <IngredientParseMatch>[];
-          final unknowns = preview?.unknownTokens ?? const <String>[];
-          return AlertDialog(
-            scrollable: true,
-            title: const TextWidget(
-              'Paste ingredient list',
-              fontWeight: w600,
-              fontSize: kfsMedium,
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: controller,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. Aqua, Niacinamide, Salicylic Acid, Retinol',
-                    border: OutlineInputBorder(),
-                  ),
-                  onChanged: (value) {
-                    setDialogState(() {
-                      preview = value.trim().isEmpty
-                          ? null
-                          : IngredientDictionary.parseIngredientList(value);
-                    });
-                  },
-                ),
-                if (preview != null) ...[
-                  10.h.verticalSpace,
-                  TextWidget(
-                    matched.isEmpty
-                        ? 'No tracked actives matched.'
-                        : 'Matched: ${matched.map((m) => '${m.entry!.active.label} (${m.confidence.label})').toSet().join(', ')}',
-                    fontSize: kfsVeryTiny,
-                    fontWeight: w500,
-                  ),
-                  if (unknowns.isNotEmpty) ...[
-                    4.h.verticalSpace,
-                    TextWidget(
-                      '${unknowns.length} unrecognized ingredient${unknowns.length == 1 ? '' : 's'} (review manually after applying).',
-                      fontSize: kfsVeryTiny,
-                      textColor: Palette.text1,
-                    ),
-                  ],
-                ],
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: preview == null || preview!.detectedActives.isEmpty
-                    ? null
-                    : () => Navigator.of(dialogContext)
-                        .pop(preview!.detectedActives),
-                child: const Text('Apply'),
-              ),
-            ],
-          );
-        },
-      ),
+      builder: (_) => _PasteIngredientsDialog(initialText: _ingredientsText),
     );
-    controller.dispose();
-    if (detected != null && detected.isNotEmpty && mounted) {
-      setState(() => _selectedActives.addAll(detected));
+    if (applied != null && mounted) {
+      setState(() {
+        _ingredientsText = applied.rawText;
+        if (applied.detected.isNotEmpty) {
+          _selectedActives.addAll(applied.detected);
+        }
+      });
     }
   }
 
@@ -275,6 +220,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
       _controller.text = picked.displayName;
       _productNameError = null;
       _showCatalogSuggestions = false;
+      _ingredientsText = picked.ingredientsText;
       if (picked.ingredientsText.isNotEmpty) {
         final parsed = _parseAndApplyIngredients(
           picked.ingredientsText,
@@ -289,6 +235,172 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
       } else {
         _onlinePrefillSummary =
             'Prefilled from ${picked.sourceName} (no ingredients listed). Review Type, Use time, and actives before saving.';
+      }
+    });
+  }
+
+  Future<bool> _ensureGeminiConsent() async {
+    final online = ref.read(onlineFeaturesProvider);
+    final settings = ref.read(geminiSettingsProvider);
+    if (!online || !settings.enabled || !settings.hasKey) return false;
+    if (settings.consentAccepted) return true;
+    final accepted = await showGeminiConsentDialog(context);
+    if (!accepted || !mounted) return false;
+    await ref.read(geminiSettingsProvider.notifier).acceptConsent();
+    return mounted;
+  }
+
+  Future<void> _onExplainIngredients() async {
+    if (_geminiBusy) return;
+    FocusScope.of(context).unfocus();
+    if (!await _ensureGeminiConsent() || !mounted) return;
+    final prepared = GeminiSanitizer.prepareExplainInput(_ingredientsText);
+    if (prepared.isEmpty) return;
+
+    final confirmed = await showGeminiTextPreviewDialog(
+      context,
+      input: prepared,
+    );
+    if (!confirmed || !mounted) return;
+
+    final online = ref.read(onlineFeaturesProvider);
+    final settings = ref.read(geminiSettingsProvider);
+    if (!online ||
+        !settings.enabled ||
+        !settings.hasKey ||
+        !settings.consentAccepted) {
+      return;
+    }
+
+    setState(() => _geminiBusy = true);
+    List<IngredientExplanation> explanations = const [];
+    String? errorMessage;
+    try {
+      explanations = await ref
+          .read(geminiRepositoryProvider)
+          .explainIngredients(prepared);
+    } on GeminiException catch (e) {
+      errorMessage = e.userMessage;
+    } catch (_) {
+      errorMessage = GeminiApiConfig.serviceUnavailableMessage;
+    } finally {
+      if (mounted) {
+        setState(() => _geminiBusy = false);
+      }
+    }
+    if (!mounted) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(sheetContext).size.height * 0.85,
+        ),
+        child: IngredientExplainSheet(
+          explanations: explanations,
+          errorMessage: errorMessage,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _onScanLabel() async {
+    if (_geminiBusy) return;
+    FocusScope.of(context).unfocus();
+    if (!await _ensureGeminiConsent() || !mounted) return;
+
+    PreparedLabelImage? prepared;
+    try {
+      prepared = await ref
+          .read(labelImageServiceProvider)
+          .pickAndPrepareLabelImage();
+    } on GeminiException catch (e) {
+      if (mounted) Toast.showErrorToast(message: e.userMessage);
+      return;
+    } catch (_) {
+      if (mounted) {
+        Toast.showErrorToast(
+          message: 'Could not prepare that image. Try another photo.',
+        );
+      }
+      return;
+    }
+    if (prepared == null || !mounted) return;
+
+    final confirmed = await showGeminiImagePreviewDialog(
+      context,
+      image: prepared,
+    );
+    if (!confirmed || !mounted) return;
+
+    final online = ref.read(onlineFeaturesProvider);
+    final settings = ref.read(geminiSettingsProvider);
+    if (!online ||
+        !settings.enabled ||
+        !settings.hasKey ||
+        !settings.consentAccepted) {
+      return;
+    }
+
+    setState(() => _geminiBusy = true);
+    ScannedLabelResult? scanned;
+    String? errorMessage;
+    try {
+      scanned = await ref.read(geminiRepositoryProvider).scanLabel(prepared);
+    } on GeminiException catch (e) {
+      errorMessage = e.userMessage;
+    } catch (_) {
+      errorMessage = GeminiApiConfig.serviceUnavailableMessage;
+    } finally {
+      if (mounted) {
+        setState(() => _geminiBusy = false);
+      }
+    }
+    if (!mounted) return;
+
+    if (errorMessage != null || scanned == null) {
+      Toast.showErrorToast(
+        message: errorMessage ?? GeminiApiConfig.serviceUnavailableMessage,
+      );
+      return;
+    }
+
+    final reviewed = await showModalBottomSheet<ScannedLabelResult>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(sheetContext).size.height * 0.85,
+        ),
+        child: ScanLabelReviewSheet(initialResult: scanned!),
+      ),
+    );
+    if (reviewed == null || !mounted) return;
+
+    setState(() {
+      if (reviewed.displayName.isNotEmpty) {
+        _controller.text = reviewed.displayName;
+        _productNameError = null;
+        _showCatalogSuggestions = false;
+      }
+      _ingredientsText = reviewed.ingredientsText;
+      if (reviewed.ingredientsText.isNotEmpty) {
+        final parsed = _parseAndApplyIngredients(
+          reviewed.ingredientsText,
+          replaceExisting: true,
+        );
+        final count = parsed.detectedActives.length;
+        final activeText = count == 0
+            ? 'no tracked actives detected'
+            : '$count active${count == 1 ? '' : 's'} detected';
+        _onlinePrefillSummary =
+            'Prefilled from label scan ($activeText). Review Type, Use time, and actives before saving.';
+      } else {
+        _onlinePrefillSummary =
+            'Prefilled from label scan (no ingredients extracted). Review Type, Use time, and actives before saving.';
       }
     });
   }
@@ -403,6 +515,9 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final onlineFeatures = ref.watch(onlineFeaturesProvider);
+    final geminiSettings = ref.watch(geminiSettingsProvider);
+    final geminiAvailable =
+        onlineFeatures && geminiSettings.enabled && geminiSettings.hasKey;
     final currencyLabel = ref.watch(currencyLabelProvider);
     final avoidList = ref.watch(avoidListProvider);
     final avoidMatchLine = AvoidListRules.formatMatchLine(
@@ -426,6 +541,8 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
             fontWeight: w600,
             fontSize: kfsMedium,
           ).padding(vertical: 16.h),
+          if (_geminiBusy)
+            const LinearProgressIndicator(minHeight: 2).padding(bottom: 8.h),
           Expanded(
             child: SingleChildScrollView(
               child: Column(
@@ -446,16 +563,44 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                           fontSize: kfsTiny,
                         ),
                         if (onlineFeatures)
-                          TextButton.icon(
-                            onPressed: _openOnlineLookupSheet,
-                            icon: const Icon(Icons.search, size: 16),
-                            label: const Text('Find online'),
-                            style: TextButton.styleFrom(
-                              foregroundColor: Palette.primaryColor,
-                              padding: EdgeInsets.symmetric(horizontal: 6.w),
-                              minimumSize: const Size(0, 36),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
+                          Wrap(
+                            spacing: 4.w,
+                            runSpacing: 4.h,
+                            children: [
+                              TextButton.icon(
+                                onPressed: _openOnlineLookupSheet,
+                                icon: const Icon(Icons.search, size: 16),
+                                label: const Text('Find online'),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: Palette.primaryColor,
+                                  padding:
+                                      EdgeInsets.symmetric(horizontal: 6.w),
+                                  minimumSize: const Size(0, 36),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                              ),
+                              if (geminiAvailable)
+                                TextButton.icon(
+                                  key: const Key('scan_label_button'),
+                                  onPressed:
+                                      _geminiBusy ? null : _onScanLabel,
+                                  icon: const Icon(
+                                    Icons.document_scanner_outlined,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Scan label'),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: Palette.primaryColor,
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 6.w,
+                                    ),
+                                    minimumSize: const Size(0, 36),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                            ],
                           ),
                       ],
                     ),
@@ -774,16 +919,38 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                         fontWeight: w500,
                         fontSize: kfsTiny,
                       ),
-                      TextButton.icon(
-                        onPressed: _openPasteIngredientsDialog,
-                        icon: const Icon(Icons.content_paste, size: 16),
-                        label: const Text('Paste ingredients'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: Palette.primaryColor,
-                          padding: EdgeInsets.symmetric(horizontal: 6.w),
-                          minimumSize: const Size(0, 36),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
+                      Wrap(
+                        spacing: 4.w,
+                        runSpacing: 4.h,
+                        children: [
+                          TextButton.icon(
+                            onPressed: _openPasteIngredientsDialog,
+                            icon: const Icon(Icons.content_paste, size: 16),
+                            label: const Text('Paste ingredients'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: Palette.primaryColor,
+                              padding: EdgeInsets.symmetric(horizontal: 6.w),
+                              minimumSize: const Size(0, 36),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                          if (geminiAvailable &&
+                              _ingredientsText.trim().isNotEmpty)
+                            TextButton.icon(
+                              key: const Key('explain_ingredients_button'),
+                              onPressed:
+                                  _geminiBusy ? null : _onExplainIngredients,
+                              icon: const Icon(Icons.auto_awesome_outlined,
+                                  size: 16),
+                              label: const Text('Explain ingredients'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: Palette.primaryColor,
+                                padding: EdgeInsets.symmetric(horizontal: 6.w),
+                                minimumSize: const Size(0, 36),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ).padding(bottom: 6.h),
@@ -1478,4 +1645,105 @@ void showAddProductBottomSheet(
       );
     },
   );
+}
+
+class _PasteIngredientsDialog extends StatefulWidget {
+  final String initialText;
+
+  const _PasteIngredientsDialog({required this.initialText});
+
+  @override
+  State<_PasteIngredientsDialog> createState() =>
+      _PasteIngredientsDialogState();
+}
+
+class _PasteIngredientsDialogState extends State<_PasteIngredientsDialog> {
+  late final TextEditingController _controller;
+  IngredientParseResult? _preview;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialText);
+    if (widget.initialText.trim().isNotEmpty) {
+      _preview = IngredientDictionary.parseIngredientList(widget.initialText);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final matched =
+        _preview?.matches.where((m) => m.entry != null).toList() ??
+            const <IngredientParseMatch>[];
+    final unknowns = _preview?.unknownTokens ?? const <String>[];
+    return AlertDialog(
+      scrollable: true,
+      title: const TextWidget(
+        'Paste ingredient list',
+        fontWeight: w600,
+        fontSize: kfsMedium,
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _controller,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              hintText: 'e.g. Aqua, Niacinamide, Salicylic Acid, Retinol',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (value) {
+              setState(() {
+                _preview = value.trim().isEmpty
+                    ? null
+                    : IngredientDictionary.parseIngredientList(value);
+              });
+            },
+          ),
+          if (_preview != null) ...[
+            10.h.verticalSpace,
+            TextWidget(
+              matched.isEmpty
+                  ? 'No tracked actives matched.'
+                  : 'Matched: ${matched.map((m) => '${m.entry!.active.label} (${m.confidence.label})').toSet().join(', ')}',
+              fontSize: kfsVeryTiny,
+              fontWeight: w500,
+            ),
+            if (unknowns.isNotEmpty) ...[
+              4.h.verticalSpace,
+              TextWidget(
+                '${unknowns.length} unrecognized ingredient${unknowns.length == 1 ? '' : 's'} (review manually after applying).',
+                fontSize: kfsVeryTiny,
+                textColor: Palette.text1,
+              ),
+            ],
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: _controller.text.trim().isEmpty
+              ? null
+              : () => Navigator.of(context).pop((
+                    rawText: _controller.text.trim(),
+                    detected:
+                        _preview?.detectedActives ?? const <ActiveIngredient>{},
+                  )),
+          child: const Text('Apply'),
+        ),
+      ],
+    );
+  }
 }

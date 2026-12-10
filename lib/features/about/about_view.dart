@@ -135,6 +135,12 @@ class AboutView extends StatelessWidget {
                   8.h.verticalSpace,
                   _BulletLine(
                     text:
+                        'Optional Gemini assist (requires your own Google AI Studio API key in Settings -> Online features) sends only the ingredient text you choose to explain or the one resized, EXIF-stripped label photo you choose to scan to Google Gemini over HTTPS, only after you confirm a preview. Free-tier requests are subject to Google\'s Gemini API terms. Your key stays in encrypted local storage and is excluded from backups.',
+                    isDark: isDark,
+                  ),
+                  8.h.verticalSpace,
+                  _BulletLine(
+                    text:
                         "All your saved data stays on your device inside the app's private storage.",
                     isDark: isDark,
                   ),
@@ -154,7 +160,7 @@ class AboutView extends StatelessWidget {
                   8.h.verticalSpace,
                   _BulletLine(
                     text:
-                        'Internet: Used only when you tap Search in optional online product lookup (HTTPS only; can be disabled in Settings).',
+                        'Internet: Used only when you tap Search in optional online product lookup or confirm Send in optional Gemini assist (HTTPS only; can be disabled in Settings).',
                     isDark: isDark,
                   ),
                   6.h.verticalSpace,
@@ -200,6 +206,12 @@ class AboutView extends StatelessWidget {
                   _BulletLine(
                     text:
                         'Open Beauty Facts (world.openbeautyfacts.org) — Open Database License (ODbL) v1.0. Optional online product search for names, brands, and ingredient lists.',
+                    isDark: isDark,
+                  ),
+                  8.h.verticalSpace,
+                  _BulletLine(
+                    text:
+                        'Google Gemini API (generativelanguage.googleapis.com) — Optional user-triggered ingredient explanations and label scanning using your own API key (ai.google.dev/gemini-api/terms).',
                     isDark: isDark,
                   ),
                 ],
