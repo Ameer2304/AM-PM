@@ -1,6 +1,12 @@
 /// Short What's New bullets per semantic version (`x.y.z`), shown on the About screen.
 /// Checked by `tool/release.ps1` and `test/features/about/about_test.dart`.
 const Map<String, List<String>> kWhatsNewByVersion = {
+  '1.19.0': [
+    'Optional Gemini assist in Settings > Online features using your own Google AI Studio API key (encrypted locally, excluded from backups).',
+    'Explain ingredients: sends only your chosen INCI list after preview confirmation and shows plain-language one-line summaries.',
+    'Scan label: resizes and JPEG re-encodes one chosen label photo (EXIF removed) after preview, then lets you review and tap Use to prefill the form.',
+    'First-use consent dialog, Gemini assist off switch, and full offline core unchanged when no key is set or online features are off.',
+  ],
   '1.18.0': [
     'Optional online product lookup ("Find online" in Add/Edit product) powered by Open Beauty Facts over HTTPS.',
     'Tapping a match prefills the product name and runs the same offline INCI active detection so you review before saving.',
