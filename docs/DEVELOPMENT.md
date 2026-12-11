@@ -1,7 +1,7 @@
 # Development Guide
 
-- **Version:** `1.17.1` (`1.17.1+27`)
-- **Last updated:** 2026-12-10
+- **Version:** `1.20.1` (`1.20.1+31`)
+- **Last updated:** 2026-12-12
 
 ## 1. Required Tool Versions
 
@@ -37,10 +37,10 @@ Wait until the device reports `device` status:
 # Install dependencies
 flutter pub get
 
-# Static analysis (expect 0 errors, 0 warnings, 1 known material_ui info)
-flutter analyze --no-fatal-infos
+# Static analysis (expect 0 errors, 0 warnings, 0 infos)
+flutter analyze
 
-# Unit & widget tests (59 test files, 450 tests; see docs/TEST_REPORT.md for full breakdown)
+# Unit & widget tests (see docs/TEST_REPORT.md for current file & test counts)
 flutter test
 
 # Run on connected Android device or emulator
@@ -49,23 +49,13 @@ flutter run
 # Build debug APK (does not require android/key.properties)
 flutter build apk --debug
 
-# Build, verify, and copy signed release APKs (requires android/key.properties & build-tools; checks kAppVersion & whats_new.dart; see docs/RELEASE.md)
+# Build, verify, and copy signed release APKs (requires android/key.properties & build-tools; checks kAppVersion, whats_new.dart & docs headers; see docs/RELEASE.md)
 powershell -ExecutionPolicy Bypass -File tool\release.ps1
 ```
 
-GitHub Actions CI (`.github/workflows/ci.yml`) runs `flutter pub get`, `flutter analyze --no-fatal-infos`, `flutter test`, and `flutter build apk --debug` on pushes and pull requests using Flutter `3.50.1`.
+GitHub Actions CI (`.github/workflows/ci.yml`) runs `flutter pub get`, `flutter analyze`, `flutter test`, and `flutter build apk --debug` on pushes and pull requests using Flutter `3.50.1`.
 
-Test suite layout under `test/` (**59 files, 450 tests** — see [TEST_REPORT.md](TEST_REPORT.md) for per-file counts and assertions):
-
-- **`test/cores/` (4 files):** `constants/theme_options_test.dart`, `utils/diagnostic_logger_test.dart`, `utils/notification_service_test.dart`, `utils/safe_storage_test.dart`.
-- **`test/features/about/` (1 file):** `about_test.dart`.
-- **`test/features/backup/` (2 files):** `data/backup_service_test.dart`, `domain/backup_codec_test.dart`.
-- **`test/features/daily_log/` (10 files):** `domain/history_calendar_test.dart`, `domain/history_csv_formatter_test.dart`, `domain/monthly_report_test.dart`, `domain/skin_check_in_test.dart`, `domain/skin_correlation_test.dart`, `domain/skin_diary_entry_test.dart`, `domain/skip_reason_test.dart`, `domain/streak_calculator_test.dart`, `domain/tonight_decision_test.dart`, `presentation/text_scaling_overflow_test.dart` (`2.0×` light/dark widget suite).
-- **`test/features/onboarding/` (2 files):** `domain/demo_data_test.dart`, `presentation/onboarding_wizard_view_test.dart`.
-- **`test/features/reminders/` (5 files):** `domain/notification_action_coordinator_test.dart`, `domain/quiet_hours_weekend_test.dart`, `domain/reminder_message_builder_test.dart`, `domain/reminder_nudges_test.dart`, `domain/routine_notification_actions_test.dart`.
-- **`test/features/routine/` (16 files):** `domain/active_rules_test.dart`, `domain/day_override_test.dart`, `domain/irritation_mode_test.dart`, `domain/minimal_mode_test.dart`, `domain/product_alternatives_test.dart`, `domain/retinol_buffer_test.dart`, `domain/retinol_ramp_up_test.dart`, `domain/routine_config_test.dart`, `domain/routine_date_preview_test.dart`, `domain/routine_engine_test.dart`, `domain/routine_pinning_test.dart`, `domain/routine_planner_guard_test.dart`, `domain/routine_template_test.dart`, `domain/travel_mode_test.dart`, `domain/weekly_plan_formatter_test.dart`, `domain/zone_routine_test.dart`.
-- **`test/features/track_product/` (17 files):** `domain/actives_overview_test.dart`, `domain/avoid_list_test.dart`, `domain/ingredient_dictionary_test.dart`, `domain/ingredient_guide_test.dart`, `domain/pao_date_test.dart`, `domain/product_catalog_test.dart`, `domain/product_concentration_test.dart`, `domain/product_empty_photo_test.dart`, `domain/product_note_test.dart`, `domain/product_pao_test.dart`, `domain/product_purchase_test.dart`, `domain/product_rating_test.dart`, `domain/product_status_test.dart`, `domain/product_testing_test.dart`, `domain/purchase_checker_test.dart`, `domain/shelf_gap_analyzer_test.dart`, `domain/step_timer_test.dart`.
-- **`test/features/widget/` (2 files):** `data/home_widget_calendar_test.dart`, `domain/widget_summary_test.dart`.
+Test suites mirror `lib/` under `test/cores/` and `test/features/` — see [TEST_REPORT.md](TEST_REPORT.md) for the complete file-by-file breakdown and total test count.
 
 ## 4. Common Problems Seen in This Repo
 
@@ -91,8 +81,8 @@ Test suite layout under `test/` (**59 files, 450 tests** — see [TEST_REPORT.md
    ```
 5. **`flutter_local_notifications` 17.2.4 weekly repeat + pause quirk:**
    Passing `DateTimeComponents.dayOfWeekAndTime` on Android anchors the alarm to the current week and ignores a future pause date. Since `1.1.1`, `RoutineReminderService` passes `repeatWeekly: true` and `delayFirstFire: scheduledDate != normalDate`; when `delayFirstFire` is `true` on Android, `LocalNotificationService._scheduleDelayedWeeklyAndroid` schedules via the plugin's Android `MethodChannel` with `scheduledNotificationRepeatFrequency: 1` (`Weekly`) so alarms wait until on or after `pausedUntil` and resume weekly automatically without opening the app.
-6. **Single `flutter analyze` info notice (`material_ui`):**
-   Flutter 3.47+ flags `export 'package:flutter/material.dart';` in `lib/cores/cores.dart:3:1` as deprecated in favor of `package:material_ui/material_ui.dart`. That package is not bundled in the Flutter SDK, so this single `info` is intentionally left alone until `material_ui` ships or is adopted (tracked in `AMPM-036` / `AMPM-012`).
+6. **`material_ui` barrel export (`lib/cores/cores.dart`):**
+   `lib/cores/cores.dart` exports `package:material_ui/material_ui.dart` (`material_ui: ^1.13.0`), so `flutter analyze` exits `0` with `0` issues (enforced by CI and `tool/release.ps1`).
 7. **Testing home screen widgets, Quick Settings tile & local bridge plugin (`packages/am_pm_widget_bridge`):**
    `packages/am_pm_widget_bridge` is a local Android path plugin (no pub.dev dependencies or new permissions) registered via `GeneratedPluginRegistrant` so widget refreshes work from both the UI engine and headless notification/widget engines. Add **AM/PM Routine**, **AM/PM Streak**, and **AM/PM Expiring soon** from the launcher Widgets picker after opening the app once, tap **Done** on the Routine widget or on a routine notification both live and after `adb shell am kill com.example.am_pm`, and verify the widgets update immediately and Today reflects the checked slot on reopen (on Android 15+, `am force-stop` cancels existing `PendingIntent`s until the first widget tap re-binds them). Also verify the Quick Settings tile (`RoutineTileService`) and app-icon long-press shortcuts (`shortcuts.xml`) manually on device.
 8. **Always call `RoutinePlanner`, never `RoutineEngine` directly:**

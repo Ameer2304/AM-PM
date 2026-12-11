@@ -1,15 +1,16 @@
 # AM/PM Privacy & Data Handling
 
-- **Version:** `1.20.0` (`1.20.0+30`)
+- **Version:** `1.20.1` (`1.20.1+31`)
 - **Last updated:** 2026-12-12
 
-## 1. Local-First Core & Optional Online Features (`1.20.0`)
+## 1. Local-First Core & Optional Online Features (`1.20.1`)
 
 AM/PM's core — shelf, routine planning, active conflict rules, daily checklist, history, reminders, alarms, widgets, backup/restore, skin diary, wishlist, and ingredient guide — runs **100% offline** with no user accounts, no sign-in, no cloud sync, no telemetry, and no ads.
 
 All saved user data stays on your Android device inside the app's private storage. Android Auto Backup and device-to-device transfer are **disabled** (`android:allowBackup="false"`, and `android/app/src/main/res/xml/backup_rules.xml` plus `data_extraction_rules.xml` exclude every storage domain including `<device-transfer>`), so Google backup and cable/cloud device transfer never copy Hive files, shared preferences, widget preferences, keys, or photos. To move to a new phone, use **Settings -> Backup -> Export backup** and **Restore from backup** (JSON backups do not include image files):
 
 - **Hive box (`am_pm_local_cache`):** Product shelf (including optional step notes, 0–10 min wait times, 1–5 ratings, Testing flag, lifecycle status, purchase price/date, active concentration, stored PAO months, weekday pinning, step-order locks, volume ml/g, empties counter, local photo paths, and body zone), custom ingredients to avoid list, personal ingredient guide notes, offline wishlist, custom routine templates, local-only skin diary (entries, zone tags, notes, and local photo paths), daily checklist history (including optional skip reason tags and daily skin check-in tags), routine frequency and retinol-buffering settings, retinol ramp-up state, travel mode dates, single-day overrides, irritation mode window, reminder settings (morning/night times, weekend times, quiet hours, follow-up nudges, sunscreen reapply, evening streak check-in, paused dates), theme mode and appearance options (AMOLED dark mode, accent palette), minimal mode preference, currency label preference, online features toggle (`am_pm_online_features`), Gemini assist toggle (`am_pm_gemini_enabled`) and first-use consent flag (`am_pm_gemini_consent_accepted`), optional Weather & UV preference/location/cache (`am_pm_weather_uv`), onboarding/demo flags, first-run tip flags, last backup timestamp, and any preserved corrupt startup payloads.
+- **Durable on-device photos (`<filesDir>/photos/`):** Product and skin diary photos you pick are copied into the app's private files directory as `<= 1600 px` EXIF-stripped JPEGs (so they survive clearing app cache and never retain camera GPS/EXIF metadata), deleted when the product, diary entry, or photo is removed, and never included in JSON backups or sent over the network.
 - **Encrypted local key store (`flutter_secure_storage`):** Your optional personal Google AI Studio Gemini API key is encrypted with Android Keystore (`RSA-OAEP` + `AES-GCM`) in app-private storage, never shipped in the app, never logged, never included in app JSON backups/share text/diagnostics, and excluded along with all app storage from Android Auto Backup and device-to-device transfer (`android:allowBackup="false"`, `backup_rules.xml`, and `data_extraction_rules.xml`).
 - **Android `SharedPreferences` (`am_pm_widget_prefs`):** Cached daily routine summary (`Routine`, `Streak`, and `Expiring soon` home screen widgets) and background callback handle.
 - **In-memory diagnostic logs (`AppLogger`):** Bounded 200-entry session ring buffer viewable/copyable under Settings -> About -> **Diagnostic logs**; never persisted off-device or uploaded.
@@ -18,7 +19,7 @@ All saved user data stays on your Android device inside the app's private storag
 
 AM/PM includes an optional **Find online** product lookup in the Add/Edit product form (`AMPM-019`):
 
-- **What is sent:** **Only** the search text you type into the lookup box (trimmed, max 100 characters), plus standard HTTPS request headers (`User-Agent: AM-PM/1.20.0+30`, `Accept: application/json`, and your network IP address as required by TCP/HTTPS). **No** device ID, no shelf or routine data, no history logs, no skin diary photos, and no personal notes are ever sent.
+- **What is sent:** **Only** the search text you type into the lookup box (trimmed, max 100 characters), plus standard HTTPS request headers (`User-Agent: AM-PM/1.20.1+31`, `Accept: application/json`, and your network IP address as required by TCP/HTTPS). **No** device ID, no shelf or routine data, no history logs, no skin diary photos, and no personal notes are ever sent.
 - **To whom:** **Open Beauty Facts** (`https://world.openbeautyfacts.org/cgi/search.pl`), an open-data cosmetics catalog maintained by Open Food Facts (data licensed under the **Open Database License (ODbL) v1.0**).
 - **When:** **Only** when you explicitly open **Find online** and tap **Search** (or press Enter). Nothing runs in the background, on app launch, or on a schedule.
 - **How to turn it off:** Toggle **Settings -> Online features** OFF (default ON). When OFF, **Find online** and all Gemini buttons are hidden and zero network requests can be triggered. The toggle is stored locally (`am_pm_online_features`) and excluded from backups.
@@ -51,11 +52,11 @@ AM/PM includes optional, opt-in **Weather & UV guidance** in **Settings -> Onlin
 ## 5. Network Audit
 
 - **Application code (`lib/`):** All network I/O is isolated in `lib/cores/network/http_json_client.dart` (using `dart:io` `HttpClient` over HTTPS only; no third-party networking library). `test/cores/network/network_guard_test.dart` scans `lib/` on every `flutter test` run and fails if any file outside `lib/cores/network/` imports `HttpClient` or `http_json_client.dart`, except `lib/features/track_product/data/product_lookup_repository.dart`, `lib/features/gemini/data/gemini_repository.dart`, and `lib/features/weather/data/weather_repository.dart`. Reminders, alarms, widgets, routine planning, backup/restore, Today, and History cannot make network calls.
-- **Release APK permissions (`dist/AM-PM-1.20.0-arm64.apk` and `dist/AM-PM-1.20.0-x86_64.apk`):** Verified by `tool/release.ps1` (`aapt2 dump permissions`) — exact 6 permissions listed below, no `CAMERA`, location, or `ACCESS_NETWORK_STATE`, and `android:usesCleartextTraffic="false"`.
+- **Release APK permissions (`dist/AM-PM-1.20.1-arm64.apk` and `dist/AM-PM-1.20.1-x86_64.apk`):** Verified by `tool/release.ps1` (`aapt2 dump permissions`) — exact 6 permissions listed below, no `CAMERA`, location, or `ACCESS_NETWORK_STATE`, and `android:usesCleartextTraffic="false"`.
 
 ## 6. Android Permissions
 
-Declared in `android/app/src/main/AndroidManifest.xml` (exact 6 permissions enforced on the signed `1.20.0+30` release APKs):
+Declared in `android/app/src/main/AndroidManifest.xml` (exact 6 permissions enforced on the signed `1.20.1+31` release APKs):
 
 | Permission | Source | Why It Exists |
 |---|---|---|
@@ -66,7 +67,7 @@ Declared in `android/app/src/main/AndroidManifest.xml` (exact 6 permissions enfo
 | `android.permission.VIBRATE` | Merged by `flutter_local_notifications` | Enables notification vibration on scheduled reminders and the optional in-app step wait timer finish vibration on Today. |
 | `com.example.am_pm.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | Merged by AndroidX `core` | Internal signature-level permission used by AndroidX to protect non-exported dynamic broadcast receivers. |
 
-AM/PM `1.20.0` requests **no** storage, camera, microphone, location, calendar, contacts, or `ACCESS_NETWORK_STATE` permissions. Backup import, local product/diary photo selection, and **Scan label** image picking all use Android's system file picker (`file_picker`), which grants temporary read access only to the user-selected file. Adding a product expiry to Calendar uses Android's `ACTION_INSERT` (`CalendarContract`) intent, which requires zero calendar permissions.
+AM/PM `1.20.1` requests **no** storage, camera, microphone, location, calendar, contacts, or `ACCESS_NETWORK_STATE` permissions. Backup import, local product/diary photo selection, and **Scan label** image picking all use Android's system file picker (`file_picker`), which grants temporary read access only to the user-selected file. Adding a product expiry to Calendar uses Android's `ACTION_INSERT` (`CalendarContract`) intent, which requires zero calendar permissions.
 
 ## 7. Data Sources & Licenses
 
@@ -96,7 +97,7 @@ When you tap the **Share weekly plan** button in the Routine tab app bar:
 
 ## 9. Deleting All Data
 
-Because AM/PM `1.20.0` stores no personal data on any server, you can erase all app data at any time:
+Because AM/PM `1.20.1` stores no personal data on any server, you can erase all app data at any time:
 
 1. **Clear app data:** Android **Settings -> Apps -> AM/PM -> Storage -> Clear storage** (deletes Hive data, widget cache, and cached backup/export files), **or**
 2. **Uninstall AM/PM:** Removes the app and all private app data from the device.

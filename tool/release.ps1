@@ -137,6 +137,27 @@ try {
   }
   Write-Host "  whats_new   : entry found for $versionName"
 
+  $docHeaderFiles = @(
+    'docs/ARCHITECTURE.md',
+    'docs/DEVELOPMENT.md',
+    'docs/TEST_REPORT.md',
+    'README.md'
+  )
+  $staleDocs = @()
+  foreach ($doc in $docHeaderFiles) {
+    if (-not (Test-Path $doc)) {
+      throw "Missing required doc file: $doc"
+    }
+    $headerText = (Get-Content -LiteralPath $doc -TotalCount 10) -join "`n"
+    if ($headerText -notmatch [regex]::Escape($versionName)) {
+      $staleDocs += $doc
+    }
+  }
+  if ($staleDocs.Count -gt 0) {
+    throw "Doc header(s) do not mention version $versionName (from pubspec.yaml $fullVersion): $($staleDocs -join ', ')."
+  }
+  Write-Host "  docs headers: $($docHeaderFiles -join ', ') match $versionName"
+
   Step 'Tooling'
   $sdk = $env:ANDROID_HOME
   if (-not $sdk) { $sdk = $env:ANDROID_SDK_ROOT }

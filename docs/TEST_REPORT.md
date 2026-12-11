@@ -1,18 +1,18 @@
 # AM/PM Test Report
 
 - **Date:** 2026-12-12
-- **Version:** `1.20.0+30`
+- **Version:** `1.20.1+31`
 - **Automated suite:** Unit tests, interactive multi-screen widget flow tests, and `2.0×` text-scaling overflow tests (`flutter test`) plus static analysis (`flutter analyze`).
 
-## 1. Automated Checks (`2026-12-12`, `1.20.0+30`)
+## 1. Automated Checks (`2026-12-12`, `1.20.1+31`)
 
 ### Static Analysis (`flutter analyze`)
 
-- **Result:** `0 errors`, `0 warnings`, `0 infos` (`AMPM-036` resolved by migrating `lib/cores/cores.dart` to `package:material_ui/material_ui.dart`).
+- **Result:** `0 errors`, `0 warnings`, `0 infos`.
 
 ### Unit & Widget Tests (`flutter test`)
 
-- **Result:** `518 passed`, `0 failed`, `0 skipped` across 67 test files (`502` -> `518`, `+16` new unit, `2.0×` widget, and interactive flow tests; **zero** tests use the real network or a real API key). `routine_planner_guard_test.dart`, `network_guard_test.dart`, and `routine_engine_test.dart` (288-combo regression) passed.
+- **Result:** `532 passed`, `0 failed`, `0 skipped` across 69 test files (`518` -> `532`, `+14` new unit & `2.0×` light/dark widget tests; **zero** tests use the real network or a real API key). `routine_planner_guard_test.dart`, `network_guard_test.dart`, and `routine_engine_test.dart` (288-combo regression) passed.
 
 | Test File | Tests | Result | Scope |
 |---|---:|---|---|
@@ -22,10 +22,12 @@
 | `test/cores/network/online_features_notifier_test.dart` | 4 | Pass (`1.18.0+28`) | `OnlineFeaturesNotifier` (`am_pm_online_features`): missing defaults to `true`, persists toggle, preserves corrupt non-bool under `am_pm_corrupt_online_features_<ts>`, rolls back on write error, and `resetToDefault()` sets `true`. |
 | `test/cores/utils/diagnostic_logger_test.dart` | 2 | Pass (`1.17.0+26`) | `AppLogger` bounded 200-entry ring buffer, level filter, plain-text export, and clear. |
 | `test/cores/utils/notification_service_test.dart` | 13 | Pass (`1.17.0+26`) | Tap payload routing, `09:00` expiry fire-time calculation, `isReminderValid` boundaries (`7d`, `14d`, `30d`). |
-| `test/cores/utils/safe_storage_test.dart` | 9 | Pass (`1.17.0+26`) | Hive write failure propagation & state rollback across notifiers (including `DayOverridesNotifier` and `IrritationModeNotifier`), `am_pm_corrupt_<name>_<ts>` preservation & latest-1 pruning, `SkinCareProduct.generateId` range/uniqueness. |
+| `test/cores/utils/photo_storage_service_test.dart` | 9 | Pass (`1.20.1+31`) | Durable `<filesDir>/photos/` copy/resize/delete, cache-copy removal, startup cache migration (existing & missing files + Hive rollback + idempotence), orphan cleanup, and `2.0×` light/dark `PhotoUnavailablePlaceholder` widget tests (`SkinDiaryView`, `TrackProductView`, `AddProductBottomSheet`). |
+| `test/cores/utils/safe_storage_test.dart` | 10 | Pass (`1.20.1+31`) | Hive write failure propagation & state rollback across notifiers (including `DayOverridesNotifier` and `IrritationModeNotifier`), `SessionManager.getBool` type check & corrupt preservation (`bool`/`null`/`String`/`int`), `am_pm_corrupt_<name>_<ts>` preservation & latest-1 pruning, `SkinCareProduct.generateId` range/uniqueness. |
 | `test/features/about/about_test.dart` | 1 | Pass (`1.17.0+26`) | Verifies `kAppVersion` (`lib/cores/constants/app_version.dart`) equals `pubspec.yaml` and `whats_new.dart` has bullets for the current semantic version. |
+| `test/features/backup/data/auto_backup_config_test.dart` | 2 | Pass (`1.20.1+31`) | Verifies `android:allowBackup="false"` in `AndroidManifest.xml` and full-domain exclusions across `backup_rules.xml` and `data_extraction_rules.xml` (including `<device-transfer>`). |
 | `test/features/backup/data/backup_service_test.dart` | 8 | Pass (`1.17.0+26`) | Atomic restore rollback on mid-restore write failure (deleting absent keys) and clean success ordering (including ignoring expired `irritationMode`). |
-| `test/features/backup/domain/backup_codec_test.dart` | 18 | Pass (`1.17.0+26`) | `schemaVersion: 1` encode/decode round-trip (products, logs, overrides, irritation mode, routine config, avoid list, nudges/quiet hours/weekend times), malformed/wrong-app/newer-schema/bad-date rejections, legacy compatibility, and `1..2147482999` / duplicate product ID rejections. |
+| `test/features/backup/domain/backup_codec_test.dart` | 20 | Pass (`1.20.1+31`) | `schemaVersion: 1` full-field encode/decode round-trip + field-by-field mutation equality test, list cap boundary tests (`skinDiary` 200/201, `wishlist` 50/51, `routineTemplates` 20/21), malformed/wrong-app/newer-schema/bad-date rejections, legacy compatibility, and `1..2147482999` / duplicate product ID rejections. |
 | `test/features/daily_log/domain/history_calendar_test.dart` | 4 | Pass (`1.17.0+26`) | Monday-first month grids, `Done`/`Partial`/`Missed`/`Paused`/`Empty` precedence, future days, monthly stats. |
 | `test/features/daily_log/domain/history_csv_formatter_test.dart` | 5 | Pass (`1.17.0+26`) | CSV header/UTF-8 no-BOM, empty logs, month boundary, 2028 leap day, paused days, skipped slots, `HistoryCalendarBuilder` status parity, RFC 4180 conditional quoting. |
 | `test/features/daily_log/domain/monthly_report_test.dart` | 3 | Pass (`1.17.0+26`) | `MonthlyReportBuilder`: AM/PM logged days, Mon–Sun `done/tracked` breakdown excluding paused/skipped/future days, most/least used shelf products (ignoring deleted IDs), and `0..30`-day upcoming expiry window. |
@@ -83,7 +85,7 @@
 | `test/features/weather/weather_feature_test.dart` | 11 | Pass (`2026-12-12`) | `WeatherLocation` sanitization & coord rounding, `WeatherSnapshot` bounds, `WeatherGuidanceBuilder` UV/humidity bands, fake `HttpJsonClient` tests for `OpenMeteoWeatherRepository`, `WeatherNotifier` persistence/corrupt/rollback, and `2.0×` light/dark widget tests for `WeatherSettingsSection` & `TodayWeatherCard`. |
 | `test/features/widget/data/home_widget_calendar_test.dart` | 2 | Pass (`1.17.1+27`) | `HomeWidgetService.addExpiryToCalendar` mocked MethodChannel intent payload (`title`, `description`, UTC all-day `beginMillis`/`endMillis`) and error/non-Android fallback. |
 | `test/features/widget/domain/widget_summary_test.dart` | 18 | Pass (`1.17.0+26`) | `15:00` slot cutoff, first 3 steps, Streak & Expiring soon snapshot summaries, blocked/empty fallback, snapshot JSON round-trip, one-tap `markSlotDone`. |
-| **Total** | **518** | **518 Pass, 0 Failed, 0 Skipped (`2026-12-12`)** | |
+| **Total** | **532** | **532 Pass, 0 Failed, 0 Skipped (`2026-12-12`)** | |
 
 ## 2. Repeatable Manual & Emulator Verification Checklist
 

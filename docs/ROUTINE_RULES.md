@@ -1,7 +1,7 @@
 # Routine Rules
 
-- **Version:** `1.17.1` (`1.17.1+27`)
-- **Last updated:** 2026-12-10
+- **Version:** `1.20.1` (`1.20.1+31`)
+- **Last updated:** 2026-12-12
 
 `RoutineEngine.generate` (`lib/features/routine/domain/routine_engine.dart`) is pure Dart logic (no Flutter imports) that converts the current Face shelf (`List<SkinCareProduct>`) and `RoutineConfig` into a deterministic Monday–Sunday `RoutinePlan` on demand. Production callers go through `RoutinePlanner` (`lib/features/routine/domain/routine_planner.dart`), which filters to `BodyZone.face`, delegates to `RoutineEngine`, applies optional weekday pinning and step-order locks (`AMPM-052`), and applies optional retinol buffering (`applyRetinolBuffer`, `AMPM-040`) in one place without changing `RoutineEngine` internals. Plans are never saved to disk; `routinePlanProvider` recomputes them whenever the shelf or `RoutineConfig` changes, and when invalidated at local midnight.
 

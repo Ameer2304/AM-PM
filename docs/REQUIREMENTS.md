@@ -1,7 +1,7 @@
 # AM/PM Requirements
 
-- **Version:** `1.19.0` (`1.19.0+29`)
-- **Last updated:** 2026-12-10
+- **Version:** `1.20.1` (`1.20.1+31`)
+- **Last updated:** 2026-12-12
 
 ## 1. Purpose & Problem Statement
 
@@ -11,7 +11,7 @@
 
 ## Product principles
 
-- **Offline core, optional online extras:** Core shelf, routine generation, checklist, history, reminders, alarms, widgets, and backup/restore run 100% offline with zero network calls; optional online extras (online product lookup in `1.18.0`, Gemini assist in `1.19.0`, and Backlog item `AMPM-020`) are strictly on-demand, HTTPS-only, privacy-scoped, and switchable off in Settings.
+- **Offline core, optional online extras:** Core shelf, routine generation, checklist, history, reminders, alarms, widgets, and backup/restore run 100% offline with zero network calls; optional online extras (online product lookup in `1.18.0`, Gemini assist in `1.19.0`, Weather & UV guidance in `1.20.0`) are strictly on-demand, HTTPS-only, privacy-scoped, and switchable off in Settings.
 - **Optional advanced modules:** Extra tracking and tools stay optional so the core daily checklist stays fast and uncluttered.
 - **Descriptive, never medical:** Skin observations and summaries are descriptive only, never medical diagnosis or advice; routine rules come from [ROUTINE_RULES.md](ROUTINE_RULES.md) and any new rule requires a verified source before implementation.
 - **No guilt or shaming:** No punitive streak resets, guilt-based prompts, or shaming copy.
@@ -30,12 +30,12 @@
 - Direct shortcut from Settings to Android's system notification channel settings (`am_pm_reminders`).
 - Optional online product lookup (`AMPM-019`) via Open Beauty Facts over HTTPS (`Find online` in Add/Edit product, prefills via existing offline INCI parser, review-before-save, toggleable via Settings -> **Online features**).
 - Optional Gemini assist (`AMPM-018`) using the user's own Google AI Studio API key over HTTPS (`Explain ingredients` and `Scan label` in Add/Edit product; mandatory first-use consent + exact send preview with Send/Cancel, review-before-use through the offline INCI parser, non-medical disclaimer on every result, encrypted key storage excluded from backups, and independent **Gemini assist** toggle).
-- Planned connected features (Backlog): optional cloud sync/accounts (`AMPM-020`).
+- Optional Weather & UV guidance (`AMPM-021`) via Open-Meteo over HTTPS for a user-chosen city (rounded ~1.1 km coordinates, zero GPS/location permissions, toggleable in Settings -> **Online features**, hidden in Minimal mode).
 
 ### Out of Scope
 
 - Platforms other than Android (iOS, web, and desktop targets are removed; see `AMPM-023`).
-- Analytics/telemetry, weather/UV-based adjustments (`AMPM-021`, under *Future / scope change*), and sending skin photos or routine logs to external AI services.
+- Analytics/telemetry and sending skin photos or routine logs to external AI services.
 - Medical or dermatological diagnosis, prescription management, or ingredient safety claims beyond [ROUTINE_RULES.md](ROUTINE_RULES.md).
 - Explicitly declined items are tracked in [BOARD.md — Not planned](../BOARD.md#not-planned).
 

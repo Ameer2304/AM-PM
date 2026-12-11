@@ -1,9 +1,9 @@
 # Architecture
 
-- **Version:** `1.19.0` (`1.19.0+29`)
-- **Last updated:** 2026-12-10
+- **Version:** `1.20.1` (`1.20.1+31`)
+- **Last updated:** 2026-12-12
 
-AM/PM is a single-module, offline-core Flutter application with optional on-demand HTTPS features (`AMPM-019` online product lookup in `1.18.0`, `AMPM-018` Gemini assist in `1.19.0`; `AMPM-020` remains queued in [BOARD.md](../BOARD.md)), structured by feature under `lib/features/` with shared infrastructure under `lib/cores/` and root app wiring under `lib/app/`. All network I/O is isolated in `lib/cores/network/` and guarded by `test/cores/network/network_guard_test.dart` (allowing only `product_lookup_repository.dart` and `gemini_repository.dart`).
+AM/PM is a single-module, offline-core Flutter application with optional on-demand HTTPS features (`AMPM-019` online product lookup via Open Beauty Facts, `AMPM-018` Gemini assist, and `AMPM-021` Weather & UV guidance via Open-Meteo), structured by feature under `lib/features/` with shared infrastructure under `lib/cores/` and root app wiring under `lib/app/`. All network I/O is isolated in `lib/cores/network/` and guarded by `test/cores/network/network_guard_test.dart` (allowing only `product_lookup_repository.dart`, `gemini_repository.dart`, and `weather_repository.dart`).
 
 ## 1. Project Structure
 
@@ -36,6 +36,7 @@ lib/
 │   │   ├── calendar_dropdown.dart                                  # Date picker field wrapper for opened/expiry/purchase dates
 │   │   ├── dropdown_widget.dart                                    # Reusable DropdownWidget selector
 │   │   ├── hint_tip_card.dart                                      # Dismissible first-run hint banner widget
+│   │   ├── photo_unavailable_placeholder.dart                      # Neutral "Photo not available" placeholder for missing local photos
 │   │   ├── scaffold_widget.dart                                    # BaseScaffold wrapper handling SafeArea, scroll, and padding
 │   │   ├── shared.dart                                             # Shared widgets barrel export
 │   │   ├── text_field_widget.dart                                  # Styled OutlineInputBorder TextFieldWidget
@@ -44,6 +45,7 @@ lib/
 │       ├── extensions.dart                                         # DateTime, BuildContext, and String formatting helpers
 │       ├── logger.dart                                             # AppLogger bounded 200-entry diagnostic ring buffer and log export
 │       ├── notification_service.dart                               # LocalNotificationService (tz setup, routine/expiry channels, exact alarms, tap payloads)
+│       ├── photo_storage_service.dart                              # Durable app-private <filesDir>/photos/ copy (<= 1600 px EXIF-stripped JPEG), delete, cache migration & orphan cleanup
 │       ├── session_manager.dart                                    # Hive 'am_pm_local_cache' wrapper (KeyValueStore) with rollback and corrupt preservation
 │       ├── setup.dart                                              # App startup bootstrap (Hive init, notification initialization, portrait lock)
 │       ├── sizer.dart                                              # Screen spacing and scaling helpers (Sizers)
@@ -155,7 +157,7 @@ lib/
     ├── track_product/
     │   ├── track_product.dart                                      # Track product module barrel export
     │   ├── data/
-    │   │   └── product_lookup_repository.dart                      # OpenBeautyFactsLookupProvider (one of two allowed callers of http_json_client.dart outside lib/cores/network/)
+    │   │   └── product_lookup_repository.dart                      # OpenBeautyFactsLookupProvider (one of three allowed callers of http_json_client.dart outside lib/cores/network/)
     │   ├── domain/
     │   │   ├── actives_overview.dart                               # Pure-Dart shelf actives count, duplicates, and weekly exposure summary
     │   │   ├── avoid_list.dart                                     # AvoidListRules validation and substring matching
@@ -186,6 +188,17 @@ lib/
     │               ├── ingredient_guide_view.dart                  # IngredientGuideView searchable offline guide with personal notes
     │               ├── track_product_view.dart                     # Shelf tab UI (search, sort, status filters, gaps, actives overview, Empty... sheet)
     │               └── wishlist_checker_view.dart                  # WishlistCheckerView ('What if I buy this?' checker & wishlist management)
+    ├── weather/
+    │   ├── data/
+    │   │   └── weather_repository.dart                             # OpenMeteoWeatherRepository (third allowed caller of http_json_client.dart; rounded ~1.1 km coords, zero GPS permissions)
+    │   ├── domain/
+    │   │   └── weather_models.dart                                 # WeatherLocation, WeatherSnapshot, WeatherGuidanceBuilder (UV/humidity bands, non-medical disclaimer)
+    │   └── presentation/
+    │       ├── notifiers/
+    │       │   └── weather_notifier.dart                           # WeatherNotifier persisting am_pm_weather_uv (excluded from backups)
+    │       └── widgets/
+    │           ├── today_weather_card.dart                         # TodayWeatherCard showing user-triggered UV/humidity tips (hidden when OFF or Minimal mode)
+    │           └── weather_settings_section.dart                   # Settings > Online > Weather & UV guidance switch & city picker
     └── widget/
         ├── widget.dart                                             # Widget module barrel export
         ├── data/
@@ -193,7 +206,7 @@ lib/
         └── domain/
             └── widget_summary.dart                                 # Pure-Dart WidgetSummaryBuilder (15:00 cutoff, top 3 steps, streak, expiring soon, markSlotDone)
 
-test/                                                               # Mirrored Dart unit and 2.0× widget overflow test suites (65 test files, 502 tests)
+test/                                                               # Mirrored Dart unit, interactive flow, and 2.0× widget test suites (see docs/TEST_REPORT.md for counts)
 ├── cores/                                                          # Shared core tests (network client/guard/switch, theme options, logger, notifications, safe storage)
 └── features/                                                       # Feature unit & widget tests (about, backup, daily_log, gemini, onboarding, reminders, routine, track_product, widget)
 
@@ -266,7 +279,10 @@ All state is managed with `flutter_riverpod` (`^2.6.1`). The dependency graph is
 | `backupServiceProvider` | `Provider<BackupService>` | receives `Ref` | Exports JSON backups (13 `data` sections) and UTF-8 CSV history (`HistoryCsvFormatter`) to cache + share sheet; picks, validates, and atomically restores 12 Hive keys (snapshot + rollback on write failure) before refreshing alarms and the home screen widgets. |
 | `httpJsonClientProvider` | `Provider<HttpJsonClient>` | — | Exposes the HTTPS-only `DartHttpJsonClient` (`dart:io` `HttpClient`) so repositories can be faked cleanly in tests. |
 | `onlineFeaturesProvider` | `StateNotifierProvider<OnlineFeaturesNotifier, bool>` | reads `sessionManagerProvider` | Persists Settings -> **Online features** (`am_pm_online_features`, default `true`, excluded from backups, reset to `true` on defaults). |
-| `productLookupProvider` | `Provider<ProductLookupProvider>` | reads `httpJsonClientProvider` | Exposes `OpenBeautyFactsLookupProvider` for `OnlineLookupSheet` (sole feature caller of `httpJsonClientProvider`). |
+| `productLookupProvider` | `Provider<ProductLookupProvider>` | reads `httpJsonClientProvider` | Exposes `OpenBeautyFactsLookupProvider` for `OnlineLookupSheet` (one of three allowed feature callers of `httpJsonClientProvider`). |
+| `geminiRepositoryProvider` | `Provider<GeminiRepository>` | reads `httpJsonClientProvider` | Exposes `GeminiRepository` for optional `Explain ingredients` / `Scan label` calls with the user's own API key. |
+| `weatherProvider` | `StateNotifierProvider<WeatherNotifier, WeatherState>` | reads `sessionManagerProvider`, `weatherRepositoryProvider` | Persists opt-in Weather & UV settings/location/cache (`am_pm_weather_uv`, excluded from backups) and fetches Open-Meteo forecasts on demand. |
+| `photoStorageServiceProvider` | `Provider<PhotoStorageService>` | — | Copies picked photos to durable `<filesDir>/photos/` (`<= 1600 px` EXIF-stripped JPEG), deletes managed files on removal, migrates legacy cache paths on startup, and cleans orphan files. |
 | `homeWidgetServiceProvider` | `Provider<HomeWidgetService>` | `HomeWidgetService.instance` | Bridges Flutter and Android's `RoutineWidgetProvider` / `StreakWidgetProvider` / `ExpiringSoonWidgetProvider` / `AmPmWidgetBridgePlugin` over `MethodChannel('com.example.am_pm/widget')`, including opening Android's notification channel settings (`am_pm_reminders`) and `CalendarContract` `ACTION_INSERT` expiry intents. |
 | `widgetSyncProvider` | `Provider<void>` | watches `skinCareProductProvider`, `routineConfigProvider`, `routinePlanProvider`, `dailyLogProvider`, `reminderSettingsProvider`, `dayOverridesProvider`, `irritationModeProvider`, `themeModeProvider`; reads `homeWidgetServiceProvider` | Side-effect provider watched in `AmPmApp.build` that pushes an updated daily JSON snapshot (including `streakText` and `expiringSoonText`) to Android `SharedPreferences` and refreshes all widget providers. |
 

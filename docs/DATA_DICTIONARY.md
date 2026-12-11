@@ -1,10 +1,10 @@
 # AM/PM Data Dictionary
 
-- **Version:** `1.19.0` (`1.19.0+29`)
-- **Last updated:** 2026-12-10
+- **Version:** `1.20.1` (`1.20.1+31`)
+- **Last updated:** 2026-12-12
 - **Backup schema companion:** [BACKUP_FORMAT.md](BACKUP_FORMAT.md) (`schemaVersion: 1`)
 
-All app persistence in `1.19.0` is local to the Android device. Flutter state lives in one Hive box (`am_pm_local_cache` via `lib/cores/utils/session_manager.dart`), the optional personal Gemini API key lives in encrypted local storage (`flutter_secure_storage`, Android Keystore, excluded from app and Android backups), and the Android home screen widgets (`Routine`, `Streak`, `Expiring soon`) cache their latest render snapshot in Android `SharedPreferences` (`am_pm_widget_prefs`). Optional online product lookup (`AMPM-019`) and Gemini assist (`AMPM-018`) never persist raw API responses.
+All app persistence in `1.20.1` is local to the Android device with Android Auto Backup and device-to-device transfer disabled (`android:allowBackup="false"`, all domains excluded in `backup_rules.xml` and `data_extraction_rules.xml`). Flutter state lives in one Hive box (`am_pm_local_cache` via `lib/cores/utils/session_manager.dart`), product and skin diary photos are copied as `<= 1600 px` EXIF-stripped JPEGs into the app's durable `<filesDir>/photos/` folder (`PhotoStorageService`), the optional personal Gemini API key lives in encrypted local storage (`flutter_secure_storage`, Android Keystore), and the Android home screen widgets (`Routine`, `Streak`, `Expiring soon`) cache their latest render snapshot in Android `SharedPreferences` (`am_pm_widget_prefs`). Optional online product lookup (`AMPM-019`), Gemini assist (`AMPM-018`), and Weather & UV guidance (`AMPM-021`) never persist raw API responses.
 
 ## 1. Hive Keys (`am_pm_local_cache`)
 
@@ -27,6 +27,7 @@ All app persistence in `1.19.0` is local to the Android device. Flutter state li
 | `am_pm_online_features` | `bool` | No (UI-only preference; missing = `true`; corrupt preserved under `am_pm_corrupt_online_features_<ts>`) | `OnlineFeaturesNotifier`, `RemindersView`, `AddProductBottomSheet` | `OnlineFeaturesNotifier` |
 | `am_pm_gemini_enabled` | `bool` | No (UI-only preference; missing = `true`; corrupt preserved under `am_pm_corrupt_gemini_enabled_<ts>`) | `GeminiSettingsNotifier`, `GeminiSettingsSection`, `AddProductBottomSheet` | `GeminiSettingsNotifier` |
 | `am_pm_gemini_consent_accepted` | `bool` | No (device-local consent flag; missing = `false`; corrupt preserved under `am_pm_corrupt_gemini_consent_<ts>`) | `GeminiSettingsNotifier`, `AddProductBottomSheet` | `GeminiSettingsNotifier` |
+| `am_pm_weather_uv` | `String` (JSON object) | No (device-local opt-in flag, rounded ~1.1 km city location, and last weather snapshot) | `WeatherNotifier`, `WeatherSettingsSection`, `TodayWeatherCard` | `WeatherNotifier` |
 | `am_pm_currency_label` | `String` | No (UI-only preference) | `CurrencyLabelNotifier`, `TrackProductView`, `AddProductBottomSheet`, `RemindersView` | `CurrencyLabelNotifier` |
 | `am_pm_retinol_ramp_up` | `String` (JSON object) | No (device-local progress) | `RetinolRampUpNotifier`, `RemindersView` | `RetinolRampUpNotifier` |
 | `am_pm_travel_mode` | `String` (JSON object) | No (device-local trip range) | `TravelModeNotifier`, `DailyLogView`, `TravelModeView` | `TravelModeNotifier` |
@@ -66,7 +67,7 @@ JSON array of product objects (`lib/features/track_product/domain/models/skincar
 | `stepOrderLock` | `int` | No (omitted if null) | `null` | Optional 1-based step position lock (`1..20`, `AMPM-052`). Sunscreens remain last in AM. Strict in `BackupCodec.decode`. |
 | `volumeMl` | `int` | No (omitted if null) | `null` | Optional product volume in ml/g (`1..2000`, `AMPM-067`) for carry-on liquid checks. Lenient locally; strict in `BackupCodec.decode`. |
 | `emptyCount` | `int` | No (omitted if `0`) | `0` | Optional empties repurchase counter (`0..999`, `AMPM-017`). Lenient locally (`0`); strict in `BackupCodec.decode`. |
-| `photoPath` | `String` | No (omitted if null/empty) | `null` | Optional local on-device photo file path (`AMPM-017`). Trimmed; empty becomes `null`. Strict non-empty string if present in `BackupCodec.decode`. |
+| `photoPath` | `String` | No (omitted if null/empty) | `null` | Optional local on-device photo file path (`AMPM-017`; durable `<filesDir>/photos/*.jpg` in `1.20.1+`). Trimmed; empty becomes `null`. Strict non-empty string if present in `BackupCodec.decode`. |
 | `zone` | `String` | No (omitted if `"face"`) | `"face"` | Target application zone (`AMPM-082`): `"face"`, `"neckChest"`, `"back"`, `"lips"`. Lenient locally (`"face"`); strict in `BackupCodec.decode`. |
 
 ### `am_pm_daily_logs` (`Map<String, DailyLogRecord>`)
@@ -204,7 +205,7 @@ JSON object mapping ingredient guide entry ID -> personal note (`lib/features/tr
 
 ## 3. Corrupt-Value Backup Keys
 
-When startup decoding fails for a persisted key, `SessionManager.preserveCorruptValue` copies the raw value before falling back to empty/default state so later user edits never silently overwrite it:
+When startup decoding fails for a persisted key (including non-`bool` values read via `SessionManager.getBool`), `SessionManager.preserveCorruptValue` copies the raw value before falling back to empty/default state so later user edits never silently overwrite it:
 
 - **Key pattern:** `am_pm_corrupt_<name>_<timestamp>` where `<timestamp>` is `DateTime.now().millisecondsSinceEpoch`.
 - **Retention:** Latest 1 copy per `<name>` (older `am_pm_corrupt_<name>_*` keys are deleted when a newer copy is written).

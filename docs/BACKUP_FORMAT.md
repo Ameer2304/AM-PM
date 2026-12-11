@@ -1,9 +1,9 @@
 # AM/PM Backup Format (`schemaVersion: 1`)
 
-- **Version:** `1.19.0` (`1.19.0+29`) — **schema unchanged (`schemaVersion: 1`)**
-- **Last updated:** 2026-12-10
+- **Version:** `1.20.1` (`1.20.1+31`) — **schema unchanged (`schemaVersion: 1`)**
+- **Last updated:** 2026-12-12
 
-AM/PM exports and restores all user data offline as a single UTF-8 JSON file (`am_pm_backup_YYYY-MM-DD.json`). Backup export and restore remain 100% offline in `1.19.0` (no cloud sync, accounts, or network calls; `schemaVersion: 1` is unchanged from `1.18.0`). Your Gemini API key and Gemini preference flags are strictly excluded from backups.
+AM/PM exports and restores all user data offline as a single UTF-8 JSON file (`am_pm_backup_YYYY-MM-DD.json`). Backup export and restore remain 100% offline in `1.20.1` (no cloud sync, accounts, or network calls; `schemaVersion: 1` is unchanged). Your Gemini API key, Gemini/Weather preferences, and photo image files are excluded from backups.
 
 Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart, zero Flutter imports). It reuses the existing model `toJson()` / `fromJson()` methods.
 
@@ -13,8 +13,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 {
   "app": "am_pm",
   "schemaVersion": 1,
-  "exportedAt": "2026-12-10T09:00:00.000",
-  "appVersion": "1.18.0+28",
+  "exportedAt": "2026-12-12T09:00:00.000",
+  "appVersion": "1.20.1+31",
   "data": {
     "products": [
       {
@@ -139,7 +139,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 | `app` | `String` | Yes | Must be `"am_pm"`. |
 | `schemaVersion` | `int` | Yes | Format version. Supported value: `1`. |
 | `exportedAt` | `String` | Yes | ISO-8601 timestamp when the backup was generated. |
-| `appVersion` | `String` | Yes | Shared constant `kAppVersion` (`lib/cores/constants/app_version.dart`, aliased as `backupAppVersion` in `backup_codec.dart`), verified against `pubspec.yaml` by tests and `tool/release.ps1` (e.g. `"1.18.0+28"`). |
+| `appVersion` | `String` | Yes | Shared constant `kAppVersion` (`lib/cores/constants/app_version.dart`, aliased as `backupAppVersion` in `backup_codec.dart`), verified against `pubspec.yaml` by tests and `tool/release.ps1` (e.g. `"1.20.1+31"`). |
 | `data` | `Object` | Yes | Container for persisted data sections (`products`, `dailyLogs`, `reminderSettings`, `pausedDates`, `themeMode`, and optional `routineConfig`, `dayOverrides`, `irritationMode`, `avoidList`, `skinDiary`, `wishlist`, `routineTemplates`, and `ingredientNotes`). |
 
 ### `data` Sections
@@ -197,11 +197,11 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 9. **`avoidList`** (`Array<String>`, optional — `1.15.0+`, omitted when empty):
    - Up to `20` unique (case-insensitive) non-empty strings, each `<= 40` chars after trimming. Invalid entries reject with `invalidSection`.
 10. **`skinDiary`** (`Array<Object>`, optional — `1.17.0+`, omitted when empty):
-    - Array of `SkinDiaryEntry` objects (`id`: non-empty string, `date`: epoch ms int, optional `photoPath`: local path string, optional `zones`: subset of `kSkinDiaryZones`, optional `note`: `<= 300` chars). Note: backup stores local file path metadata only; photo binary files are not embedded. Invalid list/entry rejects with `invalidSection`.
+    - Array of up to `200` (`SkinDiaryEntry.maxEntries`) `SkinDiaryEntry` objects (`id`: non-empty string, `date`: epoch ms int, optional `photoPath`: local path string, optional `zones`: subset of `kSkinDiaryZones`, optional `note`: `<= 300` chars). Note: backup stores local file path metadata only; photo binary files are not embedded. Invalid list/entry or length `> 200` rejects with `invalidSection`.
 11. **`wishlist`** (`Array<Object>`, optional — `1.17.0+`, omitted when empty):
-    - Array of `WishlistItem` objects (`id`: non-empty string, `name`: non-empty string, `type`: `ProductType.name`, `useTime`: `UseTime.name`, `actives`: `ActiveIngredient.name[]`, optional `ingredientsText`). Invalid list/entry rejects with `invalidSection`.
+    - Array of up to `50` (`WishlistItem.maxItems`) `WishlistItem` objects (`id`: non-empty string, `name`: non-empty string, `type`: `ProductType.name`, `useTime`: `UseTime.name`, `actives`: `ActiveIngredient.name[]`, optional `ingredientsText`). Invalid list/entry or length `> 50` rejects with `invalidSection`.
 12. **`routineTemplates`** (`Array<Object>`, optional — `1.17.0+`, omitted when empty):
-    - Array of user-saved custom `RoutineTemplate` objects (built-in presets are excluded on export): `id` (non-empty string), `name` (non-empty string), `description` (string), `config` (valid `RoutineConfig`). Invalid list/entry rejects with `invalidSection`.
+    - Array of up to `20` (`RoutineTemplate.maxCustomTemplates`) user-saved custom `RoutineTemplate` objects (built-in presets are excluded on export): `id` (non-empty string), `name` (non-empty string), `description` (string), `config` (valid `RoutineConfig`). Invalid list/entry or length `> 20` rejects with `invalidSection`.
 13. **`ingredientNotes`** (`Object<String, String>`, optional — `1.17.0+`, omitted when empty):
     - Map of ingredient guide entry key -> user personal note string. Non-map or non-string key/value rejects with `invalidSection`.
 
@@ -209,9 +209,10 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 
 Device-local UI/session flags, encrypted credentials, local metadata, binary photo files, and widget cache preferences are intentionally excluded (`schemaVersion: 1` has no generic `settings` object):
 - **Product and skin diary photo image files** (`<filesDir>/photos/*.jpg` — backups store path strings only, never image bytes; missing photos on another device render a neutral `"Photo not available"` placeholder)
-- **Gemini API key** (`flutter_secure_storage` / Android Keystore — also excluded from Android Auto Backup & device-to-device transfer via `backup_rules.xml` and `data_extraction_rules.xml`)
+- **Gemini API key** (`flutter_secure_storage` / Android Keystore — also excluded from Android Auto Backup & device-to-device transfer via `android:allowBackup="false"`, `backup_rules.xml`, and `data_extraction_rules.xml`)
 - `am_pm_gemini_enabled` (Settings -> **Gemini assist** toggle; defaults to `true` on fresh install)
 - `am_pm_gemini_consent_accepted` (First-use Gemini consent flag; defaults to `false` on fresh install)
+- `am_pm_weather_uv` (Settings -> **Weather & UV guidance** opt-in flag, saved city, and cached forecast)
 - `am_pm_online_features` (Settings -> **Online features** toggle; defaults to `true` on fresh install)
 - `am_pm_minimal_mode` (Today minimal-layout toggle; defaults to `false` on fresh install)
 - `am_pm_currency_label` (Shelf price currency label; defaults to `"RM"` on fresh install)
@@ -233,7 +234,7 @@ Device-local UI/session flags, encrypted credentials, local metadata, binary pho
 | `wrongApp` | Valid JSON object, but `"app"` is missing or not `"am_pm"` (e.g. a JSON file from another app). | `This file is not an AM/PM backup` |
 | `unsupportedSchemaVersion` | `"schemaVersion"` is missing, not an integer, or `< 1`. | `The file is damaged` |
 | `newerSchemaVersion` | `"schemaVersion"` is an integer `> 1` (e.g. `2`). | `This backup was made by a newer version` |
-| `invalidSection` | Invalid `exportedAt`/`appVersion`, missing `data`, missing or wrongly typed `products`/`dailyLogs`/`reminderSettings`/`pausedDates`/`themeMode`, invalid calendar date keys (e.g. `2026-02-30`), invalid `dailyLogs[].skipReason` or `skinCheckIn`, invalid `reminderSettings` flags/times (including optional weekend/quiet-hours/nudge/sunscreen/streak fields), invalid `routineConfig`, invalid `dayOverrides`, invalid `irritationMode`, invalid `avoidList`, invalid `skinDiary`, invalid `wishlist`, invalid `routineTemplates`, or invalid `ingredientNotes`. | `The file is damaged` |
+| `invalidSection` | Invalid `exportedAt`/`appVersion`, missing `data`, missing or wrongly typed `products`/`dailyLogs`/`reminderSettings`/`pausedDates`/`themeMode`, invalid calendar date keys (e.g. `2026-02-30`), invalid `dailyLogs[].skipReason` or `skinCheckIn`, invalid `reminderSettings` flags/times (including optional weekend/quiet-hours/nudge/sunscreen/streak fields), invalid `routineConfig`, invalid `dayOverrides`, invalid `irritationMode`, invalid `avoidList`, invalid or over-cap `skinDiary` (`> 200`), `wishlist` (`> 50`), or `routineTemplates` (`> 20`), or invalid `ingredientNotes`. | `The file is damaged` |
 | `invalidProduct` | Any product entry is not an object, has a missing/non-int `id`, `id <= 0`, `id > 2147482999`, duplicate `id`, empty `name`, unknown enum value (`type`, `useTime`, `actives`, `expiryReminder`, `status`, `zone`), non-int date timestamp, or any present optional field out of bounds / wrongly typed (`note` `> 80`, `rating` outside `1..5`, `waitMinutes` outside `0..10`, non-bool `testing`, `priceCents < 0`, invalid `purchasedOn`, `concentration` `> 20`, `paoMonths` outside `1..60`, `pinnedWeekdays` outside `1..7`, `stepOrderLock` outside `1..20`, `volumeMl` outside `1..2000`, `emptyCount` outside `0..999`, empty/non-string `photoPath`). | `The file is damaged` |
 
 ## 3. Restore Ordering

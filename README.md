@@ -1,6 +1,6 @@
 # AM/PM
 
-AM/PM is a local-first, Android-only personal skincare routine app (`1.20.0+30`). Add the products on your shelf once, and AM/PM automatically generates a weekly morning and night routine that respects layering order and separates strong actives (retinol and AHA), gives you a daily checklist with a streak counter, and sends local Morning/Night and product-expiry reminders. The entire core app works 100% offline with no accounts, analytics, or background network traffic; optional on-demand HTTPS extras (**Find online** via Open Beauty Facts, **Gemini assist** using your own Google AI Studio API key, and opt-in **Weather & UV guidance** via Open-Meteo for a chosen city with no GPS or location permission) can be turned off anytime in Settings -> **Online features**.
+AM/PM is a local-first, Android-only personal skincare routine app (`1.20.1+31`). Add the products on your shelf once, and AM/PM automatically generates a weekly morning and night routine that respects layering order and separates strong actives (retinol and AHA), gives you a daily checklist with a streak counter, and sends local Morning/Night and product-expiry reminders. The entire core app works 100% offline with no accounts, analytics, or background network traffic; optional on-demand HTTPS extras (**Find online** via Open Beauty Facts, **Gemini assist** using your own Google AI Studio API key, and opt-in **Weather & UV guidance** via Open-Meteo for a chosen city with no GPS or location permission) can be turned off anytime in Settings -> **Online features**.
 
 ## Features
 

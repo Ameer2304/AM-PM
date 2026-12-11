@@ -2,6 +2,13 @@
 
 All notable changes to AM/PM are documented below, derived from the repository git history.
 
+## 1.20.1 (`1.20.1+31`) — 2026-12-12
+
+- **Disable Android Auto Backup & device transfer:** Set `android:allowBackup="false"` in `AndroidManifest.xml` and excluded all storage domains in `backup_rules.xml` and `data_extraction_rules.xml` (including `<device-transfer>`) so Google backup and device transfer never copy Hive files, preferences, keys, or photos; documented local-only JSON phone migration (without photos) in Settings and docs.
+- **Durable on-device photo storage & memory-safe thumbnails:** Added `PhotoStorageService` to copy picked product and skin diary photos into `<filesDir>/photos/` as `<= 1600 px` EXIF-stripped JPEGs, delete temp cache copies and removed photos, run an idempotent startup migration from legacy cache paths (with atomic rollback and a neutral `PhotoUnavailablePlaceholder` when a file is gone) plus orphan cleanup, and added `cacheWidth` to all `Image.file` call sites.
+- **Backup codec & `SessionManager.getBool` hardening:** Updated `BackupData ==`/`hashCode` and product equality to cover every field and list, rejected over-cap backup sections (`200` diary entries, `50` wishlist items, `20` custom templates) with `invalidSection`, and type-checked `SessionManager.getBool` so non-bool values return `null` and preserve the raw payload under `am_pm_corrupt_<name>_<ts>`.
+- **Docs & release checklist refresh:** Refreshed docs version headers to `1.20.1+31` (keeping test counts single-sourced in `docs/TEST_REPORT.md`), replaced hardcoded versions in `docs/RELEASE.md` with `<version>` placeholders, and added a docs-header version check to `tool/release.ps1`.
+
 ## 1.20.0 (`1.20.0+30`) — 2026-12-12
 
 - **Official `material_ui` migration & zero-issue analyzer gate (`AMPM-036`):** Migrated `lib/cores/cores.dart` from `package:flutter/material.dart` to `package:material_ui/material_ui.dart` (`material_ui: ^1.13.0`, verified `flutter.dev` publisher), eliminating the final `flutter analyze` `info` (`0` issues), and tightened `.github/workflows/ci.yml` and `tool/release.ps1` to enforce zero analyzer issues.

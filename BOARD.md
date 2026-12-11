@@ -3,8 +3,8 @@
 Local-first, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders, with optional on-demand HTTPS extras (offline core always works without internet).
 
 - **Last updated:** 2026-12-12
-- **Current version:** `1.20.0` (`1.20.0+30`)
-- **Current focus:** Release `1.20.0+30` shipped — migrated to official `material_ui` (`AMPM-036`, `0` analyzer issues), updated `file_picker`/`permission_handler`/`flutter_lints` and added interactive widget flow tests (`AMPM-012`), and added opt-in Open-Meteo **Weather & UV guidance** (`AMPM-021`, chosen city with rounded ~1.1 km coordinates, zero GPS/location permissions). `518/518` tests pass, signed APKs built via `tool/release.ps1 -Emulator` (exact 6 permissions), and `emulator-5554` verification passed (S26 Ultra real-phone check pending manual). Only the 6 High-priority items remain in **Backlog**.
+- **Current version:** `1.20.1` (`1.20.1+31`)
+- **Current focus:** Hardening release `1.20.1+31` — disabled Android Auto Backup & device transfer (`android:allowBackup="false"` + full-domain exclusion rules), moved product and skin diary photos to durable `<filesDir>/photos/` (`<= 1600 px` EXIF-stripped JPEG) with startup cache migration, orphan cleanup, `PhotoUnavailablePlaceholder`, and `cacheWidth` decoding, hardened `BackupData` equality/caps (`200`/`50`/`20`) and `SessionManager.getBool` corrupt preservation, and refreshed docs + `tool/release.ps1` docs-header version check. See [Test Report](docs/TEST_REPORT.md) for current automated test counts and emulator verification. **Backlog is empty.**
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
@@ -14,9 +14,9 @@ Local-first, Android-only personal skincare routine app that turns your product 
 | Done | 114 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 6 |
+| Backlog | 0 |
 | Future / scope change | 0 |
-| Not planned | 14 |
+| Not planned | 20 |
 
 ## In progress
 
@@ -24,24 +24,11 @@ Nothing in progress.
 
 ## Next up
 
-Nothing queued yet — pick the next item from **Backlog**.
+Nothing queued.
 
 ## Backlog
 
-### High
-
-| ID | Item | Notes |
-|---|---|---|
-| `AMPM-014` | Replace Hive JSON strings with a typed database (Drift) | Schema-typed local SQLite with a safe one-time migration from `am_pm_local_cache`. |
-| `AMPM-042` | Camera ingredient label scan with on-device text recognition | Local on-device OCR for scanning ingredient labels offline. Also: image quality check and manual correction after the scan. |
-| `AMPM-079` | Scheduled automatic backup to a user-picked folder (keep last 5 versions) and "last backup N days ago" warning | Uses Android folder picker (Storage Access Framework) and local scheduling (WorkManager or AlarmManager); backup restore keeps existing counts confirmation before replacing; may need SAF / WorkManager dependency; no internet permission; offline. |
-| `AMPM-080` | Optional encrypted backup with a passphrase | Use an audited Dart/Flutter crypto package with standard AES-GCM and a proper key derivation (no custom crypto); document the lost-passphrase consequence in `docs/BACKUP_FORMAT.md`; adds an audited crypto dependency; no new permissions; offline. |
-| `AMPM-081` | App lock (fingerprint or PIN) with optional hiding of photos and notes | Needs a biometric dependency (e.g. `local_auth`) and Android `USE_BIOMETRIC` permission; update `docs/PRIVACY.md` when built; offline. |
-| `AMPM-020` | Cloud sync and accounts | Optional cross-device sync and accounts while keeping offline-first local core; needs auth/backend setup and `docs/PRIVACY.md` / `docs/RISKS.md` update when built. |
-
-### Design and polish
-
-All current design and polish items are done.
+Nothing in backlog.
 
 ## Future / scope change
 
@@ -65,6 +52,12 @@ Nothing queued.
 | Google Play publishing (`AMPM-022`) | Declined by the owner; personal sideloaded app only. |
 | iOS version (`AMPM-023`) | Declined by the owner; Android-only personal app. |
 | Google Assistant / voice actions (`AMPM-044`) | Declined by the owner. |
+| Replace Hive JSON strings with Drift (`AMPM-014`) | Declined by the owner; migration risks data loss with no visible benefit at personal dataset size. |
+| Offline on-device OCR label scan (`AMPM-042`) | Declined by the owner; Gemini Scan label and offline INCI paste already cover this. |
+| Cloud sync and accounts (`AMPM-020`) | Declined by the owner; requires a backend and introduces the largest privacy change. |
+| Scheduled automatic folder backup & backup-age warning (`AMPM-079`) | Declined by the owner. |
+| Optional encrypted backup with passphrase (`AMPM-080`) | Declined by the owner. |
+| App lock (fingerprint/PIN) & hidden photos/notes (`AMPM-081`) | Declined by the owner. |
 
 ## Done
 
@@ -291,7 +284,7 @@ Nothing queued.
 ## Known issues and limitations
 
 - **Android only:** iOS, web, and desktop targets have been removed (not planned; `AMPM-023`).
-- **On-device storage in `1.20.0` (manual backups):** All personal data stays in local Hive storage (optional cloud sync/accounts `AMPM-020` is queued in Backlog); export a JSON backup from Settings before uninstalling or switching devices (see [README](README.md) and [Backup Format](docs/BACKUP_FORMAT.md)).
+- **On-device storage in `1.20.1` (manual backups):** All personal data and photos stay in local app-private storage with Android Auto Backup and device transfer disabled (`android:allowBackup="false"`; cloud sync/accounts `AMPM-020` is not planned); export a JSON backup from Settings before uninstalling or switching devices (photos are not included in JSON backups; see [README](README.md) and [Backup Format](docs/BACKUP_FORMAT.md)).
 
 ## Decisions log
 
@@ -321,20 +314,21 @@ Nothing queued.
 | 2026-12-10 | Allow internet-connected features (`AMPM-018` Gemini-assisted features, `AMPM-019` online product lookup, `AMPM-020` cloud sync/accounts) and move them to Backlog | Owner expanded project scope beyond strict zero-network; core shelf, routine rules, checklist, and reminders remain offline-first, while `INTERNET` permission and `docs/PRIVACY.md` updates wait until the first network feature is built. |
 | 2026-12-10 | Use `dart:io` `HttpClient` behind `lib/cores/network/http_json_client.dart` (HTTPS-only, `android:usesCleartextTraffic="false"`, 10 s timeout, 1 MB cap, no retry loop, zero third-party networking dependencies) and Open Beauty Facts `/cgi/search.pl` (ODbL v1.0) behind `ProductLookupProvider` for `AMPM-019`. | Live probe showed `skincare-api.herokuapp.com` is dead (HTTP 404) and Open Beauty Facts `/api/v2/search` ignores `search_terms`, whereas `/cgi/search.pl` returns real cosmetics + INCI results quickly; isolating `HttpClient` in `lib/cores/network/` with `network_guard_test.dart` guarantees the offline core cannot leak network calls. |
 | 2026-12-12 | Implement `AMPM-021` (Weather & UV guidance) using Open-Meteo HTTPS with a user-chosen city and rounded (~1.1 km) area coordinates instead of Android GPS permissions, and migrate `lib/cores/cores.dart` to `material_ui: ^1.13.0` (`AMPM-036`). | Avoids adding `ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION` permissions or new packages while keeping all network calls strictly user-triggered; `material_ui` removes the final `flutter analyze` `info` cleanly. |
+| 2026-12-12 | Move remaining Backlog items (`AMPM-014` Drift, `AMPM-042` offline OCR, `AMPM-020` cloud sync & accounts, `AMPM-079` scheduled folder backup, `AMPM-080` encrypted backup, `AMPM-081` app lock) to Not planned. | Declined by the owner: Drift adds migration risk without personal-scale benefit, Gemini Scan label + INCI paste cover label scanning, cloud sync adds backend/privacy scope, and automated/encrypted backup and app lock are not needed. |
 
 ## Release status
 
-- **Current version:** `1.20.0` (`1.20.0+30`)
+- **Current version:** `1.20.1` (`1.20.1+31`)
 - **Files in `dist/`** (git-ignored; built via `tool/release.ps1 -Emulator`):
-  - `dist/AM-PM-1.20.0-arm64.apk` — **install this on your arm64 phone** (`20,982,255` bytes, SHA-256 `9b97b0a2e0a1f8500b430bca8dbd366cb9fb9211ecf7d27f2df8052f39582567`)
-  - `dist/AM-PM-1.20.0-x86_64.apk` — signed `x86_64` APK copied via `-Emulator` (`22,348,742` bytes, SHA-256 `be0bbde28ae0d5b800606b3434d047897e81e9e197e0e2ecf79c20d5e03194b8`)
+  - `dist/AM-PM-1.20.1-arm64.apk` — **install this on your arm64 phone**
+  - `dist/AM-PM-1.20.1-x86_64.apk` — signed `x86_64` APK copied via `-Emulator`
 - **Signing certificate SHA-256** (from [Release Guide](docs/RELEASE.md)):
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.20.0-arm64.apk
+  adb install -r dist\AM-PM-1.20.1-arm64.apk
   ```
-- Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
+- Full build, SHA-256 verification, and emulator checklists live in [docs/RELEASE.md](docs/RELEASE.md) and [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
 
 ## How to update this board
 
