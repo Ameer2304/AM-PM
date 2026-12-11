@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -84,6 +85,12 @@ class SkinDiaryView extends ConsumerWidget {
                 final entry = entries[index];
                 final hasFile = entry.photoPath != null &&
                     File(entry.photoPath!).existsSync();
+                final showMissingPhoto = (entry.photoPath != null && !hasFile) ||
+                    (entry.photoPath == null && entry.note.isEmpty);
+                final rowCacheWidth = (MediaQuery.sizeOf(context).width *
+                        MediaQuery.devicePixelRatioOf(context))
+                    .round()
+                    .clamp(1, PhotoStorageService.maxLongSide);
                 return Container(
                   padding: EdgeInsets.all(14.h),
                   decoration: BoxDecoration(
@@ -160,9 +167,15 @@ class SkinDiaryView extends ConsumerWidget {
                             File(entry.photoPath!),
                             width: double.infinity,
                             height: 200,
+                            cacheWidth: rowCacheWidth,
                             fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                const PhotoUnavailablePlaceholder(),
                           ),
                         ),
+                      ] else if (showMissingPhoto) ...[
+                        10.h.verticalSpace,
+                        const PhotoUnavailablePlaceholder(),
                       ],
                       if (entry.note.isNotEmpty) ...[
                         8.h.verticalSpace,
@@ -192,9 +205,11 @@ class SkinDiaryView extends ConsumerWidget {
     bool isDark,
   ) {
     final noteController = TextEditingController();
+    final photoStorage = ref.read(photoStorageServiceProvider);
     DateTime selectedDate = DateTime.now();
     final selectedZones = <String>{'Full face'};
     String? photoPath;
+    bool savedEntry = false;
 
     showModalBottomSheet<void>(
       context: context,
@@ -289,17 +304,44 @@ class SkinDiaryView extends ConsumerWidget {
                               File(photoPath!),
                               width: 52,
                               height: 52,
+                              cacheWidth: (52 *
+                                      MediaQuery.devicePixelRatioOf(context))
+                                  .round(),
                               fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) =>
+                                  const PhotoUnavailablePlaceholder(
+                                compact: true,
+                              ),
                             ),
-                          ),
+                          )
+                        else if (photoPath != null)
+                          const PhotoUnavailablePlaceholder(compact: true),
                         OutlinedButton.icon(
                           onPressed: () async {
                             final picked = await FilePicker.pickFile(
                               type: FileType.image,
                             );
                             final path = picked?.path;
-                            if (path != null) {
-                              setSheetState(() => photoPath = path);
+                            if (path == null) return;
+                            final savedPath =
+                                await photoStorage.importPickedPhoto(path);
+                            if (savedPath == null) {
+                              Toast.showWarningToast(
+                                message:
+                                    'Could not save that photo. Try another image.',
+                              );
+                              return;
+                            }
+                            final previous = photoPath;
+                            if (previous != null) {
+                              unawaited(photoStorage.deleteIfManaged(previous));
+                            }
+                            if (sheetContext.mounted) {
+                              setSheetState(() => photoPath = savedPath);
+                            } else {
+                              unawaited(
+                                photoStorage.deleteIfManaged(savedPath),
+                              );
                             }
                           },
                           icon: const Icon(Icons.photo_outlined, size: 18),
@@ -309,8 +351,15 @@ class SkinDiaryView extends ConsumerWidget {
                         ),
                         if (photoPath != null)
                           TextButton(
-                            onPressed: () =>
-                                setSheetState(() => photoPath = null),
+                            onPressed: () {
+                              final current = photoPath;
+                              if (current != null) {
+                                unawaited(
+                                  photoStorage.deleteIfManaged(current),
+                                );
+                              }
+                              setSheetState(() => photoPath = null);
+                            },
                             child: const Text('Remove'),
                           ),
                       ],
@@ -349,8 +398,11 @@ class SkinDiaryView extends ConsumerWidget {
                               .addEntry(entry);
                           if (!ok) {
                             Toast.showSaveErrorToast();
-                          } else if (sheetContext.mounted) {
-                            Navigator.of(sheetContext).pop();
+                          } else {
+                            savedEntry = true;
+                            if (sheetContext.mounted) {
+                              Navigator.of(sheetContext).pop();
+                            }
                           }
                         },
                         child: const Text('Save entry'),
@@ -363,7 +415,12 @@ class SkinDiaryView extends ConsumerWidget {
           );
         },
       ),
-    ).whenComplete(noteController.dispose);
+    ).whenComplete(() {
+      noteController.dispose();
+      if (!savedEntry && photoPath != null) {
+        unawaited(photoStorage.deleteIfManaged(photoPath));
+      }
+    });
   }
 
   void _openCompareDialog(
@@ -445,29 +502,42 @@ class SkinDiaryView extends ConsumerWidget {
                       height: 260,
                       width: double.infinity,
                       child: LayoutBuilder(
-                        builder: (context, constraints) => Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Image.file(
-                              File(after.photoPath!),
-                              fit: BoxFit.cover,
-                            ),
-                            ClipRect(
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                widthFactor: split,
-                                child: SizedBox(
-                                  width: constraints.maxWidth,
-                                  height: 260,
-                                  child: Image.file(
-                                    File(before.photoPath!),
-                                    fit: BoxFit.cover,
+                        builder: (context, constraints) {
+                          final compareCacheWidth =
+                              (MediaQuery.sizeOf(context).width *
+                                      MediaQuery.devicePixelRatioOf(context))
+                                  .round()
+                                  .clamp(1, PhotoStorageService.maxLongSide);
+                          return Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Image.file(
+                                File(after.photoPath!),
+                                cacheWidth: compareCacheWidth,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) =>
+                                    const PhotoUnavailablePlaceholder(),
+                              ),
+                              ClipRect(
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  widthFactor: split,
+                                  child: SizedBox(
+                                    width: constraints.maxWidth,
+                                    height: 260,
+                                    child: Image.file(
+                                      File(before.photoPath!),
+                                      cacheWidth: compareCacheWidth,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) =>
+                                          const PhotoUnavailablePlaceholder(),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -93,6 +94,9 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
   int? _stepOrderLock;
   late BodyZone _selectedZone;
   String? _photoPath;
+  late final PhotoStorageService _photoStorage;
+  final List<String> _stagedPhotoPaths = [];
+  bool _savedSuccessfully = false;
 
   String? _productNameError;
   String? _priceError;
@@ -138,10 +142,16 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
     _stepOrderLock = existing?.stepOrderLock;
     _selectedZone = existing?.zone ?? BodyZone.face;
     _photoPath = existing?.photoPath;
+    _photoStorage = ref.read(photoStorageServiceProvider);
   }
 
   @override
   void dispose() {
+    if (!_savedSuccessfully) {
+      for (final path in _stagedPhotoPaths) {
+        unawaited(_photoStorage.deleteIfManaged(path));
+      }
+    }
     _controller.dispose();
     _noteController.dispose();
     _priceController.dispose();
@@ -498,6 +508,7 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
         Toast.showSaveErrorToast();
         return;
       }
+      _savedSuccessfully = true;
 
       if (!mounted) return;
       Navigator.of(context).pop();
@@ -820,17 +831,45 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                             File(_photoPath!),
                             width: 48,
                             height: 48,
+                            cacheWidth: (48 *
+                                    MediaQuery.devicePixelRatioOf(context))
+                                .round(),
                             fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                const PhotoUnavailablePlaceholder(
+                              compact: true,
+                            ),
                           ),
-                        ),
+                        )
+                      else if (_photoPath != null)
+                        const PhotoUnavailablePlaceholder(compact: true),
                       OutlinedButton.icon(
                         onPressed: () async {
                           final picked = await FilePicker.pickFile(
                             type: FileType.image,
                           );
                           final path = picked?.path;
-                          if (path != null && mounted) {
-                            setState(() => _photoPath = path);
+                          if (path == null) return;
+                          final savedPath =
+                              await _photoStorage.importPickedPhoto(path);
+                          if (savedPath == null) {
+                            if (mounted) {
+                              Toast.showWarningToast(
+                                message:
+                                    'Could not save that photo. Try another image.',
+                              );
+                            }
+                            return;
+                          }
+                          final previous = _photoPath;
+                          if (previous != null &&
+                              _stagedPhotoPaths.contains(previous)) {
+                            _stagedPhotoPaths.remove(previous);
+                            unawaited(_photoStorage.deleteIfManaged(previous));
+                          }
+                          _stagedPhotoPaths.add(savedPath);
+                          if (mounted) {
+                            setState(() => _photoPath = savedPath);
                           }
                         },
                         icon: const Icon(Icons.photo_outlined, size: 18),
@@ -840,7 +879,17 @@ class _AddProductBottomSheetState extends ConsumerState<AddProductBottomSheet> {
                       ),
                       if (_photoPath != null)
                         TextButton(
-                          onPressed: () => setState(() => _photoPath = null),
+                          onPressed: () {
+                            final current = _photoPath;
+                            if (current != null &&
+                                _stagedPhotoPaths.contains(current)) {
+                              _stagedPhotoPaths.remove(current);
+                              unawaited(
+                                _photoStorage.deleteIfManaged(current),
+                              );
+                            }
+                            setState(() => _photoPath = null);
+                          },
                           child: const Text('Remove'),
                         ),
                     ],

@@ -39,7 +39,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
         "stepOrderLock": 1,
         "volumeMl": 100,
         "emptyCount": 2,
-        "photoPath": "/storage/emulated/0/Pictures/cleanser.jpg",
+        "photoPath": "/data/user/0/com.example.am_pm/files/photos/photo_1790812800000_0.jpg",
         "zone": "face"
       }
     ],
@@ -166,7 +166,7 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
    - `stepOrderLock` (`int`, optional — `1.17.0+`, `AMPM-052`): 1-based step position lock (`1..20`; omitted when null). Non-integer or outside `1..20` rejects with `invalidProduct`.
    - `volumeMl` (`int`, optional — `1.17.0+`, `AMPM-067`): Product volume in ml/g (`1..2000`; omitted when null) for carry-on liquid checks. Non-integer or outside `1..2000` rejects with `invalidProduct`.
    - `emptyCount` (`int`, optional — `1.17.0+`, `AMPM-017`): Empties repurchase counter (`0..999`; omitted when `0`). Non-integer or outside `0..999` rejects with `invalidProduct`.
-   - `photoPath` (`String`, optional — `1.17.0+`, `AMPM-017`): Local on-device file path string (non-empty after trim; omitted when null). Empty/whitespace or non-string rejects with `invalidProduct`.
+   - `photoPath` (`String`, optional — `1.17.0+`, `AMPM-017`; durable app storage in `1.20.1+`): Local on-device file path string pointing to the app's durable `<filesDir>/photos/` folder (non-empty after trim; omitted when null). **Photo image files are not embedded in JSON backups** — restoring onto another phone keeps the path metadata and shows a neutral `"Photo not available"` placeholder where the local file does not exist. Empty/whitespace or non-string rejects with `invalidProduct`.
    - `zone` (`String`, optional — `1.17.0+`, `AMPM-082`): Target application zone (`"face"`, `"neckChest"`, `"back"`, `"lips"`; default `"face"`, omitted when `"face"`). Unknown/non-string rejects with `invalidProduct`.
    - Backwards compatibility: older `schemaVersion: 1` backups missing any optional field above import cleanly with its default (`null`, `0`, `false`, `"Active"`, `[]`, or `"face"`).
 2. **`dailyLogs`** (`Object<String, Object>`): Map keyed by valid calendar date `"yyyy-MM-dd"`. Each value comes from `DailyLogRecord.toJson()`:
@@ -207,7 +207,8 @@ Codec implementation: `lib/features/backup/domain/backup_codec.dart` (pure Dart,
 
 ### Excluded Data
 
-Device-local UI/session flags, encrypted credentials, local metadata, and widget cache preferences are intentionally excluded (`schemaVersion: 1` has no generic `settings` object):
+Device-local UI/session flags, encrypted credentials, local metadata, binary photo files, and widget cache preferences are intentionally excluded (`schemaVersion: 1` has no generic `settings` object):
+- **Product and skin diary photo image files** (`<filesDir>/photos/*.jpg` — backups store path strings only, never image bytes; missing photos on another device render a neutral `"Photo not available"` placeholder)
 - **Gemini API key** (`flutter_secure_storage` / Android Keystore — also excluded from Android Auto Backup & device-to-device transfer via `backup_rules.xml` and `data_extraction_rules.xml`)
 - `am_pm_gemini_enabled` (Settings -> **Gemini assist** toggle; defaults to `true` on fresh install)
 - `am_pm_gemini_consent_accepted` (First-use Gemini consent flag; defaults to `false` on fresh install)

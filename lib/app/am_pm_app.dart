@@ -7,6 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/features/daily_log/domain/streak_calculator.dart';
 import 'package:am_pm/features/daily_log/presentation/notifiers/daily_log_notifier.dart';
+import 'package:am_pm/features/daily_log/presentation/notifiers/skin_diary_notifier.dart';
 import 'package:am_pm/features/features.dart';
 
 class AmPmApp extends ConsumerStatefulWidget {
@@ -32,6 +33,50 @@ class _AmPmAppState extends ConsumerState<AmPmApp> {
       onRefreshWidget: _handleWidgetRefresh,
     );
     _registerNotificationActionPort();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_runPhotoStartupMaintenance());
+    });
+  }
+
+  Future<void> _runPhotoStartupMaintenance() async {
+    try {
+      final photoStorage = ref.read(photoStorageServiceProvider);
+      final products = ref.read(skinCareProductProvider);
+      final diary = ref.read(skinDiaryProvider);
+
+      final result = await photoStorage.migrateCachePhotos(
+        productPhotoPaths: {
+          for (final p in products)
+            if (p.photoPath != null) p.id: p.photoPath,
+        },
+        diaryPhotoPaths: {
+          for (final e in diary)
+            if (e.photoPath != null) e.id: e.photoPath,
+        },
+        saveProducts: (updates) => ref
+            .read(skinCareProductProvider.notifier)
+            .applyPhotoMigration(updates),
+        saveDiaryEntries: (updates) =>
+            ref.read(skinDiaryProvider.notifier).applyPhotoMigration(updates),
+      );
+
+      if (result.succeeded && mounted) {
+        final currentProducts = ref.read(skinCareProductProvider);
+        final currentDiary = ref.read(skinDiaryProvider);
+        await photoStorage.cleanupOrphanPhotos(
+          referencedPaths: [
+            for (final p in currentProducts) p.photoPath,
+            for (final e in currentDiary) e.photoPath,
+          ],
+        );
+      }
+    } catch (e) {
+      AppLogger.logWarning(
+        'Photo startup maintenance failed: $e',
+        tag: 'AmPmApp',
+      );
+    }
   }
 
   void _registerNotificationActionPort() {

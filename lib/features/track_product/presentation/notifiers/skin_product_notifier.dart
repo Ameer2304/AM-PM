@@ -9,7 +9,13 @@ final skinCareProductProvider =
   final SessionManager sessionManager = ref.read(sessionManagerProvider);
   final LocalNotificationService notificationService =
       ref.read(notificationServiceProvider);
-  return ProductNotifier(sessionManager, notificationService);
+  final PhotoStorageService photoStorage =
+      ref.read(photoStorageServiceProvider);
+  return ProductNotifier(
+    sessionManager,
+    notificationService,
+    photoStorage: photoStorage,
+  );
 });
 
 const String productsStorageKey = 'am_pm_products_list';
@@ -17,8 +23,14 @@ const String productsStorageKey = 'am_pm_products_list';
 class ProductNotifier extends StateNotifier<List<SkinCareProduct>> {
   final SessionManager _sessionManager;
   final LocalNotificationService _notificationService;
+  final PhotoStorageService _photoStorage;
 
-  ProductNotifier(this._sessionManager, this._notificationService) : super([]) {
+  ProductNotifier(
+    this._sessionManager,
+    this._notificationService, {
+    PhotoStorageService? photoStorage,
+  })  : _photoStorage = photoStorage ?? PhotoStorageService(),
+        super([]) {
     _initializeState();
   }
 
@@ -123,6 +135,14 @@ class ProductNotifier extends StateNotifier<List<SkinCareProduct>> {
       await _persistProducts(newState);
       state = newState;
 
+      if (oldProduct.photoPath != null &&
+          oldProduct.photoPath != updatedProduct.photoPath) {
+        await _photoStorage.deleteIfManaged(
+          oldProduct.photoPath,
+          stillReferenced: newState.map((p) => p.photoPath),
+        );
+      }
+
       final expiryChanged = oldProduct.expiryDate != updatedProduct.expiryDate;
       final reminderChanged =
           oldProduct.expiryReminder != updatedProduct.expiryReminder;
@@ -203,8 +223,8 @@ class ProductNotifier extends StateNotifier<List<SkinCareProduct>> {
 
   Future<bool> deleteProduct(int productId) async {
     try {
-      final exists = state.any((p) => p.id == productId);
-      if (!exists) {
+      final index = state.indexWhere((p) => p.id == productId);
+      if (index == -1) {
         AppLogger.logWarning(
           'Product with id $productId not found for deletion',
           tag: 'ProductNotifier',
@@ -212,12 +232,19 @@ class ProductNotifier extends StateNotifier<List<SkinCareProduct>> {
         return false;
       }
 
+      final removed = state[index];
       final newProductsList =
           state.where((product) => product.id != productId).toList();
       await _persistProducts(newProductsList);
       state = newProductsList;
 
       await _cancelNotification(productId);
+      if (removed.photoPath != null) {
+        await _photoStorage.deleteIfManaged(
+          removed.photoPath,
+          stillReferenced: newProductsList.map((p) => p.photoPath),
+        );
+      }
       return true;
     } catch (e, stackTrace) {
       AppLogger.logWarning(
@@ -225,6 +252,33 @@ class ProductNotifier extends StateNotifier<List<SkinCareProduct>> {
         tag: 'ProductNotifier',
       );
       AppLogger.logWarning('Stack trace: $stackTrace', tag: 'ProductNotifier');
+      return false;
+    }
+  }
+
+  /// Atomically updates migrated `photoPath` values on matching products,
+  /// preserving state if Hive persistence fails.
+  Future<bool> applyPhotoMigration(Map<int, String?> photoUpdates) async {
+    if (photoUpdates.isEmpty) return true;
+    try {
+      final newState = [
+        for (final product in state)
+          if (photoUpdates.containsKey(product.id))
+            product.copyWith(
+              photoPath: photoUpdates[product.id],
+              clearPhotoPath: photoUpdates[product.id] == null,
+            )
+          else
+            product,
+      ];
+      await _persistProducts(newState);
+      state = newState;
+      return true;
+    } catch (e) {
+      AppLogger.logWarning(
+        'Error persisting migrated product photo paths: $e',
+        tag: 'ProductNotifier',
+      );
       return false;
     }
   }

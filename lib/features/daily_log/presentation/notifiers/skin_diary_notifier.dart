@@ -8,14 +8,22 @@ const String skinDiaryStorageKey = 'am_pm_skin_diary';
 
 final skinDiaryProvider =
     StateNotifierProvider<SkinDiaryNotifier, List<SkinDiaryEntry>>((ref) {
-  return SkinDiaryNotifier(ref.read(sessionManagerProvider));
+  return SkinDiaryNotifier(
+    ref.read(sessionManagerProvider),
+    photoStorage: ref.read(photoStorageServiceProvider),
+  );
 });
 
 /// Persists local-only skin diary entries (`AMPM-013`) in Hive.
 class SkinDiaryNotifier extends StateNotifier<List<SkinDiaryEntry>> {
   final SessionManager _sessionManager;
+  final PhotoStorageService _photoStorage;
 
-  SkinDiaryNotifier(this._sessionManager) : super(const []) {
+  SkinDiaryNotifier(
+    this._sessionManager, {
+    PhotoStorageService? photoStorage,
+  })  : _photoStorage = photoStorage ?? PhotoStorageService(),
+        super(const []) {
     _load();
   }
 
@@ -68,7 +76,41 @@ class SkinDiaryNotifier extends StateNotifier<List<SkinDiaryEntry>> {
   }
 
   Future<bool> deleteEntry(String id) async {
+    SkinDiaryEntry? removed;
+    for (final entry in state) {
+      if (entry.id == id) {
+        removed = entry;
+        break;
+      }
+    }
     final next = state.where((e) => e.id != id).toList();
+    final saved = await _persist(next);
+    if (saved && removed?.photoPath != null) {
+      await _photoStorage.deleteIfManaged(
+        removed!.photoPath,
+        stillReferenced: next.map((e) => e.photoPath),
+      );
+    }
+    return saved;
+  }
+
+  /// Atomically updates migrated `photoPath` values on matching diary entries,
+  /// preserving state if Hive persistence fails.
+  Future<bool> applyPhotoMigration(Map<String, String?> photoUpdates) async {
+    if (photoUpdates.isEmpty) return true;
+    final next = [
+      for (final entry in state)
+        if (photoUpdates.containsKey(entry.id))
+          SkinDiaryEntry(
+            id: entry.id,
+            date: entry.date,
+            photoPath: photoUpdates[entry.id],
+            zones: entry.zones,
+            note: entry.note,
+          )
+        else
+          entry,
+    ];
     return _persist(next);
   }
 }

@@ -713,7 +713,12 @@ class _ProductCard extends StatelessWidget {
                           File(product.photoPath!),
                           width: 44,
                           height: 44,
+                          cacheWidth:
+                              (44 * MediaQuery.devicePixelRatioOf(context))
+                                  .round(),
                           fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              const PhotoUnavailablePlaceholder(compact: true),
                         ),
                       ),
                       10.w.horizontalSpace,
@@ -722,6 +727,11 @@ class _ProductCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          if (product.photoPath != null &&
+                              !File(product.photoPath!).existsSync()) ...[
+                            const PhotoUnavailablePlaceholder(compact: true),
+                            6.h.verticalSpace,
+                          ],
                           TextWidget(
                             product.name,
                             fontSize: kfsMedium,

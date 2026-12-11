@@ -169,6 +169,15 @@ class AmPmWidgetBridgePlugin :
                     ),
                 )
             }
+            "getStorageDirs" -> {
+                result.success(
+                    mapOf(
+                        "filesDir" to context.filesDir.absolutePath,
+                        "cacheDir" to context.cacheDir.absolutePath,
+                        "externalCacheDir" to (context.externalCacheDir?.absolutePath ?: ""),
+                    ),
+                )
+            }
             "prepareLabelImage" -> {
                 val path = call.argument<String>("path")
                 val maxLongSide = (call.argument<Number>("maxLongSide"))?.toInt() ?: 1280
@@ -212,7 +221,7 @@ class AmPmWidgetBridgePlugin :
     ): Map<String, Any>? {
         val file = File(path)
         if (!file.exists() || !file.isFile) return null
-        val targetMax = maxLongSide.coerceIn(64, 1280)
+        val targetMax = maxLongSide.coerceIn(64, 2048)
         val clampedQuality = quality.coerceIn(50, 95)
 
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
