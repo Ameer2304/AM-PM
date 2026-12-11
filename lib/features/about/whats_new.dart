@@ -1,6 +1,12 @@
 /// Short What's New bullets per semantic version (`x.y.z`), shown on the About screen.
 /// Checked by `tool/release.ps1` and `test/features/about/about_test.dart`.
 const Map<String, List<String>> kWhatsNewByVersion = {
+  '1.20.0': [
+    'Optional Weather & UV guidance on Today powered by Open-Meteo (CC BY 4.0) for a chosen city—no GPS or location permission required.',
+    'Migrated core UI imports to official material_ui with zero flutter analyze issues.',
+    'Updated file_picker, permission_handler, and flutter_lints while keeping the exact six APK permissions.',
+    'Expanded interactive widget flow tests across Today, Shelf, Routine, History, and Settings.',
+  ],
   '1.19.0': [
     'Optional Gemini assist in Settings > Online features using your own Google AI Studio API key (encrypted locally, excluded from backups).',
     'Explain ingredients: sends only your chosen INCI list after preview confirmation and shows plain-language one-line summaries.',
