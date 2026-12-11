@@ -141,6 +141,12 @@ class AboutView extends StatelessWidget {
                   8.h.verticalSpace,
                   _BulletLine(
                     text:
+                        'Optional Weather & UV guidance (opt-in in Settings -> Online features) sends only your chosen city name or rounded area coordinates (~1.1 km) to Open-Meteo over HTTPS when you tap Find city or Refresh. No GPS or location permission is used.',
+                    isDark: isDark,
+                  ),
+                  8.h.verticalSpace,
+                  _BulletLine(
+                    text:
                         "All your saved data stays on your device inside the app's private storage.",
                     isDark: isDark,
                   ),
@@ -212,6 +218,12 @@ class AboutView extends StatelessWidget {
                   _BulletLine(
                     text:
                         'Google Gemini API (generativelanguage.googleapis.com) — Optional user-triggered ingredient explanations and label scanning using your own API key (ai.google.dev/gemini-api/terms).',
+                    isDark: isDark,
+                  ),
+                  8.h.verticalSpace,
+                  _BulletLine(
+                    text:
+                        'Open-Meteo (open-meteo.com) — Creative Commons Attribution 4.0 (CC BY 4.0). Optional user-triggered UV index and humidity guidance for a chosen city.',
                     isDark: isDark,
                   ),
                 ],

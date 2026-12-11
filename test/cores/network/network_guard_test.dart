@@ -14,6 +14,7 @@ const String _networkFolderPrefix = 'lib/cores/network/';
 const Set<String> _allowedNetworkRepositories = {
   'lib/features/track_product/data/product_lookup_repository.dart',
   'lib/features/gemini/data/gemini_repository.dart',
+  'lib/features/weather/data/weather_repository.dart',
 };
 
 String _stripDartComments(String source) {

@@ -26,6 +26,9 @@ import 'package:am_pm/features/routine/presentation/providers/routine_plan_provi
 import 'package:am_pm/features/routine/presentation/widgets/irritation_mode_sheet.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
 import 'package:am_pm/features/track_product/presentation/notifiers/skin_product_notifier.dart';
+import 'package:am_pm/cores/network/online_features_notifier.dart';
+import 'package:am_pm/features/weather/presentation/notifiers/weather_notifier.dart';
+import 'package:am_pm/features/weather/presentation/widgets/today_weather_card.dart';
 import 'package:am_pm/features/widget/data/home_widget_service.dart';
 import 'package:am_pm/features/widget/domain/widget_summary.dart';
 
@@ -524,6 +527,8 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
     final overrides = ref.watch(dayOverridesProvider);
     final irritationMode = ref.watch(irritationModeProvider);
     final travelMode = ref.watch(travelModeProvider);
+    final onlineFeatures = ref.watch(onlineFeaturesProvider);
+    final weatherSettings = ref.watch(weatherProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final formattedDate = DateFormat('EEEE, d MMM yyyy').format(_today);
@@ -936,6 +941,17 @@ class _DailyLogViewState extends ConsumerState<DailyLogView>
                               ref: ref,
                               today: _today,
                             ),
+                          ),
+                        ],
+                        if (onlineFeatures &&
+                            weatherSettings.enabled &&
+                            weatherSettings.location != null) ...[
+                          12.h.verticalSpace,
+                          TodayWeatherCard(
+                            effectiveDay: dayRoutine,
+                            config: config,
+                            isIrritationActive: isIrritationActive,
+                            isDark: isDark,
                           ),
                         ],
                         14.h.verticalSpace,

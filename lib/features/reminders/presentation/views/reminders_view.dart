@@ -5,6 +5,7 @@ import 'package:am_pm/cores/cores.dart';
 import 'package:am_pm/cores/network/online_features_notifier.dart';
 import 'package:am_pm/features/about/about_view.dart';
 import 'package:am_pm/features/gemini/presentation/widgets/gemini_settings_section.dart';
+import 'package:am_pm/features/weather/presentation/widgets/weather_settings_section.dart';
 import 'package:am_pm/features/onboarding/domain/demo_data.dart';
 import 'package:am_pm/features/onboarding/presentation/onboarding_wizard_view.dart';
 import 'package:am_pm/features/backup/backup.dart';
@@ -863,6 +864,8 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
             ),
             12.h.verticalSpace,
             GeminiSettingsSection(isDark: isDark),
+            12.h.verticalSpace,
+            WeatherSettingsSection(isDark: isDark),
             24.h.verticalSpace,
             TextWidget(
               'Backup',
