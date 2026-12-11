@@ -77,7 +77,11 @@ class BackupData {
         _productsEqual(other.products, products) &&
         _dailyLogsEqual(other.dailyLogs, dailyLogs) &&
         _dayOverridesEqual(other.dayOverrides, dayOverrides) &&
-        _listsEqual(other.avoidList, avoidList);
+        _listsEqual(other.avoidList, avoidList) &&
+        _skinDiaryEqual(other.skinDiary, skinDiary) &&
+        _wishlistEqual(other.wishlist, wishlist) &&
+        _templatesEqual(other.routineTemplates, routineTemplates) &&
+        _stringMapsEqual(other.ingredientNotes, ingredientNotes);
   }
 
   @override
@@ -89,16 +93,36 @@ class BackupData {
         reminderSettings,
         routineConfig,
         irritationMode,
-        products.length,
-        dailyLogs.length,
-        dayOverrides.length,
-        avoidList.length,
+        Object.hashAll(products.map(_productHash)),
+        Object.hashAllUnordered(
+          dailyLogs.entries.map((e) => Object.hash(e.key, _dailyLogHash(e.value))),
+        ),
+        Object.hashAllUnordered(
+          dayOverrides.entries.map((e) => Object.hash(e.key, e.value)),
+        ),
+        Object.hashAll(avoidList),
+        Object.hashAll(skinDiary.map(_skinDiaryHash)),
+        Object.hashAll(wishlist.map(_wishlistHash)),
+        Object.hashAll(routineTemplates.map(_templateHash)),
+        Object.hashAllUnordered(
+          ingredientNotes.entries.map((e) => Object.hash(e.key, e.value)),
+        ),
       );
 
   static bool _listsEqual(List<String> a, List<String> b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
       if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  static bool _stringMapsEqual(Map<String, String> a, Map<String, String> b) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (!b.containsKey(entry.key) || b[entry.key] != entry.value) {
+        return false;
+      }
     }
     return true;
   }
@@ -136,12 +160,46 @@ class BackupData {
           p.status != q.status ||
           p.priceCents != q.priceCents ||
           p.purchasedOn != q.purchasedOn ||
+          p.concentration != q.concentration ||
+          p.paoMonths != q.paoMonths ||
+          !_setsEqual(p.pinnedWeekdays, q.pinnedWeekdays) ||
+          p.stepOrderLock != q.stepOrderLock ||
+          p.volumeMl != q.volumeMl ||
+          p.photoPath != q.photoPath ||
+          p.emptyCount != q.emptyCount ||
+          p.zone != q.zone ||
           !_setsEqual(p.actives, q.actives)) {
         return false;
       }
     }
     return true;
   }
+
+  static int _productHash(SkinCareProduct p) => Object.hashAll([
+        p.id,
+        p.name,
+        p.type,
+        p.useTime,
+        Object.hashAllUnordered(p.actives),
+        p.openedDate,
+        p.expiryDate,
+        p.expiryReminder,
+        p.note,
+        p.rating,
+        p.waitMinutes,
+        p.testing,
+        p.status,
+        p.priceCents,
+        p.purchasedOn,
+        p.concentration,
+        p.paoMonths,
+        Object.hashAllUnordered(p.pinnedWeekdays),
+        p.stepOrderLock,
+        p.volumeMl,
+        p.photoPath,
+        p.emptyCount,
+        p.zone,
+      ]);
 
   static bool _dailyLogsEqual(
     Map<String, DailyLogRecord> a,
@@ -161,6 +219,94 @@ class BackupData {
     }
     return true;
   }
+
+  static int _dailyLogHash(DailyLogRecord log) => Object.hash(
+        log.done,
+        log.skipReason,
+        Object.hashAllUnordered(log.skinCheckIn),
+        Object.hashAllUnordered(log.amCheckedIds),
+        Object.hashAllUnordered(log.pmCheckedIds),
+      );
+
+  static bool _skinDiaryEqual(
+    List<SkinDiaryEntry> a,
+    List<SkinDiaryEntry> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final x = a[i];
+      final y = b[i];
+      if (x.id != y.id ||
+          x.date != y.date ||
+          x.photoPath != y.photoPath ||
+          x.note != y.note ||
+          !_setsEqual(x.zones, y.zones)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static int _skinDiaryHash(SkinDiaryEntry e) => Object.hash(
+        e.id,
+        e.date,
+        e.photoPath,
+        e.note,
+        Object.hashAllUnordered(e.zones),
+      );
+
+  static bool _wishlistEqual(List<WishlistItem> a, List<WishlistItem> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final x = a[i];
+      final y = b[i];
+      if (x.id != y.id ||
+          x.name != y.name ||
+          x.type != y.type ||
+          x.useTime != y.useTime ||
+          x.ingredientsText != y.ingredientsText ||
+          !_setsEqual(x.actives, y.actives)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static int _wishlistHash(WishlistItem w) => Object.hash(
+        w.id,
+        w.name,
+        w.type,
+        w.useTime,
+        w.ingredientsText,
+        Object.hashAllUnordered(w.actives),
+      );
+
+  static bool _templatesEqual(
+    List<RoutineTemplate> a,
+    List<RoutineTemplate> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final x = a[i];
+      final y = b[i];
+      if (x.id != y.id ||
+          x.name != y.name ||
+          x.description != y.description ||
+          x.config != y.config ||
+          x.isBuiltIn != y.isBuiltIn) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static int _templateHash(RoutineTemplate t) => Object.hash(
+        t.id,
+        t.name,
+        t.description,
+        t.config,
+        t.isBuiltIn,
+      );
 
   static bool _setsEqual<T>(Set<T> a, Set<T> b) {
     if (a.length != b.length) return false;
@@ -625,6 +771,14 @@ class BackupCodec {
             ),
           );
         }
+        if (rawDiary.length > SkinDiaryEntry.maxEntries) {
+          return const BackupDecodeError(
+            BackupDecodeFailure(
+              BackupDecodeFailureType.invalidSection,
+              'skinDiary exceeds maximum of ${SkinDiaryEntry.maxEntries} entries',
+            ),
+          );
+        }
         final parsed = <SkinDiaryEntry>[];
         for (final item in rawDiary) {
           final entry = SkinDiaryEntry.tryFromJson(item);
@@ -652,6 +806,14 @@ class BackupCodec {
             ),
           );
         }
+        if (rawWishlist.length > WishlistItem.maxItems) {
+          return const BackupDecodeError(
+            BackupDecodeFailure(
+              BackupDecodeFailureType.invalidSection,
+              'wishlist exceeds maximum of ${WishlistItem.maxItems} items',
+            ),
+          );
+        }
         final parsed = <WishlistItem>[];
         for (final item in rawWishlist) {
           final entry = WishlistItem.tryFromJson(item);
@@ -676,6 +838,14 @@ class BackupCodec {
             BackupDecodeFailure(
               BackupDecodeFailureType.invalidSection,
               'Invalid routineTemplates section',
+            ),
+          );
+        }
+        if (rawTemplates.length > RoutineTemplate.maxCustomTemplates) {
+          return const BackupDecodeError(
+            BackupDecodeFailure(
+              BackupDecodeFailureType.invalidSection,
+              'routineTemplates exceeds maximum of ${RoutineTemplate.maxCustomTemplates} templates',
             ),
           );
         }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -164,7 +165,13 @@ class SessionManager {
   }
 
   bool? getBool(String key) {
-    return _store.getRaw(key) as bool?;
+    final raw = _store.getRaw(key);
+    if (raw == null) return null;
+    if (raw is bool) return raw;
+    final corruptName =
+        key.startsWith('am_pm_') ? key.substring('am_pm_'.length) : key;
+    unawaited(preserveCorruptValue(name: corruptName, rawValue: raw));
+    return null;
   }
 
   dynamic getRaw(String key) {

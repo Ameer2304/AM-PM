@@ -281,5 +281,44 @@ void main() {
           .singleWhere((k) => k.startsWith('am_pm_corrupt_products_'));
       expect(store.data[productCorruptKey], corruptPayload);
     });
+
+    test('SessionManager.getBool type-checks bool/null and preserves string/int as corrupt',
+        () async {
+      final store = _ControllableKeyValueStore({
+        'am_pm_flag_true': true,
+        'am_pm_flag_false': false,
+        'am_pm_flag_str': 'true',
+        'am_pm_flag_int': 1,
+      });
+      final session = SessionManager(store: store);
+
+      expect(session.getBool('am_pm_flag_true'), isTrue);
+      expect(session.getBool('am_pm_flag_false'), isFalse);
+      expect(session.getBool('am_pm_flag_missing'), isNull);
+      expect(session.getBool('am_pm_flag_str'), isNull);
+      expect(session.getBool('am_pm_flag_int'), isNull);
+
+      await Future<void>.delayed(Duration.zero);
+
+      final strCorruptKeys = store.data.keys
+          .where((k) => k.startsWith('am_pm_corrupt_flag_str_'))
+          .toList();
+      final intCorruptKeys = store.data.keys
+          .where((k) => k.startsWith('am_pm_corrupt_flag_int_'))
+          .toList();
+      expect(strCorruptKeys, hasLength(1));
+      expect(store.data[strCorruptKeys.single], 'true');
+      expect(intCorruptKeys, hasLength(1));
+      expect(store.data[intCorruptKeys.single], '1');
+      // Valid booleans and missing keys do not create corrupt entries.
+      expect(
+        store.data.keys.where((k) => k.startsWith('am_pm_corrupt_flag_true_')),
+        isEmpty,
+      );
+      expect(
+        store.data.keys.where((k) => k.startsWith('am_pm_corrupt_flag_missing_')),
+        isEmpty,
+      );
+    });
   });
 }

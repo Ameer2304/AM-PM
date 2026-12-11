@@ -2,12 +2,15 @@ import 'dart:convert';
 
 import 'package:am_pm/features/backup/domain/backup_codec.dart';
 import 'package:am_pm/features/daily_log/domain/daily_log_record.dart';
+import 'package:am_pm/features/daily_log/domain/skin_diary_entry.dart';
 import 'package:am_pm/features/reminders/domain/reminder_settings.dart';
 import 'package:am_pm/features/routine/domain/day_override.dart';
 import 'package:am_pm/features/routine/domain/irritation_mode.dart';
 import 'package:am_pm/features/routine/domain/routine_models.dart';
+import 'package:am_pm/features/routine/domain/routine_template.dart';
 import 'package:am_pm/features/track_product/domain/entities/expiry_reminder.dart';
 import 'package:am_pm/features/track_product/domain/models/skincare_product.dart';
+import 'package:am_pm/features/track_product/domain/purchase_checker.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 BackupData _sampleBackup() {
@@ -740,6 +743,278 @@ void main() {
           'The file is damaged',
         );
       }
+    });
+
+    test(
+        'fully populated round-trip equality and hashCode catch every dropped or mutated field',
+        () {
+      final fullProduct = SkinCareProduct(
+        id: 777,
+        name: 'Complete Serum',
+        type: ProductType.treatment,
+        useTime: UseTime.pm,
+        actives: const {
+          ActiveIngredient.retinol,
+          ActiveIngredient.niacinamide,
+        },
+        openedDate: DateTime(2026, 11, 1),
+        expiryDate: DateTime(2027, 5, 1),
+        expiryReminder: ExpiryReminder.twoWeeksBefore,
+        note: 'Pea size on dry skin',
+        rating: 5,
+        waitMinutes: 3,
+        testing: true,
+        status: ProductStatus.paused,
+        priceCents: 6850,
+        purchasedOn: DateTime(2026, 10, 20),
+        concentration: '0.5%',
+        paoMonths: 12,
+        pinnedWeekdays: const {DateTime.monday, DateTime.thursday},
+        stepOrderLock: 2,
+        volumeMl: 30,
+        photoPath: '/data/user/0/com.example.am_pm/files/photos/p1.jpg',
+        emptyCount: 3,
+        zone: BodyZone.neckChest,
+      );
+
+      final fullBackup = BackupData(
+        exportedAt: DateTime(2026, 12, 12, 9, 30, 0),
+        appVersion: '1.20.1+31',
+        products: [fullProduct],
+        dailyLogs: {
+          '2026-12-11': const DailyLogRecord(
+            amCheckedIds: {777},
+            pmCheckedIds: {777},
+            done: true,
+            skipReason: 'Tired',
+            skinCheckIn: {'Calm', 'Dry'},
+          ),
+        },
+        reminderSettings: const ReminderSettings(
+          morningEnabled: true,
+          morningTime: ReminderTime(hour: 7, minute: 15),
+          nightEnabled: true,
+          nightTime: ReminderTime(hour: 21, minute: 45),
+          pausedDates: {'2026-12-10'},
+          weekendTimesEnabled: true,
+          weekendMorningTime: ReminderTime(hour: 9, minute: 0),
+          weekendNightTime: ReminderTime(hour: 22, minute: 30),
+          quietHoursEnabled: true,
+          quietHoursStart: ReminderTime(hour: 23, minute: 0),
+          quietHoursEnd: ReminderTime(hour: 6, minute: 30),
+          followUpEnabled: true,
+          sunscreenReapplyEnabled: true,
+          sunscreenReapplyTime: ReminderTime(hour: 13, minute: 0),
+          streakReminderEnabled: true,
+          streakReminderTime: ReminderTime(hour: 22, minute: 0),
+        ),
+        themeMode: 'dark',
+        routineConfig: const RoutineConfig(
+          retinolNightsPerWeek: 2,
+          ahaNightsPerWeek: 1,
+          maskNightsPerWeek: 1,
+          bufferRetinol: true,
+        ),
+        dayOverrides: const {
+          '2026-12-12': DaySlotOverrides(night: SlotOverride.swapRest),
+        },
+        irritationMode: IrritationMode(
+          startDate: DateTime(2026, 12, 12),
+          endDate: DateTime(2026, 12, 15),
+          severity: IrritationSeverity.moderate,
+          gentleRestart: true,
+        ),
+        avoidList: const ['fragrance', 'essential oil'],
+        skinDiary: [
+          SkinDiaryEntry(
+            id: 'diary_full',
+            date: DateTime(2026, 12, 12),
+            photoPath: '/data/user/0/com.example.am_pm/files/photos/d1.jpg',
+            zones: const ['Full face', 'Cheeks'],
+            note: 'Looking calm',
+          ),
+        ],
+        wishlist: [
+          WishlistItem(
+            id: 'wish_full',
+            name: 'Azelaic Cream',
+            type: ProductType.treatment,
+            useTime: UseTime.both,
+            actives: const {ActiveIngredient.azelaicAcid},
+            ingredientsText: 'Aqua, Azelaic Acid, Glycerin',
+          ),
+        ],
+        routineTemplates: const [
+          RoutineTemplate(
+            id: 'tpl_full',
+            name: 'Winter calm',
+            description: 'Low active winter week',
+            config: RoutineConfig(
+              retinolNightsPerWeek: 1,
+              ahaNightsPerWeek: 0,
+              maskNightsPerWeek: 2,
+              bufferRetinol: true,
+            ),
+          ),
+        ],
+        ingredientNotes: const {'retinol': 'Use on dry skin'},
+      );
+
+      final encoded = BackupCodec.encode(fullBackup);
+      final decodedResult = BackupCodec.decode(encoded);
+      expect(decodedResult, isA<BackupDecodeSuccess>());
+      final decoded = (decodedResult as BackupDecodeSuccess).data;
+      expect(decoded, equals(fullBackup));
+      expect(decoded.hashCode, equals(fullBackup.hashCode));
+
+      // Mutate/drop one field at a time in the encoded JSON and prove
+      // decoded != fullBackup for every single product & top-level field.
+      final mutations = <String, void Function(Map<String, dynamic> data)>{
+        'product.name': (d) => (d['products'] as List).first['name'] = 'Other',
+        'product.type': (d) =>
+            (d['products'] as List).first['type'] = ProductType.serum.name,
+        'product.useTime': (d) =>
+            (d['products'] as List).first['useTime'] = UseTime.am.name,
+        'product.actives': (d) =>
+            (d['products'] as List).first['actives'] = <String>[],
+        'product.openedDate': (d) =>
+            (d['products'] as List).first.remove('openedDate'),
+        'product.expiryDate': (d) {
+          final p = (d['products'] as List).first as Map<String, dynamic>;
+          p.remove('expiryDate');
+          p.remove('expiryReminder');
+        },
+        'product.expiryReminder': (d) =>
+            (d['products'] as List).first.remove('expiryReminder'),
+        'product.note': (d) => (d['products'] as List).first.remove('note'),
+        'product.rating': (d) => (d['products'] as List).first.remove('rating'),
+        'product.waitMinutes': (d) =>
+            (d['products'] as List).first.remove('waitMinutes'),
+        'product.testing': (d) =>
+            (d['products'] as List).first.remove('testing'),
+        'product.status': (d) => (d['products'] as List).first.remove('status'),
+        'product.priceCents': (d) =>
+            (d['products'] as List).first.remove('priceCents'),
+        'product.purchasedOn': (d) =>
+            (d['products'] as List).first.remove('purchasedOn'),
+        'product.concentration': (d) =>
+            (d['products'] as List).first.remove('concentration'),
+        'product.paoMonths': (d) =>
+            (d['products'] as List).first.remove('paoMonths'),
+        'product.pinnedWeekdays': (d) =>
+            (d['products'] as List).first.remove('pinnedWeekdays'),
+        'product.stepOrderLock': (d) =>
+            (d['products'] as List).first.remove('stepOrderLock'),
+        'product.volumeMl': (d) =>
+            (d['products'] as List).first.remove('volumeMl'),
+        'product.photoPath': (d) =>
+            (d['products'] as List).first.remove('photoPath'),
+        'product.emptyCount': (d) =>
+            (d['products'] as List).first.remove('emptyCount'),
+        'product.zone': (d) => (d['products'] as List).first.remove('zone'),
+        'skinDiary': (d) => d.remove('skinDiary'),
+        'skinDiary.photoPath': (d) =>
+            (d['skinDiary'] as List).first.remove('photoPath'),
+        'skinDiary.zones': (d) =>
+            (d['skinDiary'] as List).first.remove('zones'),
+        'skinDiary.note': (d) => (d['skinDiary'] as List).first.remove('note'),
+        'wishlist': (d) => d.remove('wishlist'),
+        'wishlist.ingredientsText': (d) =>
+            (d['wishlist'] as List).first.remove('ingredientsText'),
+        'routineTemplates': (d) => d.remove('routineTemplates'),
+        'routineTemplates.description': (d) =>
+            (d['routineTemplates'] as List).first['description'] = 'Changed',
+        'ingredientNotes': (d) => d.remove('ingredientNotes'),
+        'ingredientNotes.value': (d) =>
+            (d['ingredientNotes'] as Map)['retinol'] = 'Changed note',
+        'avoidList': (d) => d.remove('avoidList'),
+        'irritationMode': (d) => d.remove('irritationMode'),
+        'dayOverrides': (d) => d.remove('dayOverrides'),
+        'routineConfig': (d) => d.remove('routineConfig'),
+      };
+
+      for (final entry in mutations.entries) {
+        final copy = jsonDecode(encoded) as Map<String, dynamic>;
+        entry.value(copy['data'] as Map<String, dynamic>);
+        final mutatedResult = BackupCodec.decode(jsonEncode(copy));
+        expect(
+          mutatedResult,
+          isA<BackupDecodeSuccess>(),
+          reason: 'Mutated JSON for ${entry.key} should still decode',
+        );
+        final mutated = (mutatedResult as BackupDecodeSuccess).data;
+        expect(
+          mutated == fullBackup,
+          isFalse,
+          reason: 'Dropping/mutating ${entry.key} must make BackupData unequal',
+        );
+      }
+    });
+
+    test('enforces list caps on skinDiary (200), wishlist (50), and routineTemplates (20)',
+        () {
+      Map<String, dynamic> diaryItem(int i) => SkinDiaryEntry(
+            id: 'd_$i',
+            date: DateTime(2026, 12, 1),
+            note: 'Entry $i',
+          ).toJson();
+
+      Map<String, dynamic> wishlistItem(int i) => WishlistItem(
+            id: 'w_$i',
+            name: 'Wish $i',
+            type: ProductType.serum,
+            useTime: UseTime.both,
+          ).toJson();
+
+      Map<String, dynamic> templateItem(int i) => RoutineTemplate(
+            id: 't_$i',
+            name: 'Template $i',
+            description: 'Desc $i',
+            config: RoutineConfig.defaults,
+          ).toJson();
+
+      // Exact cap succeeds for all three lists.
+      final atCap = _sampleJsonMap();
+      final atCapData = atCap['data'] as Map<String, dynamic>;
+      atCapData['skinDiary'] =
+          List.generate(SkinDiaryEntry.maxEntries, diaryItem);
+      atCapData['wishlist'] = List.generate(WishlistItem.maxItems, wishlistItem);
+      atCapData['routineTemplates'] =
+          List.generate(RoutineTemplate.maxCustomTemplates, templateItem);
+      final ok = BackupCodec.decode(jsonEncode(atCap));
+      expect(ok, isA<BackupDecodeSuccess>());
+      final okData = (ok as BackupDecodeSuccess).data;
+      expect(okData.skinDiary.length, SkinDiaryEntry.maxEntries);
+      expect(okData.wishlist.length, WishlistItem.maxItems);
+      expect(okData.routineTemplates.length, RoutineTemplate.maxCustomTemplates);
+
+      // cap + 1 rejects with invalidSection for each list independently.
+      final overDiary = _sampleJsonMap();
+      (overDiary['data'] as Map<String, dynamic>)['skinDiary'] =
+          List.generate(SkinDiaryEntry.maxEntries + 1, diaryItem);
+      expectFailure(
+        jsonEncode(overDiary),
+        BackupDecodeFailureType.invalidSection,
+        'The file is damaged',
+      );
+
+      final overWishlist = _sampleJsonMap();
+      (overWishlist['data'] as Map<String, dynamic>)['wishlist'] =
+          List.generate(WishlistItem.maxItems + 1, wishlistItem);
+      expectFailure(
+        jsonEncode(overWishlist),
+        BackupDecodeFailureType.invalidSection,
+        'The file is damaged',
+      );
+
+      final overTemplates = _sampleJsonMap();
+      (overTemplates['data'] as Map<String, dynamic>)['routineTemplates'] =
+          List.generate(RoutineTemplate.maxCustomTemplates + 1, templateItem);
+      expectFailure(
+        jsonEncode(overTemplates),
+        BackupDecodeFailureType.invalidSection,
+        'The file is damaged',
+      );
     });
   });
 }
