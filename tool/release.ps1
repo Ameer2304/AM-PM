@@ -29,8 +29,6 @@ $ExpectedCertSha256 = '0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1e
 $PackageName = 'com.example.am_pm'
 # flutter build --split-per-abi adds an ABI offset to versionCode (arm64-v8a +2000, x86_64 +4000).
 $AbiCodeOffset = @{ 'arm64' = 2000; 'x86_64' = 4000 }
-# The one known analyzer info (AMPM-036); any other analyzer issue stops the release.
-$KnownAnalyzerInfo = 'cores[\\/]cores\.dart:3:1.*deprecated_member_use'
 # Exact expected release APK permission set (previous 5 + INTERNET for optional online lookup).
 $ExpectedPermissions = @(
   'android.permission.INTERNET',
@@ -157,16 +155,11 @@ try {
   Step 'flutter analyze'
   $analyze = Invoke-Capture 'flutter' @('analyze')
   $issues = @($analyze.Lines | Where-Object { $_ -match '^\s+(info|warning|error)\s+-\s' })
-  $unexpected = @($issues | Where-Object { $_ -notmatch $KnownAnalyzerInfo })
-  if ($unexpected.Count -gt 0) {
-    $unexpected | ForEach-Object { Write-Host "  $_" }
-    throw "flutter analyze found $($unexpected.Count) new issue(s)."
-  }
-  if ($analyze.Code -ne 0 -and $issues.Count -eq 0) {
+  if ($analyze.Code -ne 0 -or $issues.Count -gt 0) {
     $analyze.Lines | ForEach-Object { Write-Host "  $_" }
-    throw 'flutter analyze failed without reporting issues.'
+    throw "flutter analyze failed with $($issues.Count) issue(s)."
   }
-  Write-Host "  OK: $($issues.Count) issue(s), only the known material_ui info"
+  Write-Host '  OK: 0 analyzer issues'
 
   Step 'flutter test'
   $test = Invoke-Capture 'flutter' @('test')
