@@ -2,20 +2,20 @@
 
 Local-first, Android-only personal skincare routine app that turns your product shelf into a weekly AM/PM plan, daily checklist, and local reminders, with optional on-demand HTTPS extras (offline core always works without internet).
 
-- **Last updated:** 2026-12-10
-- **Current version:** `1.19.0` (`1.19.0+29`)
-- **Current focus:** Release `1.19.0+29` shipped — optional, user-triggered Gemini assist (`AMPM-018`) using `gemini-3.5-flash-lite` via user-supplied API key stored in `flutter_secure_storage` (Android Keystore, excluded from Android Auto Backup & AM/PM backups), Settings -> **Online features** -> **Gemini assist** off-switch & key controls (Save / Test / Remove), first-use consent dialog, mandatory exact-payload preview + Send/Cancel gate, **Explain ingredients** & **Scan label** (downscaled <= 1280 px EXIF-stripped JPEG, editable review sheet -> offline INCI parser -> manual **Use** & **Save**). `502/502` tests pass, `flutter analyze --no-fatal-infos` clean (`1` known `material_ui` `info`), signed APKs built via `tool/release.ps1 -Emulator` (exact 6 permissions), and `emulator-5554` verification passed (real-key Gemini calls & S26 Ultra check pending manual).
+- **Last updated:** 2026-12-12
+- **Current version:** `1.20.0` (`1.20.0+30`)
+- **Current focus:** Release `1.20.0+30` shipped — migrated to official `material_ui` (`AMPM-036`, `0` analyzer issues), updated `file_picker`/`permission_handler`/`flutter_lints` and added interactive widget flow tests (`AMPM-012`), and added opt-in Open-Meteo **Weather & UV guidance** (`AMPM-021`, chosen city with rounded ~1.1 km coordinates, zero GPS/location permissions). `518/518` tests pass, signed APKs built via `tool/release.ps1 -Emulator` (exact 6 permissions), and `emulator-5554` verification passed (S26 Ultra real-phone check pending manual). Only the 6 High-priority items remain in **Backlog**.
 - **Docs:** [Requirements](docs/REQUIREMENTS.md) · [Routine Rules](docs/ROUTINE_RULES.md) · [Data Dictionary](docs/DATA_DICTIONARY.md) · [Backup Format](docs/BACKUP_FORMAT.md) · [Privacy](docs/PRIVACY.md) · [Risks](docs/RISKS.md) · [Test Report](docs/TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Status at a glance
 
 | Status | Count |
 |---|---:|
-| Done | 111 |
+| Done | 114 |
 | In progress | 0 |
 | Next up | 0 |
-| Backlog | 8 |
-| Future / scope change | 1 |
+| Backlog | 6 |
+| Future / scope change | 0 |
 | Not planned | 14 |
 
 ## In progress
@@ -27,18 +27,6 @@ Nothing in progress.
 Nothing queued yet — pick the next item from **Backlog**.
 
 ## Backlog
-
-### Bugs and reliability
-
-| ID | Priority | Item | Notes |
-|---|---|---|---|
-| `AMPM-036` | Low | Fix the `material.dart` deprecation analyzer `info` in `lib/cores/cores.dart` | Resolve when the replacement package (`material_ui`) is acceptable (see `AMPM-012`). |
-
-### Medium
-
-| ID | Item | Notes |
-|---|---|---|
-| `AMPM-012` | Dependency updates plus widget and integration tests | Keep packages current (including the `material_ui` analyzer notice) and expand test coverage beyond domain unit tests. |
 
 ### High
 
@@ -55,11 +43,9 @@ Nothing queued yet — pick the next item from **Backlog**.
 
 All current design and polish items are done.
 
-## Future / scope change (needs location)
+## Future / scope change
 
-| ID | Item | Notes |
-|---|---|---|
-| `AMPM-021` | Weather/UV-based adjustments | Adjust AM/PM guidance based on local humidity or UV index. |
+Nothing queued.
 
 ## Not planned
 
@@ -81,6 +67,13 @@ All current design and polish items are done.
 | Google Assistant / voice actions (`AMPM-044`) | Declined by the owner. |
 
 ## Done
+
+### 1.20.0 (`1.20.0+30`)
+
+- `AMPM-036`: Migrated `lib/cores/cores.dart` from `package:flutter/material.dart` to `package:material_ui/material_ui.dart` (`material_ui: ^1.13.0`, verified `flutter.dev` publisher), eliminating the last `flutter analyze` `info` (`0` issues), and tightened `.github/workflows/ci.yml` and `tool/release.ps1` to require zero analyzer issues (2026-12-12)
+- `AMPM-012`: Upgraded compatible dependencies (`file_picker: ^13.6.1`, `permission_handler: ^11.4.0`, `flutter_lints: ^6.0.0`, plus transitive official packages; kept `flutter_riverpod: ^2.6.1` per Decisions log, `permission_handler` on `11.x` for Flutter 3.50's `compileSdk 36`, and `flutter_local_notifications: ^17.2.4` / `timezone: ^0.9.4` until live alarm hardware verification) and added interactive multi-screen widget flow tests in `test/features/app/app_flows_widget_test.dart` covering 3-tab navigation, Today checklist -> streak -> History, Adjust Night / Swap tonight + Undo at `2.0×`, Shelf search & Delete confirmation dialog at `2.0×`, and Settings Minimal mode -> Today single-slot Done (2026-12-12)
+- `AMPM-021`: Added optional, user-triggered **Weather & UV guidance** (`lib/features/weather/`) using Open-Meteo HTTPS (CC BY 4.0, free, no API key, no GPS or Android location permission — user chooses a city in Settings -> **Online features**, storing rounded ~1.1 km coordinates in device-local Hive key `am_pm_weather_uv` excluded from backups). Pure `WeatherGuidanceBuilder` surfaces descriptive non-medical AM UV/SPF and PM dry/humid air tips on Today (`TodayWeatherCard`, hidden in Minimal mode or when Online features / Weather & UV is OFF) only when the user taps **Check weather & UV** / **Refresh**, plus `test/features/weather/weather_feature_test.dart`, About Open-Meteo CC BY 4.0 credit, and `network_guard_test.dart` allow-listing (2026-12-12)
+- Verification (`1.20.0+30`): `+16` new unit, `2.0×` widget, and interactive flow tests (`518/518` pass across `67` files, `0` real network calls, `0` `flutter analyze` issues); built signed `dist/AM-PM-1.20.0-arm64.apk` (`20,982,255` bytes) and `dist/AM-PM-1.20.0-x86_64.apk` (`22,348,742` bytes, exact 6 permissions) via `tool/release.ps1 -Emulator`; verified backup export/restore & product/diary photo pickers (`file_picker 13.6.1`), `POST_NOTIFICATIONS` fresh grant/deny/`Open app settings`/toggle (`permission_handler 11.4.0`), Weather & UV ON/OFF/offline/no-location/Minimal mode, Light/Dark+Sage/AMOLED+Sage themes across Today/Shelf/Routine/History/Settings, 2 products + Done/Skip, 14 weekly alarms (`2147483002..2147483015`), live Home Widget (`Morning · Done` / `Streak: 1 day`), live fired Morning reminder (`id=2147483012`), and zero `FATAL EXCEPTION` / `E/flutter` in `logcat` on `emulator-5554` (2026-12-12)
 
 ### 1.19.0 (`1.19.0+29`)
 
@@ -297,9 +290,8 @@ All current design and polish items are done.
 
 ## Known issues and limitations
 
-- **Single analyzer `info` (`material_ui`):** `flutter analyze` reports one `info` in `lib/cores/cores.dart:3:1` recommending `package:material_ui/material_ui.dart`, which is not bundled in the Flutter SDK (tracked in `AMPM-012` / `AMPM-036`).
 - **Android only:** iOS, web, and desktop targets have been removed (not planned; `AMPM-023`).
-- **On-device storage in `1.18.0` (manual backups):** All personal data stays in local Hive storage (optional cloud sync/accounts `AMPM-020` is queued in Backlog); export a JSON backup from Settings before uninstalling or switching devices (see [README](README.md) and [Backup Format](docs/BACKUP_FORMAT.md)).
+- **On-device storage in `1.20.0` (manual backups):** All personal data stays in local Hive storage (optional cloud sync/accounts `AMPM-020` is queued in Backlog); export a JSON backup from Settings before uninstalling or switching devices (see [README](README.md) and [Backup Format](docs/BACKUP_FORMAT.md)).
 
 ## Decisions log
 
@@ -328,18 +320,19 @@ All current design and polish items are done.
 | 2026-12-06 | Keep `AMPM-051` step wait timers strictly in-app (`StepTimerController` + `AmPmWidgetBridgePlugin.vibrateOnce` using existing `VIBRATE`), `AMPM-056` to a display-only `testing` boolean chip, and `AMPM-062` to 6 fixed descriptive tags on `DailyLogRecord`. | Delivers the core user workflows with zero new permissions, zero alarm/notification/engine churn, and backwards-compatible optional fields in `schemaVersion: 1` backups. |
 | 2026-12-10 | Allow internet-connected features (`AMPM-018` Gemini-assisted features, `AMPM-019` online product lookup, `AMPM-020` cloud sync/accounts) and move them to Backlog | Owner expanded project scope beyond strict zero-network; core shelf, routine rules, checklist, and reminders remain offline-first, while `INTERNET` permission and `docs/PRIVACY.md` updates wait until the first network feature is built. |
 | 2026-12-10 | Use `dart:io` `HttpClient` behind `lib/cores/network/http_json_client.dart` (HTTPS-only, `android:usesCleartextTraffic="false"`, 10 s timeout, 1 MB cap, no retry loop, zero third-party networking dependencies) and Open Beauty Facts `/cgi/search.pl` (ODbL v1.0) behind `ProductLookupProvider` for `AMPM-019`. | Live probe showed `skincare-api.herokuapp.com` is dead (HTTP 404) and Open Beauty Facts `/api/v2/search` ignores `search_terms`, whereas `/cgi/search.pl` returns real cosmetics + INCI results quickly; isolating `HttpClient` in `lib/cores/network/` with `network_guard_test.dart` guarantees the offline core cannot leak network calls. |
+| 2026-12-12 | Implement `AMPM-021` (Weather & UV guidance) using Open-Meteo HTTPS with a user-chosen city and rounded (~1.1 km) area coordinates instead of Android GPS permissions, and migrate `lib/cores/cores.dart` to `material_ui: ^1.13.0` (`AMPM-036`). | Avoids adding `ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION` permissions or new packages while keeping all network calls strictly user-triggered; `material_ui` removes the final `flutter analyze` `info` cleanly. |
 
 ## Release status
 
-- **Current version:** `1.18.0` (`1.18.0+28`)
+- **Current version:** `1.20.0` (`1.20.0+30`)
 - **Files in `dist/`** (git-ignored; built via `tool/release.ps1 -Emulator`):
-  - `dist/AM-PM-1.18.0-arm64.apk` — **install this on your arm64 phone** (`20,466,797` bytes, SHA-256 `d924dc3ccb36d21512b203a18f0a198734e1ad1ff60a1cb53a3776639b48b1e4`)
-  - `dist/AM-PM-1.18.0-x86_64.apk` — signed `x86_64` APK copied via `-Emulator` (`21,849,671` bytes, SHA-256 `d6eecc0ef2922f6fab2e9ae9ef000b8721162f29947a92f66d42f7a2430189c9`)
+  - `dist/AM-PM-1.20.0-arm64.apk` — **install this on your arm64 phone** (`20,982,255` bytes, SHA-256 `9b97b0a2e0a1f8500b430bca8dbd366cb9fb9211ecf7d27f2df8052f39582567`)
+  - `dist/AM-PM-1.20.0-x86_64.apk` — signed `x86_64` APK copied via `-Emulator` (`22,348,742` bytes, SHA-256 `be0bbde28ae0d5b800606b3434d047897e81e9e197e0e2ecf79c20d5e03194b8`)
 - **Signing certificate SHA-256** (from [Release Guide](docs/RELEASE.md)):
   `0e8ae4ccdbbe40ad7f6d67eeb8923c0b4d173068a1b91fa8a39ca3f1ef999026`
 - **Install / upgrade command** (preserves local Hive data):
   ```powershell
-  adb install -r dist\AM-PM-1.18.0-arm64.apk
+  adb install -r dist\AM-PM-1.20.0-arm64.apk
   ```
 - Full build and signature verification steps live in [docs/RELEASE.md](docs/RELEASE.md).
 
