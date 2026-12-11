@@ -50,7 +50,7 @@ flutter run
 
 ## Known Limitations
 
-- **On-device storage in `1.20.0`:** All shelf items, daily logs, reminder settings, and theme preferences are stored locally in Hive (optional cloud sync/accounts `AMPM-020` is queued in [BOARD.md](BOARD.md)); export a backup from Settings before uninstalling or switching devices. Your optional Gemini API key is stored encrypted in Android Keystore and excluded from all backups.
+- **On-device storage & moving phones:** All shelf items, daily logs, photos, reminder settings, and preferences stay strictly on-device with Android Auto Backup and device-to-device transfer disabled (`android:allowBackup="false"`). To move phones, export a JSON backup from Settings and restore it on the new device (photos are not included in JSON backups). Your optional Gemini API key is stored encrypted in Android Keystore and excluded from all backups.
 - **Android only:** iOS, web, and desktop targets have been removed.
 
 > **Disclaimer:** AM/PM provides general skincare routine organization and layering guidance only. It is not medical or dermatological advice. Consult a qualified dermatologist for skin conditions or prescription treatments.

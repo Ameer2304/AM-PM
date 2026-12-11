@@ -1126,6 +1126,13 @@ class _BackupCard extends StatelessWidget {
             fontWeight: w400,
             textColor: isDark ? Colors.white70 : Palette.text1,
           ),
+          6.h.verticalSpace,
+          TextWidget(
+            'Android Auto Backup is disabled. To move phones, export a JSON backup here (photos are not included in backups).',
+            fontSize: kfsVeryTiny,
+            fontWeight: w400,
+            textColor: isDark ? Colors.white70 : Palette.text1,
+          ),
         ],
       ),
     );
