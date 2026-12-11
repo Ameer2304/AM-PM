@@ -1,6 +1,12 @@
 /// Short What's New bullets per semantic version (`x.y.z`), shown on the About screen.
 /// Checked by `tool/release.ps1` and `test/features/about/about_test.dart`.
 const Map<String, List<String>> kWhatsNewByVersion = {
+  '1.20.1': [
+    'Disabled Android Auto Backup and device-to-device transfer so all app data, keys, and photos stay strictly on-device.',
+    'Moved picked product and skin diary photos into durable app storage (resized and EXIF-stripped) with automatic startup migration and missing-photo placeholders.',
+    'Added thumbnail decoding caps across Shelf, Add product, and Skin diary to reduce memory use.',
+    'Hardened backup validation caps, full-field equality checks, and safe boolean storage reads.',
+  ],
   '1.20.0': [
     'Optional Weather & UV guidance on Today powered by Open-Meteo (CC BY 4.0) for a chosen city—no GPS or location permission required.',
     'Migrated core UI imports to official material_ui with zero flutter analyze issues.',
